@@ -13,6 +13,7 @@
     "migrate": "npx sequelize-cli db:migrate",
     "prepare": "husky",
     "seed": "ts-node src/db/setup-seed-db.ts",
+    "seed:local-test-accounts": "ts-node src/db/seed-local-test-accounts.ts",
     "sync": "ts-node src/db/sync.ts",
     "seed:leave-balances": "ts-node src/db/seed-leave-balances.ts",
     "migrate:asset": "ts-node run-asset-migration.ts"
