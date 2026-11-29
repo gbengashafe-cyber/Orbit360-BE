@@ -2,6 +2,33 @@
 
 Status: Phase 1 foundation complete and verified on local MySQL. Phase 2 submission and authorization are implemented in the backend. See the [Phase 2 API and verification record](STAFF-MOVEMENT-PHASE-2.md).
 
+> **Requirements revised (29 Nov 2026).** Staff Movement is not complete. The workflow below is the original Phases 1–3 design and is kept as the historical record. Where it conflicts with the revised requirements, the revised requirements apply. See the [revision plan](STAFF-MOVEMENT-REVISION-PLAN.md) for the audit, state machine, decisions and phases.
+
+## Confirmed revised requirements (supersede conflicting sections)
+
+**Revised workflow:**
+1. The current supervisor initiates for a member of their own team (`employees.supervisor_id`). Drafts are allowed.
+2. An HR Officer authorizes.
+3. An HR Manager authorizes. This step cannot be bypassed.
+4. The receiving supervisor accepts. The status becomes **Awaiting Resumption**, and the employee record is not changed.
+5. The receiving supervisor confirms resumption. The system records the actual date, the confirmer and a timestamp.
+6. In one transaction, the system updates the department and reporting supervisor, plus other fields only if they are explicitly approved, and preserves history.
+7. The request becomes **Completed**.
+8. HR and the employee are notified.
+
+**Restrictions:**
+- The employee receives no stage notifications or confidential comments.
+- Ordinary employees cannot initiate, authorize, accept or confirm.
+
+| Original element | Status |
+| --- | --- |
+| Five initiation paths, including `EMPLOYEE_VOLUNTARY`, HR_PLANNING and EXECUTIVE_DIRECTED, and HOD-based initiation (D1) | **Superseded** by supervisor initiation |
+| Mandatory configurable stages HR preliminary → current HOD → receiving HOD → HR recommendation → Head of HR, plus executive/financial (D2) | **Superseded** by the fixed chain HR Officer → HR Manager → receiving supervisor; configuration to be frozen (revision decision D-13) |
+| APPROVED → SCHEDULED → COMPLETED by effective-date processing (D7) | **Superseded** by Awaiting Resumption → confirmed resumption → Completed |
+| Outcome notifications to the subject employee at every terminal state | **Superseded:** the employee is notified at completion only |
+| D3 controlled cancellation and reversal, D4 no fabricated organization data, D5 protected letters, D6 Recruitment owns requisitions, D8 central notifications, D9 single role entry | **Retained**, subject to the open decisions in the revision plan §12 |
+| Persistence, active-slot constraint, revision concurrency, audit, snapshots, reference format | **Retained and reused** |
+
 ## Current implementation
 
 The local foundation contains the eight approved categories, organization references, positions, effective-dated headcounts, workflow versions and stages, requests, assignment snapshots and decisions. Headcount validation remains manual because employees lack authoritative position links. The existing Staff Movement notification category supports preferences. Phase 1 configuration changes do not dispatch employee notifications.

@@ -78,7 +78,7 @@ Implemented: backend cycle and appraisal create/update/submit/review routes. Emp
 
 ## Staff movement
 
-**Status:** Phase 1 foundation verified. Phase 2 request submission and authorization implemented on local MySQL. **Priority:** Medium. See the [requirements](STAFF-MOVEMENT-REQUIREMENTS.md), [technical discovery](STAFF-MOVEMENT-TECHNICAL-DISCOVERY.md) and [implementation and migration record](STAFF-MOVEMENT-SPEC.md).
+**Status:** Phase 1 foundation verified. Phase 2 request submission and authorization implemented on local MySQL. **Requirements revised 29 Nov 2026:** the original workflow below is superseded where it conflicts; see the revision section and [revision plan](STAFF-MOVEMENT-REVISION-PLAN.md). Not complete. **Priority:** Medium. See the [requirements](STAFF-MOVEMENT-REQUIREMENTS.md), [technical discovery](STAFF-MOVEMENT-TECHNICAL-DISCOVERY.md) and [implementation and migration record](STAFF-MOVEMENT-SPEC.md).
 
 - [x] Record approved D1?D9 and implement organizational configuration, effective-dated assignments and Staff Movement notification category.
 - [x] Register company-scoped configuration APIs, implement principal and delegate checks for all six authority roles, append transactional audit, enforce persisted state guards and protect historical workflow versions and stages.
@@ -95,7 +95,16 @@ Implemented: backend cycle and appraisal create/update/submit/review routes. Emp
 
 ### Staff Movement requirements revision (paused, pending product review)
 
-**Status:** Requires product decision. The Phase 3 acceptance task is paused because the business requirements changed. Revised high-level workflow: current supervisor initiates → HR Officer authorizes → HR Manager authorizes → receiving supervisor accepts → awaiting resumption → receiving supervisor confirms resumption → system updates the employee record → HR and the employee are notified. Ordinary employees cannot initiate.
+**Status:** Revision 1 (requirements, audit and technical plan) is documented and **awaiting product approval**. Staff Movement is **not complete**. The Phase 3 acceptance task is paused because the business requirements changed. Revised workflow: current supervisor initiates → HR Officer authorizes → HR Manager authorizes → receiving supervisor accepts → awaiting resumption → receiving supervisor confirms resumption → system updates the employee record → HR and the employee are notified. Ordinary employees cannot initiate. Plan: [STAFF-MOVEMENT-REVISION-PLAN.md](STAFF-MOVEMENT-REVISION-PLAN.md).
+
+- [x] Revision 1: audit existing implementation, reuse and remediation matrix, permission matrix, state machine, database and cross-module impact, phased plan (29 Nov 2026). No code, migration or data changes.
+- [ ] Product approval of the plan and decisions D-1 to D-16 (revision plan §12).
+- [ ] Rev 2: backend permissions, supervisor initiation and HR Officer and HR Manager authorization (additive migrations; grant `REVIEW_STAFF_MOVEMENT` to the HR Officer and `APPROVE_STAFF_MOVEMENT` to the HR Manager, with approval).
+- [ ] Rev 3: receiving supervisor acceptance, resumption confirmation and the transactional employee update with history and `users` sync.
+- [ ] Rev 4: frontend supervisor and HR views, Authorization Center inline list, live browser verification.
+- [ ] Rev 5: notification events (resumption due, completion) and removal of employee stage notices.
+- [ ] Rev 6: cross-module regression (leave, training, payroll, dashboards, employee maintenance) and product-owner acceptance.
+- [ ] Decide the handling of the two local legacy `EMPLOYEE_VOLUNTARY` drafts (ids 874 and 875), which hold their employees' active slots. Never delete or convert them silently.
 
 - [x] Navigation: Staff Movement removed from ordinary employee navigation and placed under HR resources › Workforce management (29 Nov 2026, frontend `docs/NAVIGATION-RESTRUCTURE.md`).
 - [ ] Supervisor entry under Team management is defined but switched off (`SUPERVISOR_STAFF_MOVEMENT_READY` in `Layout.jsx`) because `/staff-movement` still shows the employee self-initiation flow to non-HR users.
