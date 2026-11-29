@@ -93,6 +93,27 @@ Implemented: backend cycle and appraisal create/update/submit/review routes. Emp
 
 **Approved:** D1–D9, including explicit scoped assignments, protected letters, separate consent, effective-date processing and Recruitment ownership of new-staff requisitions. Remaining external inputs include authoritative organization data, approver assignments, approved letter templates and consent policy. KPI, Performance and Appraisal integrations remain deferred; existing regression and security release blockers remain unchanged.
 
+### Staff Movement requirements revision (paused, pending product review)
+
+**Status:** Requires product decision. The Phase 3 acceptance task is paused because the business requirements changed. Revised high-level workflow: current supervisor initiates → HR Officer authorizes → HR Manager authorizes → receiving supervisor accepts → awaiting resumption → receiving supervisor confirms resumption → system updates the employee record → HR and the employee are notified. Ordinary employees cannot initiate.
+
+- [x] Navigation: Staff Movement removed from ordinary employee navigation and placed under HR resources › Workforce management (29 Nov 2026, frontend `docs/NAVIGATION-RESTRUCTURE.md`).
+- [ ] Supervisor entry under Team management is defined but switched off (`SUPERVISOR_STAFF_MOVEMENT_READY` in `Layout.jsx`) because `/staff-movement` still shows the employee self-initiation flow to non-HR users.
+- [ ] Remediation: `EMPLOYEE_VOLUNTARY` is still an accepted initiation path (`staff-movement.intake.ts`, `staff-movement.participants.ts`). The frontend `/staff-movement*` routes have no guard, and `/api/v1/staff-movement/requests*` is authenticated only, with eligibility decided in the service. Restrict initiation server-side in the workflow revision.
+- [ ] Specify role-specific tabs (outgoing, incoming, history, resumption confirmation) inside the module; no extra sidebar links.
+- [ ] Do not implement until product approves the revised specification.
+
+## Navigation and information architecture
+
+**Status:** Partially implemented (implemented on `amelia/phase-2`; awaiting product review). **Priority:** High. **Documentation:** frontend [`docs/NAVIGATION-RESTRUCTURE.md`](../../orbit360-FE/docs/NAVIGATION-RESTRUCTURE.md), `DESIGN.md` §10.
+
+- [x] Audit existing navigation, routes and visibility rules for employee, supervisor, HR Officer, HR Manager and admin.
+- [x] Restructure `Layout.jsx`: Dashboard first, section headings, Staff Movement relocated, HR Manager title detection fixed, nested-route active state.
+- [ ] Product review of the hierarchy and of the kept existing labels (Leave Management, My Payslips, Document Hub, Exit Management, Exit Review, Leave Approvals, Payrolls, Training Requests Review).
+- [ ] Decide whether Install App keeps its link: `/installapp` has no route (pre-existing).
+- [x] HR Managers manage onboarding (product decision, 29 Nov 2026). Every onboarding endpoint requires `MANAGE_ONBOARDING`, which only the HR Officer job role held, so HR Managers received 403 errors. `MANAGE_ONBOARDING` was added to the Chief Human Resource Manager job role in local `orbit360_dev` (`INSERT IGNORE`, 31 → 32 rows) and in both seed scripts for fresh databases. Other environments need the same row added. The sidebar shows Onboarding only with this permission; without it the page shows "Access denied" (admins still lack it).
+- [ ] Add KPI Management, Performance, Appraisals and Disciplinary Action entries only when their modules ship.
+
 ## Disciplinary action
 
 **Status:** Pending. **Priority:** Medium. **Dependencies:** approved policy, confidentiality and access-control design. **Documentation:** [workflow map](NOTIFICATION-WORKFLOW-MAP.md) (inventory).
