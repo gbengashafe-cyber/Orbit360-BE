@@ -85,7 +85,8 @@ Implemented: backend cycle and appraisal create/update/submit/review routes. Emp
 - [x] Verify the four backend controls with 13 focused tests, 179 full-suite tests, TypeScript and both repository diff checks.
 - [x] Recover `20261126161000-staff-movement-active-request-constraint.cjs` on local `orbit360_dev`. The generated slot and unique employee/slot index passed real competing-transaction, rollback, status and recovery tests. All four Staff Movement migrations are recorded. Final verification passed 27 focused tests, 193 backend tests, six frontend notification tests, TypeScript and both repository diff checks. See the specification for deployment compatibility and the separate path for an already-applied trigger migration.
 - [x] Implement Phase 2 request intake, review queues, independent approvals, corrections, audit and notification dispatch. See the [Phase 2 implementation and verification record](STAFF-MOVEMENT-PHASE-2.md).
-- [ ] Conduct product-owner acceptance with representative organization data and published approval matrices.
+- [x] Build HR and employee Staff Movement intake, personal and assigned queues, request details, revisioned decisions and configuration. See the [Phase 3 implementation and acceptance record](STAFF-MOVEMENT-PHASE-3.md).
+- [ ] Conduct product-owner acceptance with representative organization data and published approval matrices. Confidential supporting files require movement-scoped storage and access checks before enablement.
 - [ ] Specify and implement Request New Staff and replacement requisitions under Recruitment, linked to approved positions and headcount when available.
 - [x] Integrate review, correction and outcome notifications for submission and approval.
 - [ ] Implement downstream events and scheduled reminders with their respective workflow phases.
@@ -159,3 +160,9 @@ Implemented: tokens, shared patterns and documented designer sign-off. Sign-off 
 3. Define and implement Staff Movement as the next major feature.
 4. Triage the separately scoped performance authorization remediation before performance/appraisal expansion.
 6. Continue user-management lifecycle work and remaining workflow improvements as their policy and security dependencies are resolved.
+
+### Staff Movement production readiness
+
+- HR and Finance must supply and validate the official branches, office locations, grades, approved positions and department mappings, cost centres, legal entities and subsidiaries, reporting hierarchy and approved headcount allocations. The local Test records are solely for development.
+- Obtain business approval for the scoped reviewer appointments and workflow matrix, then publish and test by category. Record product-owner portal acceptance separately.
+- Keep confidential attachments and protected movement letters disabled until storage, retrieval and issuance enforce request-level access. Public HR document references cannot provide that protection.

@@ -1,8 +1,22 @@
 import { Model, Transaction } from 'sequelize';
 import { ApiError } from '../../utils/api-error';
 import { Department } from '../department/department.model';
-import { MovementApprovalStage, MovementDelegation, MovementRequest, MovementRequestDetail } from './staff-movement.models';
-import { identity, hodRole, overlap, principalFor, requireStageActor, MovementIdentity } from './staff-movement.authority';
+import {
+  MovementApprovalDecision,
+  MovementApprovalStage,
+  MovementDelegation,
+  MovementRequest,
+  MovementRequestDetail,
+} from './staff-movement.models';
+import {
+  identity,
+  hodRole,
+  overlap,
+  permissionFor,
+  principalFor,
+  requireStageActor,
+  MovementIdentity,
+} from './staff-movement.authority';
 import { businessDate, Form } from './staff-movement.intake';
 import { MovementState, stageAuthority, validateApprovalStages } from './staff-movement.foundation';
 
@@ -17,13 +31,14 @@ export type Routing = {
   explicitHR?: boolean;
   material?: boolean;
   cycle: number;
+  savedStep?: number;
 };
 export async function loadCase(id: number, actor: MovementIdentity, tx: Transaction, write = false) {
   const options = { transaction: tx, lock: write ? tx.LOCK.UPDATE : tx.LOCK.SHARE };
   const request = await MovementRequest.findByPk(id, options);
   const detail = await MovementRequestDetail.findOne({ where: { id, companyId: actor.employee.companyId }, ...options });
   if (!request || !detail) throw ApiError.notFound('Movement request not found');
-  const stages = await loadStages(Number(request.get('workflowVersionId')), tx);
+  const stages = request.get('workflowVersionId') == null ? [] : await loadStages(Number(request.get('workflowVersionId')), tx);
   return {
     id,
     request,
@@ -46,7 +61,9 @@ export async function loadStages(versionId: number, tx: Transaction) {
     !validateApprovalStages(stages.map((s) => String(s.get('stageCode')))) ||
     stages.some((s) => stageAuthority[String(s.get('stageCode'))] !== s.get('authority'))
   )
-    throw ApiError.conflict('Invalid frozen approval matrix');
+    throw ApiError.conflict(
+      'The published Staff Movement workflow has invalid approval stages. Contact HR to correct the configuration.',
+    );
   return stages;
 }
 export function stage(c: Case, code: string): Model {
@@ -175,5 +192,24 @@ export async function roleAccess(c: Case) {
     !owner &&
     !maker &&
     !!(await identity(c.actor.user.id, c.tx, 'MANAGE_STAFF_MOVEMENT_CONFIGURATION'));
-  return { reviewer, maker, owner, assign };
+  const decided = !reviewer && !maker && !owner && (await pastDecider(c));
+  return { reviewer, maker, owner, assign, decided };
+}
+// Read-only access for a reviewer who already recorded a decision on this request,
+// while they still hold the permission required by a stage they decided.
+async function pastDecider(c: Case) {
+  const rows = await MovementApprovalDecision.findAll({
+    where: { requestId: c.id, actorUserId: c.actor.user.id },
+    attributes: ['stageId'],
+    transaction: c.tx,
+  });
+  const authorities = new Set(
+    rows
+      .map((r) => c.stages.find((s) => s.get('id') === r.get('stageId'))?.get('authority'))
+      .filter(Boolean)
+      .map(String),
+  );
+  for (const permission of new Set([...authorities].map(permissionFor)))
+    if (await identity(c.actor.user.id, c.tx, permission)) return true;
+  return false;
 }

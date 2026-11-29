@@ -75,8 +75,7 @@ components:
     MovementForm:
       type: object
       additionalProperties: false
-      required: [departmentId, effectiveDate]
-      description: Submission also requires a position or designation, duration, reason, justification, compensation and replacement answers. Temporary movements require endDate. Executive direction requires directiveReference. Configured conditional stages require explicit answers for their flags.
+      description: Partial assignment on drafts. Department and effective date are mandatory at submission. Submission also requires a position or designation, duration, reason, justification, compensation and replacement answers. Temporary movements require endDate. Executive direction requires directiveReference. Configured conditional stages require explicit answers for their flags.
       properties:
         departmentId: { type: integer }
         positionId: { type: integer }
@@ -967,11 +966,17 @@ components:
           example: {}
 
 paths:
+  /staff-movement/requests/options:
+    get:
+      summary: Current movement identity, explicit initiating scopes and scoped portal choices
+      responses:
+        '200': { description: "Company reference data, limited employee choices, department scopes and configuration capability" }
+        '403': { description: Active linked employee required }
   /staff-movement/requests:
     get:
       summary: List accessible movements or assigned movement actions
       parameters:
-        - { in: query, name: view, schema: { type: string, enum: [accessible, initiated, employee, assigned] } }
+        - { in: query, name: view, schema: { type: string, enum: [accessible, initiated, employee, incoming, assigned, drafts] } }
         - { in: query, name: status, schema: { type: string } }
         - { in: query, name: search, description: Reference or request ID, schema: { type: string } }
         - { in: query, name: page, schema: { type: integer, minimum: 1 } }
@@ -986,8 +991,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [employeeId, categoryId, path, form]
+              required: [employeeId, path, form]
               properties:
+                savedStep: {type: integer, minimum: 0, maximum: 3}
                 employeeId: { type: integer }
                 categoryId: { type: integer }
                 path: { type: string, enum: [EMPLOYEE_VOLUNTARY, HR_PLANNING, EXECUTIVE_DIRECTED, CURRENT_HOD, RECEIVING_HOD] }
@@ -1008,7 +1014,7 @@ paths:
       summary: Replace the form during an authorized draft or correction
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, required: [revision, form], properties: { revision: {type: integer}, form: { $ref: '#/components/schemas/MovementForm' } } } } }
+        content: { application/json: { schema: { type: object, required: [revision, form], properties: { revision: {type: integer}, categoryId: {type: integer}, savedStep: {type: integer, minimum: 0, maximum: 3}, form: { $ref: '#/components/schemas/MovementForm' } } } } }
       responses:
         '200': { description: Updated revision }
         '409': { description: Stale revision }
@@ -1031,10 +1037,10 @@ paths:
                 evidence: {type: object, description: "HR preliminary requires eligibility, headcount, position, competency, pendingMatters, compensation, policy, manualVerification and recommendation. Current HOD requires earliestRelease, handover, outstandingResponsibilities, replacement, operationalRisks and conditions. Receiving HOD requires responsibilities, jobDescription, reporting, suitability, resumption, costCentre, kpis, training and conditions. HR final requires recommendation, conditions, policyExceptions, compensation and handoverDeadline. Dates use YYYY-MM-DD. Other findings are nonempty text."}
                 hrUserId: {type: integer}
       responses:
-        '200': { description: Movement ID, reference, revision and status }
+        '200': { description: "Movement ID, reference, revision and status" }
         '400': { description: Invalid or incomplete stage evidence }
         '403': { description: Action outside actor authority }
-        '409': { description: Stale revision, contention or missing required assignment }
+        '409': { description: "Stale revision, contention or missing required assignment" }
   /staff-movement/configuration/{resource}:
     parameters:
       - in: path

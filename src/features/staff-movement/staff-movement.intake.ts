@@ -21,8 +21,8 @@ export const id = z.number().int().positive();
 export const note = z.string().trim().min(1).max(4000);
 export const paths = z.enum(['RECEIVING_HOD', 'CURRENT_HOD', 'HR_PLANNING', 'EMPLOYEE_VOLUNTARY', 'EXECUTIVE_DIRECTED']);
 export const formSchema = z.strictObject({
-  departmentId: id,
-  effectiveDate: z.iso.date(),
+  departmentId: id.optional(),
+  effectiveDate: z.iso.date().optional(),
   positionId: id.optional(),
   designationId: id.optional(),
   managerId: id.optional(),
@@ -44,7 +44,13 @@ export const formSchema = z.strictObject({
   directiveReference: note.optional(),
 });
 export type Form = z.infer<typeof formSchema>;
-export const createSchema = z.strictObject({ employeeId: id, categoryId: id, path: paths, form: formSchema });
+export const createSchema = z.strictObject({
+  employeeId: id,
+  categoryId: id.optional(),
+  path: paths,
+  savedStep: z.number().int().min(0).max(3).optional(),
+  form: formSchema,
+});
 export const evidenceSchemas = {
   HR_PRELIMINARY: z.strictObject({
     eligibility: note,
@@ -110,7 +116,11 @@ export async function resolveWorkflow(categoryId: number, companyId: number, tra
     where: { workflowId: { [Op.in]: applicable.map((w) => w.get('id')) }, status: 'ACTIVE' },
     ...options,
   });
-  if (versions.length !== 1) throw ApiError.conflict('Exactly one published movement workflow is required');
+  if (!versions.length) throw ApiError.conflict('No published Staff Movement workflow.');
+  if (versions.length > 1)
+    throw ApiError.conflict(
+      'Conflicting published Staff Movement workflows. HR must resolve the configuration before submission.',
+    );
   return Number(versions[0].get('id'));
 }
 export async function validateIntake(employeeId: number, companyId: number, form: Form, transaction: Transaction) {
@@ -119,10 +129,14 @@ export async function validateIntake(employeeId: number, companyId: number, form
   if (!employee || employee.companyId !== companyId || !['ACTIVE', 'ON_LEAVE'].includes(employee.status))
     throw ApiError.forbidden('Eligible employee in company required');
   const current = await Department.findOne({ where: { id: employee.departmentId, companyId }, ...options });
-  const proposed = await Department.findOne({ where: { id: form.departmentId, companyId }, ...options });
+  const proposed = form.departmentId
+    ? await Department.findOne({ where: { id: form.departmentId, companyId }, ...options })
+    : current;
+  if (!form.departmentId && (form.positionId || form.designationId))
+    throw ApiError.badRequest('Choose a department before selecting a position or designation');
   if (!current || !proposed) throw ApiError.badRequest('Invalid departmental scope');
   if (
-    (form.duration === 'TEMPORARY' && form.endDate && form.endDate < form.effectiveDate) ||
+    (form.duration === 'TEMPORARY' && form.endDate && form.effectiveDate && form.endDate < form.effectiveDate) ||
     (form.duration === 'PERMANENT' && form.endDate)
   )
     throw ApiError.badRequest('Invalid duration or end date');
@@ -199,6 +213,8 @@ export async function validateIntake(employeeId: number, companyId: number, form
 }
 export function validateSubmission(form: Form, path: string) {
   if (
+    !form.departmentId ||
+    !form.effectiveDate ||
     !form.duration ||
     !form.reason ||
     !form.justification ||

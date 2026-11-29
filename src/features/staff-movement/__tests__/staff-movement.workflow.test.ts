@@ -1,3 +1,7 @@
+import { fork } from 'node:child_process';
+import { resolve } from 'node:path';
+import bcrypt from 'bcryptjs';
+import { portalOptions } from '../staff-movement.portal';
 import assert from 'node:assert/strict';
 import { after, before, mock, test } from 'node:test';
 import { randomUUID } from 'node:crypto';
@@ -20,6 +24,8 @@ import { startServer, authHeadersFor } from '../../notifications/__tests__/test-
 
 type Actor = { id: number; employee: number; department: number };
 const users: Record<string, Actor> = {};
+const live = process.env.SM_LIVE_BROWSER === '1';
+const loginSecret = randomUUID() + randomUUID();
 const tag = randomUUID().slice(0, 7);
 const dates = { startsOn: '2020-01-01', endsOn: '2099-12-31' };
 const fixtures = { company: 0, otherCompany: 0, current: 0, receiving: 0, other: 0, designation: 0 };
@@ -99,8 +105,18 @@ before(async () => {
   fixtures.current = (await Department.create({ name: 'Source', companyId: fixtures.company })).id;
   fixtures.receiving = (await Department.create({ name: 'Target', companyId: fixtures.company })).id;
   fixtures.other = (await Department.create({ name: 'Other', companyId: fixtures.otherCompany })).id;
+  const hrDepartment = live
+    ? (await Department.create({ name: 'Group - Human Resources', companyId: fixtures.company })).id
+    : fixtures.current;
   for (const [i, name] of actors.entries()) {
-    const department = name === 'outside' ? fixtures.other : name === 'receiver' ? fixtures.receiving : fixtures.current;
+    const department =
+      name === 'outside'
+        ? fixtures.other
+        : name === 'receiver'
+          ? fixtures.receiving
+          : name === 'hr'
+            ? hrDepartment
+            : fixtures.current;
     const job = (await JobRole.create({ departmentId: department, title: name + ' ' + tag })).id;
     roleIds.push(job);
     if (name === 'receiver') fixtures.designation = job;
@@ -109,7 +125,7 @@ before(async () => {
       email,
       firstName: 'Test',
       lastName: name,
-      password: 'fixture',
+      password: live ? await bcrypt.hash(loginSecret, 10) : 'fixture',
       departmentId: department,
       jobRoleId: job,
       status: 'ACTIVE',
@@ -158,6 +174,14 @@ after(async () => {
         const del = (table: string, where: string, replacements: Record<string, unknown>) =>
           db.query('DELETE FROM ' + table + ' WHERE ' + where, { replacements, transaction });
         const ids = { users: userIds, company: fixtures.company, other: fixtures.otherCompany, roles: roleIds };
+        if (live) {
+          await del('refresh_tokens', 'user_id IN (:users)', ids);
+          await del('audit_logs', "entity='user' AND action='LOGIN' AND entity_id IN (:users)", ids);
+          await del('notification_preferences', 'user_id IN (:users)', ids);
+          for (const table of ['sm_branches', 'sm_grades', 'sm_locations', 'sm_cost_centres', 'sm_legal_entities'])
+            await del(table, 'company_id=:company', ids);
+          await del('sm_positions', 'department_id IN (SELECT id FROM departments WHERE company_id=:company)', ids);
+        }
         await del('notifications', 'recipient_user_id IN (:users)', ids);
         await del('sm_audit_events', 'actor_user_id IN (:users)', ids);
         for (const table of ['sm_approval_decisions', 'sm_assignment_snapshots'])
@@ -271,6 +295,15 @@ test('routine and conditional approval, stale competitors, immutable versions, n
     await assert.rejects(run('receiver', r, 'ENDORSE', { evidence: evidence.CURRENT_HOD }));
     r = await run('current', r, 'CONDITIONAL_RELEASE', { evidence: evidence.CURRENT_HOD });
     r = await run('receiver', r, 'ACCEPT', { evidence: evidence.RECEIVING_HOD });
+    for (const past of ['current', 'receiver']) {
+      const view = (await readRequest(users[past].id, r.id)) as { permittedActions: string[]; decisions: unknown[] };
+      assert.deepEqual(view.permittedActions, []);
+      assert.ok(view.decisions.length >= 3);
+      assert.ok((await listRequests(users[past].id, { view: 'accessible' })).rows.some((row) => row.id === r.id));
+      assert.ok(!(await listRequests(users[past].id, { view: 'assigned' })).rows.some((row) => row.id === r.id));
+    }
+    await assert.rejects(run('current', r, 'ENDORSE', { evidence: evidence.CURRENT_HOD }));
+    await assert.rejects(readRequest(users.outside.id, r.id), { code: 404 });
     r = await run('hr', r, 'RECOMMEND', { evidence: evidence.HR_RECOMMENDATION });
     r = await run('head', r, 'APPROVE');
     assert.equal(r.status, 'PENDING_ADDITIONAL_APPROVAL');
@@ -388,3 +421,148 @@ test('conditional stages reject unsupported predicates and missing configured fa
     /Missing/,
   );
 });
+
+test('portal lookups isolate company and initiation scope', async () => {
+  const personal = await portalOptions(users.subject.id);
+  assert.deepEqual(
+    personal.employees.map((e) => e.id),
+    [users.subject.employee],
+  );
+  assert.deepEqual(personal.scopes, {});
+  assert.equal(personal.users.length, 0);
+  assert.ok(!personal.managers.some((e) => e.id === users.outside.employee));
+  const manager = await portalOptions(users.manager.id);
+  assert.ok(manager.configure && manager.users.some((u) => u.id === users.hr.id));
+  const current = await portalOptions(users.current.id);
+  assert.deepEqual(current.scopes.CURRENT_HOD, [fixtures.current]);
+  const incoming = await listRequests(users.subject.id, { view: 'incoming' });
+  const expected = await db.query<{ id: number }>(
+    'SELECT id FROM sm_requests WHERE employee_id=? AND initiated_by<>? ORDER BY id',
+    { replacements: [users.subject.employee, users.subject.id], type: QueryTypes.SELECT },
+  );
+  assert.deepEqual(
+    incoming.rows.map((r) => r.id),
+    expected.map((r) => r.id),
+  );
+  assert.ok(incoming.rows.every((r) => r.employeeId === users.subject.employee));
+});
+
+test('drafts reserve an employee slot without published configuration and freeze only on valid submission', async () => {
+  const categoryId = categories[categories.length - 1];
+  const workflow = await manage((s) => s.list('workflows')).then((rows) => rows.find((r) => r.get('categoryId') === categoryId)!);
+  const wid = Number(workflow.get('id'));
+  const [version] = await manage((s) => s.listVersions(wid));
+  await manage((s) => s.retireVersion(wid, Number(version.get('id'))));
+  const empty = await createDraft(users.subject.id, { employeeId: users.subject.employee, path: 'EMPLOYEE_VOLUNTARY', form: {} });
+  assert.equal(((await readRequest(users.subject.id, empty.id)) as { workflowVersionId: unknown }).workflowVersionId, null);
+  assert.equal((await listRequests(users.subject.id, { view: 'drafts' })).total, 1);
+  assert.equal((await listRequests(users.outside.id, { view: 'drafts' })).total, 0);
+  await assert.rejects(run('outside', empty, 'WITHDRAW'));
+  const edited = await run('subject', empty, 'EDIT', { categoryId, form: form(), savedStep: 3 });
+  assert.equal((await readRequest(users.subject.id, empty.id)).savedStep, 3);
+  await assert.rejects(run('subject', edited, 'SUBMIT'), /not yet configured/);
+  const versions = await manage((s) => s.createVersion(wid, matrix(), {}));
+  await manage((s) => s.activateVersion(wid, Number(versions.get('id'))));
+  const other = await manage((s) => s.createWorkflow(categoryId, 'Conflicting ' + tag));
+  const otherId = Number(other.get('id'));
+  const conflicting = await manage((s) => s.createVersion(otherId, matrix(), {}));
+  await manage((s) => s.activateVersion(otherId, Number(conflicting.get('id'))));
+  await assert.rejects(run('subject', edited, 'SUBMIT'), /Conflicting published/);
+  await manage((s) => s.retireVersion(otherId, Number(conflicting.get('id'))));
+  await run('subject', edited, 'SUBMIT');
+  assert.equal((await listRequests(users.subject.id, { view: 'drafts' })).total, 0);
+  assert.equal(Number((await MovementRequest.findByPk(empty.id))?.get('workflowVersionId')), Number(versions.get('id')));
+});
+
+if (live)
+  test('live portal acceptance against local dev servers', async () => {
+    const categoryId = categories[0];
+    const workflow = (await manage((s) => s.list('workflows'))).find((w) => w.get('categoryId') === categoryId)!;
+    const wid = Number(workflow.get('id'));
+    const [old] = await manage((s) => s.listVersions(wid));
+    await manage((s) => s.retireVersion(wid, Number(old.get('id'))));
+    for (const kind of ['branch', 'location', 'grade', 'costCentre', 'legalEntity'] as const)
+      await manage((s) =>
+        s.createMasterData(kind, { companyId: fixtures.company, code: 'TEST-LIVE', name: 'Test live ' + kind }),
+      );
+    await manage((s) =>
+      s.createPosition({
+        departmentId: fixtures.receiving,
+        jobRoleId: fixtures.designation,
+        code: 'TEST-LIVE',
+        name: 'Test live position',
+      }),
+    );
+    const category = (await MovementCategory.findByPk(categoryId))!.get('name');
+    const child = fork(resolve('../orbit360-FE/tests/staff-movement.live.mjs'), [], {
+      stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
+      execArgv: [],
+    });
+    const verify = new Promise<void>((ok, fail) => {
+      child.once('error', fail);
+      child.once('exit', (code) => (code === 0 ? ok() : fail(Error('Live Chrome journey failed: ' + code))));
+    });
+    const originalEmployee = await Employee.findByPk(users.subject.employee, { raw: true });
+    const payroll = () =>
+      db.query('SELECT * FROM payrolls WHERE employee_id=? ORDER BY id', {
+        replacements: [users.subject.employee],
+        type: QueryTypes.SELECT,
+      });
+    const originalPayroll = await payroll();
+    let extraWorkflow = 0,
+      extraVersion = 0;
+    child.on('message', async (msg) => {
+      try {
+        if (msg === 'conflict') {
+          const w = await manage((s) => s.createWorkflow(categoryId, 'Test conflict ' + tag));
+          extraWorkflow = Number(w.get('id'));
+          const v = await manage((s) => s.createVersion(extraWorkflow, matrix(), {}));
+          extraVersion = Number(v.get('id'));
+          await manage((s) => s.activateVersion(extraWorkflow, extraVersion));
+          child.send('conflict');
+          return;
+        }
+        if (msg === 'resolve') {
+          await manage((s) => s.retireVersion(extraWorkflow, extraVersion));
+          child.send('resolved');
+          return;
+        }
+        if (msg === 'independent') {
+          let r = await createDraft(users.hr.id, {
+            employeeId: users.delegate.employee,
+            categoryId,
+            path: 'HR_PLANNING',
+            form: form(),
+          });
+          r = await run('manager', r, 'ASSIGN_HR', { hrUserId: users.alternate.id });
+          await run('hr', r, 'SUBMIT');
+          child.send(r.id);
+          return;
+        }
+        if (msg !== 'publish') return;
+        const v = await manage((s) => s.createVersion(wid, matrix(), {}));
+        await manage((s) => s.activateVersion(wid, Number(v.get('id'))));
+        child.send('published');
+      } catch {
+        child.send('publication failed');
+      }
+    });
+    child.send({
+      subject: tag + '1@example.invalid',
+      hr: tag + '2@example.invalid',
+      outside: tag + '10@example.invalid',
+      current: tag + '4@example.invalid',
+      receiver: tag + '5@example.invalid',
+      head: tag + '6@example.invalid',
+      alternate: tag + '3@example.invalid',
+      password: loginSecret,
+      category,
+      role: 'receiver ' + tag,
+    });
+    await verify;
+    const rows = await MovementRequest.findAll({ where: { initiatedBy: [users.subject.id, users.hr.id] } });
+    assert.ok(rows.some((r) => r.get('status') === 'WITHDRAWN'));
+    assert.ok(rows.some((r) => r.get('status') === 'APPROVED'));
+    assert.deepEqual(await Employee.findByPk(users.subject.employee, { raw: true }), originalEmployee);
+    assert.deepEqual(await payroll(), originalPayroll);
+  });

@@ -9,6 +9,7 @@ import { NotificationService } from '../notifications/notification.service';
 import { identity, MovementIdentity, principalFor, hodRole } from './staff-movement.authority';
 import { MovementState, REQUIRED_APPROVAL_STAGES } from './staff-movement.foundation';
 import {
+  MovementCategory,
   MovementApprovalDecision,
   MovementAssignmentSnapshot,
   MovementAudit,
@@ -75,6 +76,8 @@ export const commandSchema = z.strictObject({
   revision: id,
   action: z.enum(verbs),
   form: formSchema.optional(),
+  categoryId: id.optional(),
+  savedStep: z.number().int().min(0).max(3).optional(),
   hrUserId: id.optional(),
   comments: note.optional(),
   evidence: z.record(z.string(), z.unknown()).optional(),
@@ -111,13 +114,14 @@ export async function createDraft(userId: number, body: unknown) {
   return transaction(userId, async (actor, tx) => {
     const org = await validateIntake(input.employeeId, actor.employee.companyId, input.form, tx);
     await validateInitiator(input.path, actor, input.employeeId, org.current, org.proposed, tx);
-    const versionId = await resolveWorkflow(input.categoryId, actor.employee.companyId, tx);
+    if (input.categoryId && !(await MovementCategory.findOne({ where: { id: input.categoryId, active: true }, transaction: tx })))
+      throw ApiError.badRequest('Select an active movement category');
     const request = await MovementRequest.create(
       {
         employeeId: input.employeeId,
         initiatedBy: userId,
         categoryId: input.categoryId,
-        workflowVersionId: versionId,
+        workflowVersionId: null,
         status: 'DRAFT',
         revision: 1,
         effectiveDate: input.form.effectiveDate,
@@ -130,10 +134,10 @@ export async function createDraft(userId: number, body: unknown) {
         id: requestId,
         companyId: actor.employee.companyId,
         currentDepartmentId: org.current.id,
-        proposedDepartmentId: org.proposed.id,
+        proposedDepartmentId: input.form.departmentId ?? null,
         path: input.path,
         form: input.form,
-        routing: { completed: [], additional: [], cycle: 0 },
+        routing: { completed: [], additional: [], cycle: 0, savedStep: input.savedStep ?? 0 },
       },
       { transaction: tx },
     );
@@ -202,9 +206,21 @@ async function submit(c: Case, input: Command) {
     path = String(c.detail.get('path'));
   validateSubmission(c.form, path);
   const org = await checkOrg(c, c.form);
-  const versionId = initial
-    ? await resolveWorkflow(Number(c.request.get('categoryId')), org.employee.companyId, c.tx)
-    : Number(c.request.get('workflowVersionId'));
+  const categoryId = Number(c.request.get('categoryId'));
+  if (!categoryId) throw ApiError.badRequest('Choose a movement category before submission.');
+  let versionId = Number(c.request.get('workflowVersionId'));
+  if (initial)
+    try {
+      versionId = await resolveWorkflow(categoryId, org.employee.companyId, c.tx);
+    } catch (error) {
+      if (error instanceof ApiError && error.message === 'No published Staff Movement workflow.')
+        throw ApiError.conflict(
+          (await identity(c.actor.user.id, c.tx, 'MANAGE_STAFF_MOVEMENT_CONFIGURATION'))
+            ? 'A published Staff Movement workflow is required before requests can be submitted. Configure your workflow to continue.'
+            : 'Staff Movement is not yet configured for submission. Please contact HR. You can save your request as a draft.',
+        );
+      throw error;
+    }
   c.stages = await loadStages(versionId, c.tx);
   if (!initial && org.current.id !== c.detail.get('currentDepartmentId'))
     throw ApiError.conflict('Employee assignment changed since submission');
@@ -320,11 +336,18 @@ export async function applyCommand(userId: number, requestId: number, body: unkn
     let to = c.state;
     if (input.action === 'EDIT') {
       const form = parse(formSchema, input.form);
-      const org = await checkOrg(c, form);
+      await checkOrg(c, form);
       if (!isDeepStrictEqual(c.form, form) && c.state !== 'DRAFT') c.route.material = true;
       if (c.route.material && hodRole(String(c.detail.get('path'))) && c.route.correction === 'HR') c.route.correction = 'MAKER';
+      if (
+        input.categoryId !== undefined &&
+        (c.state !== 'DRAFT' ||
+          !(await MovementCategory.findOne({ where: { id: input.categoryId, active: true }, transaction: tx })))
+      )
+        throw ApiError.badRequest('Invalid draft category change');
+      if (input.savedStep !== undefined) c.route.savedStep = input.savedStep;
       c.form = form;
-      await c.detail.update({ form, proposedDepartmentId: org.proposed.id }, { transaction: tx });
+      await c.detail.update({ form, proposedDepartmentId: form.departmentId ?? null }, { transaction: tx });
     } else if (input.action === 'ASSIGN_HR') {
       const hr = input.hrUserId && (await identity(input.hrUserId, tx, 'REVIEW_STAFF_MOVEMENT'));
       if (
@@ -393,6 +416,7 @@ export async function applyCommand(userId: number, requestId: number, body: unkn
     await c.detail.update({ routing: c.route }, { transaction: tx });
     const result = await persistMovementTransition(c.id, c.state, to, c.rev, userId, tx, {
       effectiveDate: c.form.effectiveDate,
+      categoryId: input.action === 'EDIT' && c.state === 'DRAFT' ? input.categoryId : undefined,
       audit: {
         action: input.action,
         cycle: c.route.cycle,
@@ -401,17 +425,27 @@ export async function applyCommand(userId: number, requestId: number, body: unkn
     });
     const renewEndorsement =
       input.action === 'EDIT' && c.route.material && c.route.correction === 'MAKER' && c.actor.user.id !== c.maker;
-    if ((input.action !== 'EDIT' || renewEndorsement) && !(input.action === 'ASSIGN_HR' && c.state === 'DRAFT'))
+    if (
+      input.action !== 'WITHDRAW' &&
+      (input.action !== 'EDIT' || renewEndorsement) &&
+      !(input.action === 'ASSIGN_HR' && c.state === 'DRAFT')
+    )
       await notify(c, to, result.revision);
     return { id: c.id, reference: c.detail.get('reference'), ...result };
   });
 }
 export async function viewCase(c: Case, full: boolean) {
   const a = await actions(c);
-  if (!a.reviewer && !a.maker && !a.owner && !a.assign) return null;
+  if (!a.reviewer && !a.maker && !a.owner && !a.assign && !a.decided) return null;
   const summary = {
     id: c.id,
     reference: c.detail.get('reference'),
+    path: c.detail.get('path'),
+    savedStep: c.route.savedStep ?? 0,
+    updatedAt: c.request.get('updatedAt'),
+    renewEndorsement: !!c.route.material && hodRole(String(c.detail.get('path'))) && a.maker,
+    currentDepartmentId: c.detail.get('currentDepartmentId'),
+    proposedDepartmentId: c.detail.get('proposedDepartmentId'),
     categoryId: c.request.get('categoryId'),
     employeeId: c.subject,
     status: c.state,
@@ -420,8 +454,8 @@ export async function viewCase(c: Case, full: boolean) {
     permittedActions: a.allowed,
     effectiveDate: c.form.effectiveDate,
   };
-  if (!full || (a.assign && !a.maker && !a.owner && !a.reviewer)) return summary;
-  const privateReview = a.reviewer;
+  if (!full || (a.assign && !a.maker && !a.owner && !a.reviewer && !a.decided)) return summary;
+  const privateReview = a.reviewer || a.decided;
   const decisions = await MovementApprovalDecision.findAll({
     where: { requestId: c.id },
     attributes: privateReview ? undefined : ['stageId', 'decision', 'requestRevision', 'createdAt'],
@@ -476,7 +510,7 @@ export function readRequest(userId: number, id: number) {
 const querySchema = z.strictObject({
   page: z.coerce.number().int().positive().max(100000).default(1),
   rows: z.coerce.number().int().min(1).max(100).default(20),
-  view: z.enum(['accessible', 'initiated', 'employee', 'assigned']).default('accessible'),
+  view: z.enum(['accessible', 'initiated', 'employee', 'incoming', 'assigned', 'drafts']).default('accessible'),
   status: z.string().max(40).optional(),
   search: z.string().trim().max(80).optional(),
 });
@@ -489,7 +523,13 @@ export function listRequests(userId: number, query: unknown) {
     for (;;) {
       const batch = await MovementRequestDetail.findAll({
         attributes: ['id'],
-        where: { companyId: actor.employee.companyId, id: { [Op.gt]: last } },
+        where: {
+          companyId: actor.employee.companyId,
+          id: { [Op.gt]: last },
+          ...(input.view === 'drafts' || (input.view === 'accessible' && input.status === 'DRAFT')
+            ? {}
+            : { reference: { [Op.not]: null } }),
+        },
         include: [
           {
             model: MovementRequest,
@@ -497,16 +537,20 @@ export function listRequests(userId: number, query: unknown) {
             attributes: [],
             required: true,
             where: {
-              ...(input.status
-                ? { status: input.status }
-                : input.view === 'assigned'
-                  ? { status: { [Op.in]: [...Object.values(statuses), 'RETURNED', 'CLARIFICATION'] } }
-                  : {}),
-              ...(input.view === 'initiated'
+              ...(input.view === 'drafts'
+                ? { status: 'DRAFT' }
+                : input.status
+                  ? { status: input.status }
+                  : input.view === 'assigned'
+                    ? { status: { [Op.in]: [...Object.values(statuses), 'RETURNED', 'CLARIFICATION'] } }
+                    : {}),
+              ...(input.view === 'initiated' || input.view === 'drafts'
                 ? { initiatedBy: userId }
-                : input.view === 'employee'
-                  ? { employeeId: actor.employee.id }
-                  : {}),
+                : input.view === 'incoming'
+                  ? { employeeId: actor.employee.id, initiatedBy: { [Op.ne]: userId } }
+                  : input.view === 'employee'
+                    ? { employeeId: actor.employee.id }
+                    : {}),
             },
           },
         ],

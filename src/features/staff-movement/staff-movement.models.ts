@@ -63,11 +63,11 @@ export const MovementApprovalStage = define('sm_approval_stages', {
 });
 export const MovementRequest = define('sm_requests', {
   employeeId: required(),
-  categoryId: required(),
-  workflowVersionId: required(),
+  categoryId: DataTypes.INTEGER,
+  workflowVersionId: DataTypes.INTEGER,
   initiatedBy: required(),
   status: str(40),
-  effectiveDate: date(),
+  effectiveDate: DataTypes.DATEONLY,
   revision: required(),
 });
 export const MovementAssignmentSnapshot = define('sm_assignment_snapshots', {
@@ -87,7 +87,7 @@ export const MovementApprovalDecision = define('sm_approval_decisions', {
 export const MovementRequestDetail = define('sm_request_details', {
   companyId: required(),
   currentDepartmentId: required(),
-  proposedDepartmentId: required(),
+  proposedDepartmentId: DataTypes.INTEGER,
   hrUserId: DataTypes.INTEGER,
   reference: DataTypes.STRING(40),
   path: str(32),
@@ -214,6 +214,7 @@ MovementRequest.beforeUpdate(protectedWrite);
 MovementRequest.beforeBulkCreate(protectedWrite);
 MovementRequest.beforeCreate(async (row, { transaction }) => {
   if (!transaction || row.get('status') !== 'DRAFT' || row.get('revision') !== 1) protectedWrite();
+  if (row.get('workflowVersionId') == null) return;
   const version = await MovementWorkflowVersion.findByPk(Number(row.get('workflowVersionId')), { transaction, lock: true });
   if (version?.get('status') !== 'ACTIVE') protectedWrite();
   const workflow = await MovementWorkflow.findByPk(Number(version?.get('workflowId')), { transaction });

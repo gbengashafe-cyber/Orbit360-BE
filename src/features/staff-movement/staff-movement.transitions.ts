@@ -85,7 +85,7 @@ export async function persistMovementTransition(
   revision: number,
   actorId: number,
   transaction: Transaction,
-  options: { effectiveDate?: string; versionId?: number; audit?: Record<string, unknown> } = {},
+  options: { categoryId?: number; effectiveDate?: string; versionId?: number; audit?: Record<string, unknown> } = {},
 ) {
   const command = options.audit?.action;
   const resume = command === 'RESUBMIT' && ['RETURNED', 'CLARIFICATION'].includes(from) && to.startsWith('PENDING_');
@@ -104,13 +104,15 @@ export async function persistMovementTransition(
   if (options.versionId && from !== 'DRAFT') throw ApiError.conflict('Submitted workflow is immutable');
   // The request model prohibits generic updates. This locked conditional write owns state and revision together.
   const [, affected] = await db.query(
-    'UPDATE sm_requests SET status = :to, effective_date = COALESCE(:effectiveDate, effective_date), workflow_version_id = COALESCE(:versionId, workflow_version_id), revision = revision + 1, updated_at = CURRENT_TIMESTAMP WHERE id = :requestId AND status = :from AND revision = :revision',
+    'UPDATE sm_requests SET status = :to, category_id=COALESCE(:categoryId, category_id), effective_date = CASE WHEN :draftEdit = 1 THEN :effectiveDate ELSE COALESCE(:effectiveDate, effective_date) END, workflow_version_id = COALESCE(:versionId, workflow_version_id), revision = revision + 1, updated_at = CURRENT_TIMESTAMP WHERE id = :requestId AND status = :from AND revision = :revision',
     {
       replacements: {
         requestId,
         from,
         to,
         revision,
+        categoryId: options.categoryId ?? null,
+        draftEdit: from === 'DRAFT' && command === 'EDIT' ? 1 : 0,
         effectiveDate: options.effectiveDate ?? null,
         versionId: options.versionId ?? null,
       },

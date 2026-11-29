@@ -32,6 +32,10 @@ Local MySQL Community Server 26.10.0 rejected the original BEFORE triggers under
 
 The local pre-recovery table was empty. Its verified recovery SQL captures the complete definition, including unrelated keys. Sequelize applied the revised migration by name after the authority/audit migration. Development and deployment databases maintain independent journals.
 
+### Phase 3 portal
+
+The shared Staff Movement entry opens personal or HR views. The incoming list selects requests for the employee made by another actor. Review, correction and cancellation controls use the request's current permitted actions. The Authorization Center links to the assigned movement queue, and Notification Center movement links reopen the authorized request. The configuration tab uses the existing management APIs. See the [Phase 3 screens, verification and operational setup](STAFF-MOVEMENT-PHASE-3.md).
+
 ### Phase 2 request lifecycle
 
 The authenticated request collection supports drafts, personal requests and assigned queues. Each command requires the current revision. Submission pins the workflow, captures both assignments and allocates the reference from the unique request ID. Separate HR appointments support independent review of HR-initiated requests. An objection returns to HR for escalation to an independent Head of HR. Override and post-approval cancellation require recorded reasons. Published executive and financial stages may use explicit request flags. Unsupported predicates block submission. The approved outcome reserves the employee's active slot. Payroll and employee assignment changes belong to later execution.
@@ -103,3 +107,9 @@ Phase 1 configuration APIs must require authentication plus narrowly scoped mana
 5. Reports and approved integrations; KPI/performance/appraisal remain deferred, including the existing performance authorization blocker.
 
 Testing must cover permissions, category and workflow configuration, historical versions, assignment/delegation expiry and scope, maker-checker, state validation, audit, real MySQL constraints and concurrency, preferences and existing notification behaviour. Do not treat mocks as database concurrency evidence. Required external inputs include authoritative organization/position data, approver assignments, approved templates, signatories, consent policy, operating schedule and eventual holiday calendar.
+
+### Portal draft lifecycle and organizational choices
+
+An authorized maker may save a draft using the employee and initiation path. Receiving HOD initiation also requires the receiving department for authorization. Category, proposed assignment, date and workflow version may remain unset. Drafts reserve the active slot, have a revision and saved step, and appear in the maker's Drafts tab. Draft saves do not send approval notifications or increase submitted totals. Discard records an audited withdrawal and releases the slot.
+
+Submission validates the complete form and resolves exactly one applicable published workflow inside the transaction. Missing or conflicting versions block submission and preserve the draft. A successfully submitted request retains its pinned workflow and assignment snapshots. Positions depend on department and designation. Managers come from eligible employees in the authorized company, excluding the subject. Branch and cost-centre ownership is company-wide in the current schema. Missing assignment and headcount evidence requires HR verification. Confidential attachments and protected letters require request-authorized storage and delivery before enablement.
