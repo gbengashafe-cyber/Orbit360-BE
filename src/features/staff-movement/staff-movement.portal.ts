@@ -5,10 +5,9 @@ import { ApiError } from '../../utils/api-error';
 import { Company } from '../company/company.model';
 import { Department } from '../department/department.model';
 import { Employee } from '../employee/employee.model';
-import { User } from '../users/user.model';
 import { identity } from './staff-movement.authority';
 import { TERMINAL_STATES } from './staff-movement.foundation';
-import { fullName, id, parse } from './staff-movement.intake';
+import { fullName, id, parse, supervisoryEligibility } from './staff-movement.intake';
 import { MovementRequest } from './staff-movement.models';
 import { actorContext, ActorContext, Coverage } from './staff-movement.scope';
 
@@ -103,7 +102,7 @@ const receiverQuery = z.strictObject({
   departmentId: z.coerce.number().pipe(id),
   employeeId: z.coerce.number().pipe(id).optional(),
 });
-/** Active employees of the destination department with one active login. The server revalidates on save and submit. */
+/** Eligible receiving supervisors (D21) in the destination department. The server revalidates on save, submit, HR authorization, acceptance and completion. */
 export function receivingSupervisors(userId: number, query: unknown) {
   const { departmentId, employeeId } = parse(receiverQuery, query);
   return withContext(userId, async (ctx, transaction) => {
@@ -122,19 +121,13 @@ export function receivingSupervisors(userId: number, query: unknown) {
         status: 'ACTIVE',
         id: { [Op.notIn]: [me.employee.id, ...(employeeId ? [employeeId] : [])] },
       },
-      attributes: ['id', 'firstName', 'lastName', 'staffId', 'email'],
+      attributes: ['id', 'firstName', 'lastName', 'staffId', 'email', 'status'],
       order: [['firstName', 'ASC']],
       transaction,
     });
-    const accounts = people.length
-      ? await User.findAll({
-          where: { email: { [Op.in]: people.map((p) => p.email) }, status: 'ACTIVE' },
-          attributes: ['email'],
-          transaction,
-        })
-      : [];
-    const counts = new Map<string, number>();
-    for (const account of accounts) counts.set(account.email, (counts.get(account.email) ?? 0) + 1);
-    return people.filter((p) => counts.get(p.email) === 1).map((p) => ({ id: p.id, name: fullName(p), staffId: p.staffId }));
+    // D21: only employees with authoritative supervisory eligibility are offered; the server revalidates on every step.
+    const eligible: Employee[] = [];
+    for (const person of people) if ((await supervisoryEligibility(person, transaction)).eligible) eligible.push(person);
+    return eligible.map((p) => ({ id: p.id, name: fullName(p), staffId: p.staffId }));
   });
 }

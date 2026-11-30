@@ -1,10 +1,11 @@
-import { Transaction } from 'sequelize';
+import { Op, Transaction } from 'sequelize';
 import { z } from 'zod';
 import { ApiError } from '../../utils/api-error';
 import { Company } from '../company/company.model';
 import { Department } from '../department/department.model';
 import { Employee } from '../employee/employee.model';
 import { User } from '../users/user.model';
+import { JobRolePermissions } from '../permissions/permission.model';
 import { MovementIdentity } from './staff-movement.authority';
 
 export const id = z.number().int().positive();
@@ -68,9 +69,34 @@ export async function requireCurrentSupervisor(
   return subject;
 }
 
-async function hasSingleActiveAccount(email: string, transaction: Transaction) {
-  const users = await User.findAll({ where: { email, status: 'ACTIVE' }, attributes: ['id'], limit: 2, transaction });
-  return users.length === 1;
+export const SUPERVISORY_PERMISSION = 'SUPERVISE_EMPLOYEES';
+
+/**
+ * D21: authoritative supervisory eligibility. The employee must be ACTIVE with exactly one ACTIVE account, and either
+ * that account's job role holds SUPERVISE_EMPLOYEES (supports newly appointed supervisors) or the employee already
+ * supervises at least one active employee through an approved reporting line. A login alone is never sufficient.
+ */
+export async function supervisoryEligibility(employee: Employee, transaction: Transaction) {
+  if (employee.status !== 'ACTIVE') return { eligible: false, reason: 'not active' } as const;
+  const users = await User.findAll({
+    where: { email: employee.email, status: 'ACTIVE' },
+    attributes: ['id', 'jobRoleId'],
+    limit: 2,
+    transaction,
+  });
+  if (users.length !== 1) return { eligible: false, reason: 'account' } as const;
+  const permitted = await JobRolePermissions.findOne({
+    where: { jobRoleId: users[0].jobRoleId, permission: SUPERVISORY_PERMISSION },
+    attributes: ['id'],
+    transaction,
+  });
+  if (permitted) return { eligible: true, user: users[0] } as const;
+  const report = await Employee.findOne({
+    where: { supervisorId: employee.id, status: { [Op.in]: ['ACTIVE', 'ON_LEAVE'] } },
+    attributes: ['id'],
+    transaction,
+  });
+  return report ? ({ eligible: true, user: users[0] } as const) : ({ eligible: false, reason: 'authority' } as const);
 }
 
 /** True when `subjectId` appears in the reporting chain above `employeeId`. */
@@ -119,8 +145,13 @@ export async function resolveDestination(
       throw ApiError.badRequest('The initiating supervisor cannot also be the receiving supervisor');
     if (!receiver || receiver.status !== 'ACTIVE' || receiver.companyId !== company.id || receiver.departmentId !== department.id)
       throw ApiError.badRequest('Select an active receiving supervisor in the destination department');
-    if (!(await hasSingleActiveAccount(receiver.email, transaction)))
-      throw ApiError.badRequest('The receiving supervisor needs one active Orbit360 account');
+    const eligibility = await supervisoryEligibility(receiver, transaction);
+    if (!eligibility.eligible)
+      throw ApiError.badRequest(
+        eligibility.reason === 'account'
+          ? 'The receiving supervisor needs one active Orbit360 account'
+          : 'The selected employee is not authorized to supervise staff. Choose an eligible receiving supervisor.',
+      );
     if (await reportsTo(receiver.id, subject.id, transaction))
       throw ApiError.badRequest('This would create a circular reporting line');
   }

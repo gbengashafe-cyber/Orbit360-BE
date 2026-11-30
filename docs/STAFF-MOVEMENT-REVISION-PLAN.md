@@ -449,7 +449,7 @@ All events use the existing `STAFF_MOVEMENT` category, `notifyAfterCommit`, dedu
 
 ## 12. Approved product decisions (29 Nov 2026)
 
-These decisions are approved and supersede the Revision 1 recommendations and the historical requirements where they conflict.
+These decisions (D1–D20 on 29 Nov 2026, D21–D26 on 30 Nov 2026) are approved and supersede the Revision 1 recommendations and the historical requirements where they conflict.
 
 | ID | Approved decision | Revision |
 |---|---|---|
@@ -473,8 +473,14 @@ These decisions are approved and supersede the Revision 1 recommendations and th
 | D18 | Employees with active direct reports cannot complete Staff Movement until their reports are reassigned through an authorized process. | 3 |
 | D19 | Conflicting employee-record amendments and Staff Movement operations are blocked in both directions. | 2 (submission and amendment guards), 3 (completion recheck) |
 | D20 | Group HR access uses explicit permission-based organizational scope, not the HR user's own SBU or role title. | 2 |
+| D21 | Only employees with authoritative supervisory eligibility can be receiving supervisors; a login alone is not enough. The mechanism must support newly appointed supervisors without direct reports. | 3 |
+| D22 | Cross-SBU movements may be initiated and authorized at any time; completion must occur at a payroll-safe effective date. No mid-period split or proration. | 3 |
+| D23 | SBUs are sister companies in one group, each with its own employees. Cross-SBU movement is an internal transfer, not termination and rehire. Identical statutory or legal-employer arrangements are not assumed. | 3 |
+| D24 | The HR Manager explicitly confirms destination payroll readiness (audited) before a cross-SBU movement can complete; readiness is revalidated at completion. | 3 |
+| D25 | Each SBU generates and manages payroll independently; one SBU's generation never depends on another's. Historical payroll keeps its original SBU. Group access stays permission-based. | 3 |
+| D26 | Payroll eligibility follows the authoritative employee SBU automatically after any authorized SBU change (Staff Movement or Employee Management), with no manual membership lists, preserved history, salary, loans and deductions, no duplicate or missed pay, and HR notified (delivery in Rev 5). | 3, 5 |
 
-**Open items that are not product decisions yet:** the cross-SBU payroll questions in Revision 2 §8 (period boundary, legal employer, destination payroll readiness) are **Revision 3 blockers** for cross-SBU completion. Organization data has no authoritative "head of department" or legal-employer field; see Revision 2 §6 and §8.
+**Resolution in Revision 3:** D21 adds the `SUPERVISE_EMPLOYEES` eligibility permission; D22, D24, D25 and D26 are enforced through HR Manager payroll readiness, the shared payroll transfer guard and independent payroll generation (see [Revision 3](STAFF-MOVEMENT-REVISION-3.md) §4–§5). Legal-employer and statutory differences between SBUs remain unmodelled (D23).
 
 ---
 

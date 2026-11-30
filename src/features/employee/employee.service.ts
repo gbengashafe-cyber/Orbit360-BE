@@ -15,6 +15,8 @@ import { calculatePayroll } from '../payroll/payroll.utils';
 import { UserRepository } from '../users/user.repository';
 import { userSchema } from '../users/user.validation';
 import { assertNoSubmittedMovement } from '../staff-movement/staff-movement.scope';
+import { assertPayrollSafeTransfer, lockPayrollCompanies, nextUnpaidPeriod } from '../payroll/payroll-transfer.guard';
+import { recordAssignmentChange } from './employee-assignment';
 import { EmployeeChangeRequest } from './employee-change-request.model';
 import { EmployeeDraft } from './employee-draft.model';
 import { Employee } from './employee.model';
@@ -162,8 +164,19 @@ export class EmployeeService {
 
     await db.transaction(async (t) => {
       // D19: covers amendments raised before a movement was submitted (pre-existing data or a race).
-      if (request.actionType === 'UPDATE' && request.employeeId) await assertNoSubmittedMovement(request.employeeId, t);
       const draft = await EmployeeDraft.findOne({ where: { requestId }, transaction: t });
+      // An SBU change serializes with payroll generation: lock both SBU rows before the employee row (D25, D26).
+      let lockedCompanies: number[] = [];
+      if (request.actionType === 'UPDATE' && request.employeeId) {
+        const current = await Employee.findByPk(request.employeeId, { attributes: ['companyId'], transaction: t });
+        const target = draft?.companyId;
+        await assertNoSubmittedMovement(request.employeeId, t, async () => {
+          if (current && target != null && Number(target) !== current.companyId) {
+            lockedCompanies = [current.companyId, Number(target)];
+            await lockPayrollCompanies(lockedCompanies, t);
+          }
+        });
+      }
 
       if (!draft) {
         throw ApiError.internalServerError('Unable to process the request. Kindly contact the system administrator');
@@ -192,7 +205,48 @@ export class EmployeeService {
         (fieldsToUpdate as any).approvedBy = checkerId;
       }
 
+      // D26: an authorized SBU change moves payroll eligibility automatically, but only at a payroll-safe period;
+      // organizational changes are recorded in the shared assignment history.
+      const before =
+        request.actionType === 'UPDATE'
+          ? await Employee.findByPk(request.employeeId, { transaction: t, lock: t.LOCK.UPDATE })
+          : null;
+      if (before && fieldsToUpdate.companyId != null && Number(fieldsToUpdate.companyId) !== before.companyId) {
+        if (!lockedCompanies.includes(before.companyId) || !lockedCompanies.includes(Number(fieldsToUpdate.companyId)))
+          throw ApiError.conflict('The employee record changed while this approval was processed. Please retry.');
+        await assertPayrollSafeTransfer(
+          {
+            employeeId: before.id,
+            fromCompanyId: before.companyId,
+            toCompanyId: Number(fieldsToUpdate.companyId),
+            period: await nextUnpaidPeriod(before.id, t),
+          },
+          t,
+        );
+      }
+
       await Employee.update(fieldsToUpdate, { where: { id: request.employeeId }, silent: true, transaction: t });
+      if (before)
+        await recordAssignmentChange(
+          {
+            employeeId: before.id,
+            previous: {
+              companyId: before.companyId,
+              departmentId: before.departmentId ?? null,
+              supervisorId: before.supervisorId ?? null,
+            },
+            next: {
+              companyId: Number(fieldsToUpdate.companyId ?? before.companyId),
+              departmentId: (fieldsToUpdate.departmentId as number | undefined) ?? before.departmentId ?? null,
+              supervisorId: (fieldsToUpdate.supervisorId as number | null | undefined) ?? null,
+            },
+            effectiveDate: new Date().toISOString().slice(0, 10),
+            source: 'EMPLOYEE_MAINTENANCE',
+            sourceId: requestId,
+            appliedByUserId: checkerId,
+          },
+          t,
+        );
       const employee = await Employee.findByPk(request.employeeId, { transaction: t });
 
       const employeeUserRecord = await UserRepository.readByEmail(employee?.email as string);

@@ -996,7 +996,7 @@ paths:
   /staff-movement/requests/options/receiving-supervisors:
     get:
       summary: Eligible receiving supervisors in a destination department (supervisors only)
-      description: Active employees of the department with exactly one active login, excluding the caller and the selected employee. The server revalidates the choice (including circular reporting) on save and submission.
+      description: "D21: active employees of the department with exactly one active login AND supervisory eligibility (job role holds SUPERVISE_EMPLOYEES, or at least one active direct report). Excludes the caller and the selected employee. Revalidated on save, submit, HR authorization, acceptance and completion."
       parameters:
         - { in: query, name: departmentId, required: true, schema: { type: integer } }
         - { in: query, name: employeeId, description: "Selected direct report; must report to the caller", schema: { type: integer } }
@@ -1011,7 +1011,7 @@ paths:
         - in: query
           name: view
           schema: { type: string, enum: [accessible, outgoing, initiated, drafts, incoming, assigned, history] }
-          description: "outgoing/initiated: submitted unfinished requests I started; drafts: my drafts (including stale ones I can only discard); incoming: handed off to me as receiving supervisor; assigned: awaiting my HR authorization; history: terminal submitted requests"
+          description: "outgoing/initiated: submitted unfinished requests I started; drafts: my drafts (including stale ones I can only discard); incoming: handed off to me as receiving supervisor (awaiting acceptance or resumption); assigned: awaiting my HR authorization; history: terminal submitted requests"
         - { in: query, name: status, schema: { type: string } }
         - { in: query, name: search, description: "Reference, request ID or employee name", schema: { type: string } }
         - { in: query, name: page, schema: { type: integer, minimum: 1 } }
@@ -1078,6 +1078,12 @@ paths:
         CANCEL (reason required): initiator before any HR Officer authorization; in-scope HR Manager afterwards (D4).
         WITHDRAW: initiator discards a draft; scoped HR withdraws a legacy employee-created draft with a reason (D14).
         One account cannot authorize both HR stages of a request. Legacy records are otherwise read-only (409).
+        Revision 3: ACCEPT (designated receiving supervisor) → AWAITING_RESUMPTION; DECLINE (reason) → RETURNED to the initiator.
+        AUTHORIZE_RESUMPTION_DATE (in-scope HR, reason, revisedResumptionDate earlier than expected) records an early date authorization.
+        CONFIRM_RESUMPTION (receiving supervisor, actualResumptionDate; comments required when late) completes the movement in one transaction:
+        department, supervisor, SBU (cross-SBU), users.department_id, assignment history and resumption evidence.
+        Cross-SBU HR Manager AUTHORIZE requires payrollReadiness; completion re-runs the payroll transfer guard (409 with the blocking reason).
+        HR Manager CANCEL is available in AWAITING_RESUMPTION (failure to resume).
       requestBody:
         required: true
         content:
@@ -1087,8 +1093,17 @@ paths:
               required: [revision, action]
               properties:
                 revision: { type: integer }
-                action: { type: string, enum: [SUBMIT, RESUBMIT, AUTHORIZE, RETURN, CANCEL, WITHDRAW, EDIT] }
-                comments: { type: string, description: "Required for RETURN, CANCEL and legacy WITHDRAW" }
+                action: { type: string, enum: [SUBMIT, RESUBMIT, AUTHORIZE, RETURN, CANCEL, WITHDRAW, EDIT, ACCEPT, DECLINE, AUTHORIZE_RESUMPTION_DATE, CONFIRM_RESUMPTION] }
+                payrollReadiness:
+                  type: object
+                  description: "Cross-SBU HR Manager AUTHORIZE only (D24). payrollPeriod is the first YYYY-MM period the destination SBU pays; not in the past."
+                  required: [confirmed, payrollPeriod]
+                  properties:
+                    confirmed: { type: boolean, enum: [true] }
+                    payrollPeriod: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' }
+                revisedResumptionDate: { type: string, format: date, description: AUTHORIZE_RESUMPTION_DATE only }
+                actualResumptionDate: { type: string, format: date, description: CONFIRM_RESUMPTION only }
+                comments: { type: string, description: "Required for RETURN, DECLINE, CANCEL, AUTHORIZE_RESUMPTION_DATE, legacy WITHDRAW, and CONFIRM_RESUMPTION when late" }
                 form: { $ref: '#/components/schemas/SupervisorMovementForm' }
                 savedStep: { type: integer, minimum: 0, maximum: 3 }
       responses:

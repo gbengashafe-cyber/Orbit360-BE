@@ -29,7 +29,7 @@ Status: Phase 1 foundation complete and verified on local MySQL. Phase 2 submiss
 | Original D1–D9 (Phases 1–3) | Superseded where they conflict with the revised decisions below. Retained: no fabricated organization data (original D4), Recruitment owns requisitions (original D6), central Notification Center (original D8), single role-appropriate entry (original D9). Original D3 cancellation and reversal is replaced by revised D4, D7 and D8. Original D5 letters are deferred (revised D16). |
 | Persistence, active-slot constraint, revision concurrency, audit, snapshots, reference format | **Retained and reused** |
 
-### Approved revised decisions D1–D20 (29 Nov 2026)
+### Approved revised decisions D1–D26 (D1–D20 on 29 Nov 2026, D21–D26 on 30 Nov 2026)
 
 These carry the same numbers as the [revision plan §12](STAFF-MOVEMENT-REVISION-PLAN.md) and are distinct from the original Phase 1 D1–D9 below.
 
@@ -55,8 +55,14 @@ These carry the same numbers as the [revision plan §12](STAFF-MOVEMENT-REVISION
 | D18 | Employees with active direct reports cannot complete Staff Movement until their reports are reassigned through an authorized process. |
 | D19 | Conflicting employee-record amendments and Staff Movement operations are blocked in both directions. |
 | D20 | Group HR access uses explicit permission-based organizational scope, not the HR user's own SBU or role title. |
+| D21 | Only employees with authoritative supervisory eligibility can be receiving supervisors; a login alone is not enough. The mechanism must support newly appointed supervisors without direct reports. |
+| D22 | Cross-SBU movements may be initiated and authorized at any time; completion must occur at a payroll-safe effective date. No mid-period split or proration. |
+| D23 | SBUs are sister companies in one group, each with its own employees. Cross-SBU movement is an internal transfer, not termination and rehire. Identical statutory or legal-employer arrangements are not assumed. |
+| D24 | The HR Manager explicitly confirms destination payroll readiness (audited) before a cross-SBU movement can complete; readiness is revalidated at completion. |
+| D25 | Each SBU generates and manages payroll independently; one SBU's generation never depends on another's. Historical payroll keeps its original SBU. Group access stays permission-based. |
+| D26 | Payroll eligibility follows the authoritative employee SBU automatically after any authorized SBU change (Staff Movement or Employee Management), with no manual membership lists, preserved history, salary, loans and deductions, no duplicate or missed pay, and HR notified (delivery in Rev 5). |
 
-Revision 2 (backend initiation and HR authorization) is recorded in [STAFF-MOVEMENT-REVISION-2.md](STAFF-MOVEMENT-REVISION-2.md).
+Revision 2 (backend initiation and HR authorization) is recorded in [STAFF-MOVEMENT-REVISION-2.md](STAFF-MOVEMENT-REVISION-2.md). Revision 3 (acceptance, resumption, completion and payroll safety) is recorded in [STAFF-MOVEMENT-REVISION-3.md](STAFF-MOVEMENT-REVISION-3.md); the Codex handover is [STAFF-MOVEMENT-CODEX-HANDOVER.md](STAFF-MOVEMENT-CODEX-HANDOVER.md).
 
 ## Current implementation
 

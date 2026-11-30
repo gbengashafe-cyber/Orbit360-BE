@@ -13,6 +13,7 @@ import {
   MovementCategory,
   MovementRequest,
   MovementRequestDetail,
+  MovementResumption,
 } from './staff-movement.models';
 import {
   businessDate,
@@ -29,11 +30,27 @@ import {
 } from './staff-movement.intake';
 import { actorContext, ActorContext, assertNoPendingAmendment, covers } from './staff-movement.scope';
 import { persistMovementTransition } from './staff-movement.transitions';
+import { completeMovement } from './staff-movement.completion';
+import { currentPayPeriod } from '../payroll/payroll-transfer.guard';
 
 const OFFICER_STAGE: MovementState = 'PENDING_HR_OFFICER_AUTHORIZATION';
 const MANAGER_STAGE: MovementState = 'PENDING_HR_MANAGER_AUTHORIZATION';
 const HANDOFF: MovementState = 'PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE';
-const verbs = ['EDIT', 'SUBMIT', 'WITHDRAW', 'AUTHORIZE', 'RETURN', 'RESUBMIT', 'CANCEL'] as const;
+const AWAITING: MovementState = 'AWAITING_RESUMPTION';
+const verbs = [
+  'EDIT',
+  'SUBMIT',
+  'WITHDRAW',
+  'AUTHORIZE',
+  'RETURN',
+  'RESUBMIT',
+  'CANCEL',
+  // Revision 3
+  'ACCEPT',
+  'DECLINE',
+  'AUTHORIZE_RESUMPTION_DATE',
+  'CONFIRM_RESUMPTION',
+] as const;
 type Verb = (typeof verbs)[number];
 export const commandSchema = z.strictObject({
   revision: id,
@@ -41,6 +58,12 @@ export const commandSchema = z.strictObject({
   form: supervisorFormSchema.optional(),
   savedStep: z.number().int().min(0).max(3).optional(),
   comments: note.optional(),
+  /** D24: required when the HR Manager authorizes a cross-SBU request. */
+  payrollReadiness: z
+    .strictObject({ confirmed: z.literal(true), payrollPeriod: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) })
+    .optional(),
+  revisedResumptionDate: z.iso.date().optional(),
+  actualResumptionDate: z.iso.date().optional(),
 });
 type Command = z.infer<typeof commandSchema>;
 type Routing = { cycle: number; savedStep?: number; handedOffTo?: number[] };
@@ -151,6 +174,10 @@ async function access(c: Case) {
     result.actions.push('AUTHORIZE', 'RETURN');
   if (c.state === MANAGER_STAGE && manager && !conflicted && !officerAuthorizers.has(me.user.id))
     result.actions.push('AUTHORIZE', 'RETURN');
+  // Revision 3: only the designated receiving supervisor accepts, declines and confirms resumption.
+  if (c.state === HANDOFF && receiverId === me.employee.id) result.actions.push('ACCEPT', 'DECLINE');
+  if (c.state === AWAITING && receiverId === me.employee.id) result.actions.push('CONFIRM_RESUMPTION');
+  if (c.state === AWAITING && (officer || manager) && !conflicted) result.actions.push('AUTHORIZE_RESUMPTION_DATE'); // D6
   if (!TERMINAL_STATES.includes(c.state)) {
     // D4: initiator before any HR Officer authorization; HR Manager (in scope, not conflicted) after it.
     const officerAuthorized = officerAuthorizers.size > 0;
@@ -159,7 +186,7 @@ async function access(c: Case) {
   return result;
 }
 
-async function decide(c: Case, stageCode: string, action: string, notes?: string) {
+async function decide(c: Case, stageCode: string, action: string, notes?: string, evidence: object = {}) {
   const row = await MovementApprovalDecision.create(
     {
       requestId: c.id,
@@ -170,11 +197,25 @@ async function decide(c: Case, stageCode: string, action: string, notes?: string
       requestRevision: c.rev + 1,
       decision: action,
       notes: notes ?? null,
-      evidence: {},
+      evidence,
     },
     { transaction: c.tx },
   );
   c.decisions?.push(row);
+}
+
+const lagosDate = (value: unknown) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit' }).format(
+    new Date(value as string),
+  );
+
+/** D21: re-checks the destination and receiving supervisor eligibility against live records. */
+async function revalidateDestination(c: Case) {
+  const subject = await Employee.findByPk(c.subject, { transaction: c.tx, lock: c.tx.LOCK.SHARE });
+  if (!subject) throw ApiError.conflict('The employee record is unavailable');
+  const destination = await resolveDestination(subject, Number(c.detail.get('currentSupervisorId')), c.form, c.tx, false);
+  if (!destination.receiver || destination.receiver.id !== Number(c.detail.get('receivingSupervisorId')))
+    throw ApiError.conflict('The receiving supervisor no longer matches the request');
 }
 
 export async function createDraft(userId: number, body: unknown) {
@@ -289,6 +330,8 @@ export async function applyCommand(userId: number, requestId: number, body: unkn
     let to = c.state;
     let event: string;
     let categoryId: number | undefined;
+    let events: string[] | undefined;
+    let payrollPeriod: string | null | undefined;
     switch (input.action) {
       case 'EDIT': {
         const subject = await requireCurrentSupervisor(me, c.subject, tx);
@@ -326,10 +369,30 @@ export async function applyCommand(userId: number, requestId: number, body: unkn
         break;
       case 'AUTHORIZE': {
         await assertNoPendingAmendment(c.subject, tx);
+        await revalidateDestination(c); // D21 at each HR stage
         const stage = c.state === OFFICER_STAGE ? 'HR_OFFICER' : 'HR_MANAGER';
         if (stage === 'HR_MANAGER' && !authorizers(await decisionsOf(c), 'HR_OFFICER', c.route.cycle).size)
           throw ApiError.conflict('HR Officer authorization is required first');
-        await decide(c, stage, 'AUTHORIZE', input.comments);
+        let evidence: object = {};
+        const [origin, destination] = [Number(c.detail.get('companyId')), Number(c.detail.get('proposedCompanyId'))];
+        if (stage === 'HR_MANAGER' && origin !== destination) {
+          // D24: explicit, audited readiness tied to this approval cycle; completion revalidates it (D22, D25).
+          if (!input.payrollReadiness)
+            throw ApiError.badRequest(
+              'Confirm destination payroll readiness and the first payroll period the destination SBU pays (YYYY-MM)',
+            );
+          if (input.payrollReadiness.payrollPeriod < currentPayPeriod())
+            throw ApiError.badRequest('The payroll period cannot be in the past');
+          evidence = {
+            payrollReadiness: {
+              ...input.payrollReadiness,
+              originCompanyId: origin,
+              destinationCompanyId: destination,
+              confirmedAt: new Date().toISOString(),
+            },
+          };
+        }
+        await decide(c, stage, 'AUTHORIZE', input.comments, evidence);
         to = stage === 'HR_OFFICER' ? MANAGER_STAGE : HANDOFF;
         if (to === HANDOFF) {
           const receiver = Number(c.detail.get('receivingSupervisorId'));
@@ -344,6 +407,61 @@ export async function applyCommand(userId: number, requestId: number, body: unkn
         to = 'RETURNED';
         event = 'RETURNED';
         break;
+      case 'ACCEPT':
+        await revalidateDestination(c);
+        await decide(c, 'RECEIVING_SUPERVISOR', 'ACCEPT', input.comments);
+        to = AWAITING; // no employee, SBU or payroll change at acceptance
+        event = 'ACCEPTED';
+        break;
+      case 'DECLINE':
+        if (!input.comments) throw ApiError.badRequest('A reason is required to decline the request');
+        await decide(c, 'RECEIVING_SUPERVISOR', 'DECLINE', input.comments);
+        to = 'RETURNED'; // D2: back to the initiator; resubmission restarts at HR Officer
+        event = 'DECLINED';
+        break;
+      case 'AUTHORIZE_RESUMPTION_DATE': {
+        const expected = String(c.request.get('effectiveDate'));
+        const revised = input.revisedResumptionDate;
+        if (!revised || !input.comments)
+          throw ApiError.badRequest('Enter the revised resumption date and the reason for early resumption');
+        if (revised >= expected)
+          throw ApiError.badRequest('Only a date earlier than the expected resumption date needs authorization');
+        const [accepted] = (await decisionsOf(c))
+          .filter((d) => d.get('stageCode') === 'RECEIVING_SUPERVISOR' && d.get('decision') === 'ACCEPT')
+          .slice(-1);
+        if (accepted && revised < lagosDate(accepted.get('createdAt')))
+          throw ApiError.badRequest('The revised date cannot be before the acceptance date');
+        await decide(c, 'RESUMPTION_DATE', 'AUTHORIZE_RESUMPTION_DATE', input.comments, {
+          originalDate: expected,
+          revisedDate: revised,
+        });
+        event = 'RESUMPTION_DATE_AUTHORIZED';
+        break;
+      }
+      case 'CONFIRM_RESUMPTION': {
+        if (!input.actualResumptionDate) throw ApiError.badRequest('Enter the actual resumption date');
+        const completed = await completeMovement(
+          {
+            id: c.id,
+            tx,
+            subject: c.subject,
+            rev: c.rev,
+            cycle: c.route.cycle,
+            reference: (c.detail.get('reference') as string | null) ?? null,
+            expectedDate: String(c.request.get('effectiveDate')),
+            form: c.form,
+            detail: c.detail,
+            decisions: await decisionsOf(c),
+            actor: { userId: me.user.id, employeeId: me.employee.id },
+          },
+          { actualResumptionDate: input.actualResumptionDate, lateReason: input.comments },
+        );
+        to = 'COMPLETED';
+        event = 'COMPLETED';
+        events = completed.events;
+        payrollPeriod = completed.payrollPeriod;
+        break;
+      }
       case 'CANCEL': {
         if (!input.comments) throw ApiError.badRequest('A reason is required to cancel the request');
         const byInitiator = a.maker && !authorizers(await decisionsOf(c), 'HR_OFFICER').size;
@@ -355,9 +473,11 @@ export async function applyCommand(userId: number, requestId: number, body: unkn
     }
     await c.detail.update({ routing: c.route }, { transaction: tx });
     const result = await persistMovementTransition(c.id, c.state, to, c.rev, userId, tx, {
-      effectiveDate: c.legacy ? undefined : c.form.expectedResumptionDate,
+      // The expected resumption date changes only through the supervisor's form (D5); decisions never rewrite it.
+      effectiveDate:
+        !c.legacy && ['EDIT', 'SUBMIT', 'RESUBMIT'].includes(input.action) ? c.form.expectedResumptionDate : undefined,
       categoryId,
-      audit: { action: input.action, cycle: c.route.cycle, event },
+      audit: { action: input.action, cycle: c.route.cycle, event, ...(events ? { events, payrollPeriod } : {}) },
     });
     // Revision 5 subscribes to the recorded `event`; no notifications are dispatched for revised requests yet,
     // and the subject employee is never a stage recipient (D9).
@@ -442,7 +562,9 @@ async function detailView(c: Case, a: Awaited<ReturnType<typeof access>>) {
     cycle: d.get('approvalCycle') ?? null,
     requestRevision: d.get('requestRevision') ?? null,
     createdAt: d.get('createdAt'),
-    ...(confidential ? { actorUserId: d.get('actorUserId'), notes: d.get('notes') ?? null } : {}),
+    ...(confidential
+      ? { actorUserId: d.get('actorUserId'), notes: d.get('notes') ?? null, evidence: d.get('evidence') ?? null }
+      : {}),
   }));
   const lastReturn =
     a.maker && c.state === 'RETURNED' ? [...decisions].reverse().find((d) => d.get('decision') === 'RETURN') : undefined;
@@ -462,8 +584,21 @@ async function detailView(c: Case, a: Awaited<ReturnType<typeof access>>) {
         transaction: c.tx,
       })
     : undefined;
+  const resumption = await MovementResumption.findByPk(c.id, {
+    attributes: ['expectedDate', 'actualDate', 'confirmedAt', ...(a.hr ? ['lateReason', 'payrollPeriod'] : [])],
+    transaction: c.tx,
+  });
+  const readiness = a.hr
+    ? decisions
+        .filter((d) => d.get('stageCode') === 'HR_MANAGER' && d.get('decision') === 'AUTHORIZE')
+        .map((d) => (d.get('evidence') as { payrollReadiness?: object } | null)?.payrollReadiness)
+        .filter(Boolean)
+        .slice(-1)[0]
+    : undefined;
   return {
     ...summary,
+    resumption: resumption ?? null,
+    payrollReadiness: readiness ?? null,
     form: a.hr || a.maker ? c.form : undefined,
     returnReason: lastReturn ? { reason: lastReturn.get('notes'), at: lastReturn.get('createdAt') } : undefined,
     decisions: decisionRows,
@@ -497,7 +632,7 @@ function candidates(view: (typeof VIEWS)[number], ctx: ActorContext, userId: num
     drafts: { initiatedBy: userId, status: 'DRAFT' },
     outgoing: { initiatedBy: userId, status: open },
     initiated: { initiatedBy: userId, status: open },
-    incoming: { status: HANDOFF },
+    incoming: { status: { [Op.in]: [HANDOFF, AWAITING] } },
     assigned: { status: { [Op.in]: [OFFICER_STAGE, MANAGER_STAGE] } },
     history: { status: { [Op.in]: [...TERMINAL_STATES] } },
     accessible: {},

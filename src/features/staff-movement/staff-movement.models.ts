@@ -170,6 +170,22 @@ export const MovementHrScope = define('sm_hr_scopes', {
 });
 MovementHrScope.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 MovementHrScope.belongsTo(Company, { foreignKey: 'companyId' });
+/** Revision 3 (D5, D6): resumption evidence; one row per completed movement (request_id is the key). */
+export const MovementResumption = db.define(
+  'sm_resumptions',
+  {
+    requestId: { type: DataTypes.INTEGER, primaryKey: true },
+    expectedDate: date(),
+    actualDate: date(),
+    confirmedByUserId: required(),
+    confirmedByEmployeeId: required(),
+    confirmedAt: { type: DataTypes.DATE, allowNull: false },
+    lateReason: DataTypes.TEXT,
+    dateAuthorizationId: DataTypes.INTEGER,
+    payrollPeriod: DataTypes.STRING(7),
+  } as never,
+  { tableName: 'sm_resumptions', underscored: true, timestamps: true },
+);
 export const MovementAudit = define('sm_audit_events', {
   actorUserId: required(),
   resource: str(64),
@@ -188,6 +204,7 @@ for (const model of [
   MovementRequest,
   MovementAssignmentSnapshot,
   MovementHrScope,
+  MovementResumption,
   MovementApprovalDecision,
 ]) {
   model.beforeDestroy(protectedWrite);
@@ -198,7 +215,13 @@ for (const model of [
     if (options.updateOnDuplicate) protectedWrite();
   });
 }
-for (const model of [MovementAudit, MovementApprovalStage, MovementAssignmentSnapshot, MovementApprovalDecision])
+for (const model of [
+  MovementAudit,
+  MovementApprovalStage,
+  MovementAssignmentSnapshot,
+  MovementApprovalDecision,
+  MovementResumption,
+])
   model.beforeUpdate(protectedWrite);
 
 async function requireDraftStages(stages: Model[], transaction?: Transaction | null) {

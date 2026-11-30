@@ -111,17 +111,23 @@ export async function assertNoPendingAmendment(employeeId: number, transaction: 
 
 /**
  * D19 (reverse direction): an employee-record amendment must not be raised or approved while the employee has a
- * submitted, unfinished Staff Movement request. Locks the employee row to serialize with movement submission.
- * Drafts do not block amendments.
+ * submitted, unfinished Staff Movement request. Drafts do not block amendments.
+ * Lock order matches Staff Movement (request rows, then the employee row) to avoid deadlocks with completion.
  */
-export async function assertNoSubmittedMovement(employeeId: number, transaction: Transaction) {
-  await Employee.findByPk(employeeId, { attributes: ['id'], transaction, lock: transaction.LOCK.UPDATE });
+export async function assertNoSubmittedMovement(
+  employeeId: number,
+  transaction: Transaction,
+  /** Runs after the request read and before the employee lock (used to take SBU payroll locks in order). */
+  beforeEmployeeLock?: () => Promise<void>,
+) {
   const open = await MovementRequest.findOne({
     where: { employeeId, status: { [Op.notIn]: ['DRAFT', ...TERMINAL_STATES] } },
     attributes: ['id'],
     transaction,
     lock: transaction.LOCK.SHARE,
   });
+  if (!open && beforeEmployeeLock) await beforeEmployeeLock();
+  await Employee.findByPk(employeeId, { attributes: ['id'], transaction, lock: transaction.LOCK.UPDATE });
   if (open)
     throw ApiError.conflict(
       'This employee has a Staff Movement request in progress. Employee-record amendments are blocked until it is completed or cancelled.',

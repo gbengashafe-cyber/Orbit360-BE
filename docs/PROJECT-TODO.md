@@ -95,16 +95,19 @@ Implemented: backend cycle and appraisal create/update/submit/review routes. Emp
 
 ### Staff Movement requirements revision (paused, pending product review)
 
-**Status:** Revision 1 (requirements, audit and technical plan) is documented and **awaiting product approval**. Staff Movement is **not complete**. The Phase 3 acceptance task is paused because the business requirements changed. Revised workflow: current supervisor initiates → HR Officer authorizes → HR Manager authorizes → receiving supervisor accepts → awaiting resumption → receiving supervisor confirms resumption → system updates the employee record → HR and the employee are notified. Ordinary employees cannot initiate. Plan: [STAFF-MOVEMENT-REVISION-PLAN.md](STAFF-MOVEMENT-REVISION-PLAN.md).
+**Status:** Revisions 1–3 (plan, backend initiation and authorization, backend acceptance, resumption, completion and payroll safety) are implemented and verified on local MySQL; Revisions 4–6 (frontend, notifications, regression and acceptance) remain. Handover: [STAFF-MOVEMENT-CODEX-HANDOVER.md](STAFF-MOVEMENT-CODEX-HANDOVER.md). Staff Movement is **not complete**. The Phase 3 acceptance task is paused because the business requirements changed. Revised workflow: current supervisor initiates → HR Officer authorizes → HR Manager authorizes → receiving supervisor accepts → awaiting resumption → receiving supervisor confirms resumption → system updates the employee record → HR and the employee are notified. Ordinary employees cannot initiate. Plan: [STAFF-MOVEMENT-REVISION-PLAN.md](STAFF-MOVEMENT-REVISION-PLAN.md).
 
 - [x] Revision 1: audit existing implementation, reuse and remediation matrix, permission matrix, state machine, database and cross-module impact, phased plan (29 Nov 2026). No code, migration or data changes.
 - [x] Product approval of the plan and the 20 decisions D1–D20 (29 Nov 2026; revision plan §12). Cross-SBU movement is approved (D10).
 - [x] Rev 2: backend supervisor-only initiation, same- and cross-SBU destination validation, HR Officer and HR Manager authorization with explicit `sm_hr_scopes` scope (D20), return/resubmit, cancellation (D4), legacy freeze and read-only legacy drafts with audited HR withdrawal (D13, D14), amendment conflict guard (D19). Migrations `20261129100000` and `20261129101000` applied locally. 203/203 backend tests, 37/37 live API checks. See [STAFF-MOVEMENT-REVISION-2.md](STAFF-MOVEMENT-REVISION-2.md). Backend only; no browser acceptance.
-- [ ] Before Revision 4 browser testing: authorized local grants of `REVIEW_STAFF_MOVEMENT` / `APPROVE_STAFF_MOVEMENT` (seeds updated, local rows not inserted) and explicit HR scope rows for the test HR accounts; same grants in other environments.
-- [ ] Revision 3 blockers for cross-SBU **completion**: payroll-period timing, legal-employer mapping and destination payroll readiness (Revision 2 §8).
-- [ ] Confirm the receiving-supervisor eligibility rule (currently any active employee of the destination department with one active login; no authoritative department-head field).
-- [ ] Frontend is temporarily incompatible with the Revision 2 API (legacy form, paths and actions); do not use `/staff-movement` for acceptance until Revision 4.
-- [ ] Rev 3: receiving supervisor acceptance, resumption confirmation and the transactional employee update with history and `users` sync.
+- [x] Approved D21–D26 (30 Nov 2026): supervisory eligibility, payroll-safe cross-SBU completion, SBU structure, HR Manager payroll readiness, independent SBU payroll, automatic payroll eligibility.
+- [x] Rev 3: receiving supervisor acceptance and decline, Awaiting Resumption, early-date authorization and late reasons, transactional completion (employee, user, assignment history, resumption evidence), D18/D19 checks, cross-SBU payroll guard and readiness, independent payroll generation, Employee Management payroll guard and history, event and recipient contracts, fixture script. Migrations `20261130100000` and `20261130101000` applied locally. See [STAFF-MOVEMENT-REVISION-3.md](STAFF-MOVEMENT-REVISION-3.md) and the [Codex handover](STAFF-MOVEMENT-CODEX-HANDOVER.md).
+- [x] Revision 3 closeout (30 Nov 2026): payroll generation, cross-SBU completion and Employee Management SBU changes serialize on the SBU rows (`lockPayrollCompanies`); verified in both operation orders on MySQL. Local test-role grants applied with `npm run seed:staff-movement:test-access` (approved); synthetic fixtures via `npm run seed:staff-movement:fixtures`.
+- [ ] Other environments: apply the seed grants (`REVIEW_STAFF_MOVEMENT`, `APPROVE_STAFF_MOVEMENT`, `SUPERVISE_EMPLOYEES`) and explicit HR scope grants through the configuration API after approval.
+- [ ] Ownership: Revision 4 (frontend) — Codex; Revision 5 (notifications, with Notification Center completion) — Claude Code; Revision 6 (regression and acceptance) — Codex.
+- [ ] Confirm SBU legal-employer and statutory reporting requirements (PAYE remittance, pension employer codes, registration) before production cross-SBU payroll transfers (D23); not modelled.
+- [ ] Frontend is incompatible with the revised API (legacy form, paths and actions); do not use `/staff-movement` for acceptance until Revision 4.
+- [ ] Staff Movement code complexity: refactor `staff-movement.requests.ts` (`applyCommand`, `access`), `completion.ts`, `intake.ts` and `events.ts` into smaller handlers; several functions exceed the lint complexity threshold.
 - [ ] Rev 4: frontend supervisor and HR views, Authorization Center inline list, live browser verification.
 - [ ] Rev 5: notification events (resumption due, completion) and removal of employee stage notices.
 - [ ] Rev 6: cross-module regression (leave, training, payroll, dashboards, employee maintenance) and product-owner acceptance.
@@ -112,6 +115,7 @@ Implemented: backend cycle and appraisal create/update/submit/review routes. Emp
 
 ### Employee maintenance enhancement (separate from Staff Movement)
 
+- [ ] Payroll regeneration for rejected or cancelled batches: `payroll_batches` is unique per (`pay_period`, `company_id`), so a rejected or cancelled period cannot be regenerated for that SBU (pre-existing; found in the Revision 3 audit).
 - [ ] Replace full-record amendment snapshots with field-level amendments (changed fields plus prior values) so unrelated edits need not be blocked while a Staff Movement request is in progress. Revision 2 uses a conservative whole-record guard (D19).
 
 - [x] Navigation: Staff Movement removed from ordinary employee navigation and placed under HR resources › Workforce management (29 Nov 2026, frontend `docs/NAVIGATION-RESTRUCTURE.md`).

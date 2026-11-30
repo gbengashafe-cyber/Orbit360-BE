@@ -32,6 +32,8 @@ export const MOVEMENT_STATES = [
   'PENDING_HR_OFFICER_AUTHORIZATION',
   'PENDING_HR_MANAGER_AUTHORIZATION',
   'PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE',
+  // Revision 3.
+  'AWAITING_RESUMPTION',
 ] as const;
 export type MovementState = (typeof MOVEMENT_STATES)[number];
 
@@ -42,6 +44,7 @@ export const STATUS_LABELS: Partial<Record<MovementState, string>> = {
   PENDING_HR_OFFICER_AUTHORIZATION: 'Awaiting HR Officer authorization',
   PENDING_HR_MANAGER_AUTHORIZATION: 'Awaiting HR Manager authorization',
   PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE: 'Awaiting receiving supervisor acceptance',
+  AWAITING_RESUMPTION: 'Awaiting resumption',
   RETURNED: 'Returned for correction',
   CANCELLED: 'Cancelled',
   WITHDRAWN: 'Withdrawn',
@@ -53,8 +56,9 @@ const transitions: Record<MovementState, readonly MovementState[]> = {
   DRAFT: ['SUBMITTED', 'WITHDRAWN', 'PENDING_HR_OFFICER_AUTHORIZATION'],
   PENDING_HR_OFFICER_AUTHORIZATION: ['PENDING_HR_MANAGER_AUTHORIZATION', 'RETURNED', 'CANCELLED'],
   PENDING_HR_MANAGER_AUTHORIZATION: ['PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE', 'RETURNED', 'CANCELLED'],
-  // Acceptance, decline and resumption edges belong to Revision 3.
-  PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE: ['CANCELLED'],
+  // Revision 3: acceptance, decline (D2), resumption and completion.
+  PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE: ['AWAITING_RESUMPTION', 'RETURNED', 'CANCELLED'],
+  AWAITING_RESUMPTION: ['COMPLETED', 'CANCELLED'],
   SUBMITTED: ['PENDING_HR_VALIDATION'],
   PENDING_HR_VALIDATION: ['PENDING_CURRENT_HOD', 'RETURNED', 'REJECTED'],
   PENDING_CURRENT_HOD: ['PENDING_RECEIVING_HOD', 'RETURNED'],

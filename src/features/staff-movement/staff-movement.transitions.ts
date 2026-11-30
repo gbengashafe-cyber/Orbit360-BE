@@ -98,7 +98,8 @@ export async function persistMovementTransition(
     from === to &&
     (['EDIT', 'ASSIGN_HR'].includes(String(command)) ||
       (from === 'PENDING_CURRENT_HOD' && ['OBJECT', 'ESCALATE'].includes(String(command))) ||
-      (from === 'PENDING_ADDITIONAL_APPROVAL' && command === 'APPROVE'));
+      (from === 'PENDING_ADDITIONAL_APPROVAL' && command === 'APPROVE') ||
+      (from === 'AWAITING_RESUMPTION' && command === 'AUTHORIZE_RESUMPTION_DATE'));
   if (!isStructuralTransitionAllowed(from, to) && !sameStage && !capturedEndorsement && !resume)
     throw ApiError.conflict('Invalid persisted movement transition');
   if (options.versionId && from !== 'DRAFT') throw ApiError.conflict('Submitted workflow is immutable');

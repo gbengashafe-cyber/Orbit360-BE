@@ -217,6 +217,9 @@ const setupSystemConfiguration = async () => {
 
         // MD permissions
         { permission: 'APPROVE_PAYROLL_OVERRIDE', jobRoleId: roles.md.id },
+
+        // Supervisor permissions (Staff Movement D21)
+        { permission: 'SUPERVISE_EMPLOYEES', jobRoleId: roles.employeeSupervisor.id },
       ],
       { ignoreDuplicates: true },
     );

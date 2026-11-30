@@ -22,6 +22,7 @@ import { applyCommand, createDraft, listRequests, readRequest } from '../staff-m
 import { destinationDepartments, portalOptions, receivingSupervisors } from '../staff-movement.portal';
 import { StaffMovementService } from '../staff-movement.service';
 import { configurationHandlers } from '../staff-movement.configuration';
+import { currentPayPeriod } from '../../payroll/payroll-transfer.guard';
 
 const tag = randomUUID().slice(0, 8);
 const ids = { users: [] as number[], roles: [] as number[], companies: [] as number[], requests: [] as number[] };
@@ -114,6 +115,7 @@ before(async () => {
     manager: ['APPROVE_STAFF_MOVEMENT'],
     both: ['REVIEW_STAFF_MOVEMENT', 'APPROVE_STAFF_MOVEMENT'],
     config: ['MANAGE_STAFF_MOVEMENT_CONFIGURATION'],
+    lead: ['SUPERVISE_EMPLOYEES'], // D21 supervisory eligibility
   })) {
     roles[role] = (await JobRole.create({ departmentId: org.a3, title: `SM ${role} ${tag}` })).id;
     ids.roles.push(roles[role]);
@@ -124,10 +126,10 @@ before(async () => {
   for (const s of ['s1', 's2', 's3', 's4', 's5', 's6', 's7'])
     await person(s, org.A, org.a1, 'plain', { supervisor: 'supervisor' });
   await person('otherReport', org.A, org.a1, 'plain', { supervisor: 'other' });
-  await person('receiverA', org.A, org.a2, 'plain');
-  await person('receiverB', org.B, org.b1, 'plain');
+  await person('receiverA', org.A, org.a2, 'lead');
+  await person('receiverB', org.B, org.b1, 'lead');
   await person('inactive', org.A, org.a2, 'plain', { status: 'SUSPENDED' });
-  await person('underling', org.A, org.a2, 'plain', { supervisor: 's1' });
+  await person('underling', org.A, org.a2, 'lead', { supervisor: 's1' });
   await person('officer', org.A, org.a3, 'officer');
   await person('officer2', org.A, org.a3, 'officer');
   await person('manager', org.A, org.a3, 'manager');
@@ -247,7 +249,11 @@ test('destination validation for same-SBU and cross-SBU movements', async () => 
   await assert.rejects(readRequest(p.oneSide.user, r.id), { code: 404 });
   assert.ok(!(await listRequests(p.oneSide.user, { view: 'assigned' })).rows.some((row) => row.id === r.id));
   const authorized = await act('officer', submitted, 'AUTHORIZE');
-  const handed = await act('manager', authorized, 'AUTHORIZE');
+  // D24 (Revision 3): cross-SBU HR Manager authorization requires explicit payroll readiness.
+  await assert.rejects(act('manager', authorized, 'AUTHORIZE'), /payroll readiness/);
+  const handed = await act('manager', authorized, 'AUTHORIZE', {
+    payrollReadiness: { confirmed: true, payrollPeriod: currentPayPeriod() },
+  });
   assert.equal(handed.status, 'PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE');
   assert.ok((await listRequests(p.receiverB.user, { view: 'incoming' })).rows.some((row) => row.id === r.id));
 

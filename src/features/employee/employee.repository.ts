@@ -1,4 +1,5 @@
-import { CreationAttributes, InferAttributes, InferCreationAttributes, Op, Transaction } from 'sequelize';
+import { CreationAttributes, InferAttributes, InferCreationAttributes, literal, Op, Transaction } from 'sequelize';
+import { db } from '../../db';
 import { Company } from '../company/company.model';
 import { Department } from '../department/department.model';
 import { JobRole } from '../job-role/job-role.model';
@@ -46,10 +47,38 @@ export class EmployeeRepository {
     return EmployeeChangeRequest.update({ status, reviewedBy: checkerId }, { where: { id }, transaction });
   };
 
-  static readonly activeEmployeesCompensation = ({ rows, page, companyId }) => {
+  /**
+   * Payroll eligibility is derived from the authoritative employee SBU (D26). Employees already paid for the period by
+   * another SBU (for example before a cross-SBU transfer) are excluded, so each SBU's batch is independent (D25) and the
+   * (employee_id, pay_period) uniqueness can never fail a whole batch.
+   */
+  static readonly activeEmployeesCompensation = ({
+    rows,
+    page,
+    companyId,
+    payPeriod,
+  }: {
+    rows: number;
+    page: number;
+    companyId: number;
+    payPeriod?: string;
+  }) => {
     const offset = (page - 1) * rows;
-
-    return Employee.findAll({ where: { status: ['ACTIVE', 'ON_LEAVE'], companyId }, limit: rows, offset });
+    const paidElsewhere = payPeriod
+      ? {
+          id: {
+            [Op.notIn]: literal(
+              `(SELECT employee_id FROM payrolls WHERE pay_period = ${db.escape(payPeriod)} AND company_id <> ${db.escape(companyId)})`,
+            ),
+          },
+        }
+      : {};
+    return Employee.findAll({
+      where: { status: ['ACTIVE', 'ON_LEAVE'], companyId, ...paidElsewhere },
+      order: [['id', 'ASC']],
+      limit: rows,
+      offset,
+    });
   };
 
   static readonly read = ({ rows = 25, page = 1, filters, orderBy = 'createdAt', orderDirection = 'ASC' }: ReadAllProps) => {
