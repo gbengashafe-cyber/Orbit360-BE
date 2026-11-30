@@ -27,6 +27,7 @@ import {
   MovementGrade,
   MovementHeadcount,
   MovementHodAssignment,
+  MovementHrScope,
   MovementLegalEntity,
   MovementLocation,
   MovementPosition,
@@ -34,6 +35,7 @@ import {
   MovementWorkflowVersion,
 } from './staff-movement.models';
 import { Company } from '../company/company.model';
+import { HrAuthority, hrPermission } from './staff-movement.scope';
 
 export type Stage = {
   stageCode: string;
@@ -461,5 +463,60 @@ export class StaffMovementService {
       await MovementDelegation.create({ ...input, [binding]: principal.assignment.get('id') }, this.options),
       'DELEGATE',
     );
+  }
+
+  /** D20 grants. Managers see grants for their own SBU; platform administrators also see other SBUs and group-wide grants. */
+  async listHrScopes() {
+    return MovementHrScope.findAll({
+      where: this.actor.user.role === 'admin' ? {} : { companyId: this.companyId },
+      order: [['id', 'ASC']],
+      transaction: this.transaction,
+    });
+  }
+
+  /**
+   * Grants explicit HR organizational scope (D20). The user must already hold the matching HR permission and an
+   * eligible employee record. Group-wide grants and grants outside the manager's own SBU need a platform administrator.
+   */
+  async grantHrScope(input: {
+    userId: number;
+    authority: HrAuthority;
+    companyId: number | null;
+    startsOn: string;
+    endsOn?: string | null;
+  }) {
+    checkDates(input.startsOn, input.endsOn);
+    if (input.userId === this.actor.user.id) throw ApiError.forbidden('You cannot grant Staff Movement scope to yourself');
+    if (input.companyId == null || input.companyId !== this.companyId) this.requireGlobalManager();
+    if (input.companyId != null && !(await Company.findByPk(input.companyId, this.options)))
+      throw ApiError.badRequest('SBU not found');
+    if (!(await identity(input.userId, this.transaction, hrPermission[input.authority])))
+      throw ApiError.forbidden('The user needs the matching HR permission and an eligible employee record');
+    const conflict = await MovementHrScope.findOne({
+      where: {
+        userId: input.userId,
+        authority: input.authority,
+        companyId: input.companyId,
+        active: true,
+        ...overlap(input.startsOn, input.endsOn),
+      },
+      ...this.options,
+    });
+    if (conflict) throw ApiError.badRequest('Overlapping HR scope grant');
+    return this.audit(
+      await MovementHrScope.create(
+        { ...input, endsOn: input.endsOn ?? null, active: true, grantedBy: this.actor.user.id },
+        this.options,
+      ),
+      'GRANT',
+    );
+  }
+
+  async revokeHrScope(id: number) {
+    const grant = await MovementHrScope.findByPk(id, this.options);
+    if (!grant) throw ApiError.notFound('HR scope grant not found');
+    if (grant.get('companyId') == null || grant.get('companyId') !== this.companyId) this.requireGlobalManager();
+    if (!grant.get('active')) throw ApiError.badRequest('HR scope grant already revoked');
+    return this.change(grant, { active: false, revokedBy: this.actor.user.id }, 'REVOKE');
   }
 }

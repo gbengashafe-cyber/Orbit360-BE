@@ -14,7 +14,11 @@ test('migration creates required tables and foreign key constraints', async () =
   const [keys] = await db.query(
     "SELECT constraint_name FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND table_name LIKE 'sm_%'",
   );
-  assert.equal(tables.length, 19);
+  // 19 foundation tables plus sm_hr_scopes (Revision 2, D20).
+  assert.equal(tables.length, 20);
+  assert.ok(
+    (tables as { table_name?: string; TABLE_NAME?: string }[]).some((t) => (t.table_name ?? t.TABLE_NAME) === 'sm_hr_scopes'),
+  );
   assert.ok(keys.length >= 20);
 });
 

@@ -28,12 +28,33 @@ export const MOVEMENT_STATES = [
   'WITHDRAWN',
   'CANCELLED',
   'IMPLEMENTATION_FAILED',
+  // Revision 2 supervisor-led transfer (path SUPERVISOR_TRANSFER).
+  'PENDING_HR_OFFICER_AUTHORIZATION',
+  'PENDING_HR_MANAGER_AUTHORIZATION',
+  'PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE',
 ] as const;
 export type MovementState = (typeof MOVEMENT_STATES)[number];
 
+export const SUPERVISOR_TRANSFER = 'SUPERVISOR_TRANSFER';
+export const TERMINAL_STATES: readonly MovementState[] = ['COMPLETED', 'REJECTED', 'WITHDRAWN', 'CANCELLED'];
+export const STATUS_LABELS: Partial<Record<MovementState, string>> = {
+  DRAFT: 'Draft',
+  PENDING_HR_OFFICER_AUTHORIZATION: 'Awaiting HR Officer authorization',
+  PENDING_HR_MANAGER_AUTHORIZATION: 'Awaiting HR Manager authorization',
+  PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE: 'Awaiting receiving supervisor acceptance',
+  RETURNED: 'Returned for correction',
+  CANCELLED: 'Cancelled',
+  WITHDRAWN: 'Withdrawn',
+  COMPLETED: 'Completed',
+};
+
 // This is only a structural guard: future services must also check actor, version and readiness.
 const transitions: Record<MovementState, readonly MovementState[]> = {
-  DRAFT: ['SUBMITTED', 'WITHDRAWN'],
+  DRAFT: ['SUBMITTED', 'WITHDRAWN', 'PENDING_HR_OFFICER_AUTHORIZATION'],
+  PENDING_HR_OFFICER_AUTHORIZATION: ['PENDING_HR_MANAGER_AUTHORIZATION', 'RETURNED', 'CANCELLED'],
+  PENDING_HR_MANAGER_AUTHORIZATION: ['PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE', 'RETURNED', 'CANCELLED'],
+  // Acceptance, decline and resumption edges belong to Revision 3.
+  PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE: ['CANCELLED'],
   SUBMITTED: ['PENDING_HR_VALIDATION'],
   PENDING_HR_VALIDATION: ['PENDING_CURRENT_HOD', 'RETURNED', 'REJECTED'],
   PENDING_CURRENT_HOD: ['PENDING_RECEIVING_HOD', 'RETURNED'],
@@ -41,7 +62,8 @@ const transitions: Record<MovementState, readonly MovementState[]> = {
   PENDING_FINAL_HR_REVIEW: ['PENDING_FINAL_APPROVAL', 'RETURNED'],
   PENDING_FINAL_APPROVAL: ['PENDING_ADDITIONAL_APPROVAL', 'APPROVED', 'RETURNED', 'CLARIFICATION', 'REJECTED'],
   PENDING_ADDITIONAL_APPROVAL: ['APPROVED', 'RETURNED', 'CLARIFICATION', 'REJECTED'],
-  RETURNED: [],
+  // Legacy resumption is handled by the RESUBMIT special case; revised requests resubmit to HR Officer authorization.
+  RETURNED: ['PENDING_HR_OFFICER_AUTHORIZATION', 'CANCELLED'],
   CLARIFICATION: [],
   APPROVED: ['SCHEDULED', 'CANCELLED'],
   SCHEDULED: ['COMPLETED', 'IMPLEMENTATION_FAILED', 'CANCELLED'],

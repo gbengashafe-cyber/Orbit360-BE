@@ -1,126 +1,140 @@
-import { Op } from 'sequelize';
+import { Op, Transaction } from 'sequelize';
+import { z } from 'zod';
 import { db } from '../../db';
 import { ApiError } from '../../utils/api-error';
+import { Company } from '../company/company.model';
 import { Department } from '../department/department.model';
 import { Employee } from '../employee/employee.model';
 import { User } from '../users/user.model';
-import { JobRole } from '../job-role/job-role.model';
-import { identity, hodRole, principalFor, requireStageActor } from './staff-movement.authority';
-import { businessDate } from './staff-movement.intake';
-import {
-  MovementBranch,
-  MovementCategory,
-  MovementCostCentre,
-  MovementGrade,
-  MovementLegalEntity,
-  MovementLocation,
-  MovementPosition,
-} from './staff-movement.models';
+import { identity } from './staff-movement.authority';
+import { TERMINAL_STATES } from './staff-movement.foundation';
+import { fullName, id, parse } from './staff-movement.intake';
+import { MovementRequest } from './staff-movement.models';
+import { actorContext, ActorContext, Coverage } from './staff-movement.scope';
 
-export async function portalOptions(userId: number) {
-  return db.transaction(async (transaction) => {
-    const actor = await identity(userId, transaction);
-    if (!actor) throw ApiError.forbidden('Active movement identity required');
-    const companyId = actor.employee.companyId;
-    const configure = !!(await identity(userId, transaction, 'MANAGE_STAFF_MOVEMENT_CONFIGURATION'));
-    const departments = await Department.findAll({ where: { companyId }, attributes: ['id', 'name', 'companyId'], transaction });
-    const scopes: Record<string, number[]> = {};
-    const on = businessDate();
-    for (const [permission, roles] of [
-      ['REVIEW_STAFF_MOVEMENT', ['CURRENT_HOD', 'RECEIVING_HOD', 'HR_OFFICER']],
-      ['APPROVE_STAFF_MOVEMENT', ['HEAD_OF_HR', 'EXECUTIVE', 'FINANCIAL']],
-    ] as const) {
-      if (!(await identity(userId, transaction, permission))) continue;
-      for (const role of roles)
-        for (const department of departments) {
-          const principal = await principalFor(department, role, on, on, transaction);
-          if (!principal) continue;
-          try {
-            await requireStageActor(
-              {
-                actorId: userId,
-                makerId: -1,
-                subjectId: -1,
-                department,
-                role,
-                stageScope: hodRole(role) || principal.assignment.get('departmentId') != null ? 'DEPARTMENT' : 'ORGANIZATION',
-              },
-              transaction,
-            );
-            (scopes[role] ??= []).push(department.id);
-          } catch (error) {
-            if (!(error instanceof ApiError && error.code === 403)) throw error;
-          }
-        }
-    }
-    const departmentId = { [Op.in]: departments.map((d) => d.id) };
-    const people = await Employee.findAll({
-      where: { companyId, status: { [Op.in]: ['ACTIVE', 'ON_LEAVE'] } },
-      attributes: [
-        'id',
-        'firstName',
-        'lastName',
-        'departmentId',
-        'jobRoleId',
-        'staffId',
-        'supervisorId',
-        ...(configure ? ['email'] : []),
-      ],
-      transaction,
-    });
-    const employees = people
-      .filter(
-        (p) =>
-          configure ||
-          p.id === actor.employee.id ||
-          scopes.HR_OFFICER?.includes(p.departmentId!) ||
-          scopes.CURRENT_HOD?.includes(p.departmentId!) ||
-          scopes.RECEIVING_HOD?.some((id) => id !== p.departmentId),
-      )
-      .map((p) => ({
-        id: p.id,
-        name: [p.firstName, p.lastName].join(' '),
-        staffId: p.staffId,
-        departmentId: p.departmentId,
-        designationId: p.jobRoleId,
-        managerId: p.supervisorId,
-      }));
-    const users = configure
-      ? await User.findAll({
-          where: { email: { [Op.in]: people.map((p) => p.email) }, status: 'ACTIVE' },
-          attributes: ['id', 'firstName', 'lastName'],
+async function withContext<T>(userId: number, fn: (ctx: ActorContext, tx: Transaction) => Promise<T>) {
+  return db.transaction(async (tx) => {
+    const ctx = await actorContext(userId, tx);
+    if (!ctx) throw ApiError.forbidden('Active movement identity required');
+    if (!ctx.capable) throw ApiError.forbidden('Staff Movement access required');
+    return fn(ctx, tx);
+  });
+}
+const requireSupervisor = (ctx: ActorContext) => {
+  if (!ctx.supervises) throw ApiError.forbidden('Only supervisors with direct reports can start a Staff Movement request');
+};
+const describeScope = (scope: Coverage | null) => scope && { groupWide: scope.group, companyIds: scope.companies };
+
+/** Capabilities plus, for supervisors, their eligible direct reports and the destination SBUs. */
+export function portalOptions(userId: number) {
+  return withContext(userId, async (ctx, transaction) => {
+    const me = ctx.actor;
+    const team = ctx.supervises
+      ? await Employee.findAll({
+          where: { supervisorId: me.employee.id, status: { [Op.in]: ['ACTIVE', 'ON_LEAVE'] }, id: { [Op.ne]: me.employee.id } },
+          attributes: ['id', 'firstName', 'lastName', 'staffId', 'companyId', 'departmentId', 'status'],
+          order: [['firstName', 'ASC']],
           transaction,
         })
       : [];
-    const masters = await Promise.all(
-      [MovementBranch, MovementLocation, MovementGrade, MovementCostCentre, MovementLegalEntity].map((model) =>
-        model.findAll({ attributes: ['id', 'name'], where: { companyId, active: true }, transaction }),
-      ),
-    );
+    const active = team.length
+      ? await MovementRequest.findAll({
+          where: { employeeId: { [Op.in]: team.map((e) => e.id) }, status: { [Op.notIn]: [...TERMINAL_STATES] } },
+          attributes: ['employeeId'],
+          transaction,
+        })
+      : [];
+    const busy = new Set(active.map((r) => Number(r.get('employeeId'))));
+    const companies = ctx.supervises
+      ? await Company.findAll({ attributes: ['id', 'name'], order: [['name', 'ASC']], transaction })
+      : [];
+    const departments = team.length
+      ? await Department.findAll({
+          where: { id: { [Op.in]: [...new Set(team.map((e) => e.departmentId!))] } },
+          attributes: ['id', 'name'],
+          transaction,
+        })
+      : [];
+    const companyName = new Map(companies.map((c) => [c.id, c.name]));
+    const departmentName = new Map(departments.map((d) => [d.id, d.name]));
     return {
-      companyId,
-      employeeId: actor.employee.id,
-      configure,
-      globalManager: configure && actor.user.role === 'admin',
-      scopes,
-      departments,
-      employees,
-      users: users.map((u) => ({ id: u.id, name: [u.firstName, u.lastName].join(' ') })),
-      managers: people.map((p) => ({ id: p.id, name: [p.firstName, p.lastName].join(' ') })),
-      categories: await MovementCategory.findAll({ attributes: ['id', 'name'], where: { active: true }, transaction }),
-      designations: (
-        await JobRole.findAll({ attributes: ['id', 'title', 'departmentId'], where: { departmentId }, transaction })
-      ).map((r) => ({ id: r.id, name: r.title, departmentId: r.departmentId })),
-      positions: await MovementPosition.findAll({
-        attributes: ['id', 'name', 'departmentId', 'jobRoleId'],
-        where: { departmentId, active: true },
-        transaction,
-      }),
-      branches: masters[0],
-      locations: masters[1],
-      grades: masters[2],
-      costCentres: masters[3],
-      legalEntities: masters[4],
+      employeeId: me.employee.id,
+      capabilities: {
+        initiate: ctx.supervises,
+        hrOfficer: !!ctx.officer,
+        hrManager: !!ctx.manager,
+        configure: !!(await identity(userId, transaction, 'MANAGE_STAFF_MOVEMENT_CONFIGURATION')),
+      },
+      hrScope: { officer: describeScope(ctx.officer), manager: describeScope(ctx.manager) },
+      team: team.map((e) => ({
+        id: e.id,
+        name: fullName(e),
+        staffId: e.staffId,
+        status: e.status,
+        companyId: e.companyId,
+        companyName: companyName.get(e.companyId) ?? null,
+        departmentId: e.departmentId,
+        departmentName: departmentName.get(e.departmentId!) ?? null,
+        supervisorId: me.employee.id,
+        supervisorName: fullName(me.employee),
+        hasActiveMovement: busy.has(e.id),
+      })),
+      companies,
     };
+  });
+}
+
+const departmentQuery = z.strictObject({ companyId: z.coerce.number().pipe(id) });
+export function destinationDepartments(userId: number, query: unknown) {
+  const { companyId } = parse(departmentQuery, query);
+  return withContext(userId, async (ctx, transaction) => {
+    requireSupervisor(ctx);
+    if (!(await Company.findByPk(companyId, { transaction }))) throw ApiError.notFound('SBU not found');
+    return Department.findAll({
+      where: { companyId },
+      attributes: ['id', 'name', 'companyId'],
+      order: [['name', 'ASC']],
+      transaction,
+    });
+  });
+}
+
+const receiverQuery = z.strictObject({
+  departmentId: z.coerce.number().pipe(id),
+  employeeId: z.coerce.number().pipe(id).optional(),
+});
+/** Active employees of the destination department with one active login. The server revalidates on save and submit. */
+export function receivingSupervisors(userId: number, query: unknown) {
+  const { departmentId, employeeId } = parse(receiverQuery, query);
+  return withContext(userId, async (ctx, transaction) => {
+    requireSupervisor(ctx);
+    const me = ctx.actor;
+    if (employeeId) {
+      const subject = await Employee.findByPk(employeeId, { attributes: ['id', 'supervisorId'], transaction });
+      if (subject?.supervisorId !== me.employee.id) throw ApiError.forbidden('Choose one of your direct reports');
+    }
+    const department = await Department.findByPk(departmentId, { transaction });
+    if (!department) throw ApiError.notFound('Department not found');
+    const people = await Employee.findAll({
+      where: {
+        departmentId,
+        companyId: department.companyId,
+        status: 'ACTIVE',
+        id: { [Op.notIn]: [me.employee.id, ...(employeeId ? [employeeId] : [])] },
+      },
+      attributes: ['id', 'firstName', 'lastName', 'staffId', 'email'],
+      order: [['firstName', 'ASC']],
+      transaction,
+    });
+    const accounts = people.length
+      ? await User.findAll({
+          where: { email: { [Op.in]: people.map((p) => p.email) }, status: 'ACTIVE' },
+          attributes: ['email'],
+          transaction,
+        })
+      : [];
+    const counts = new Map<string, number>();
+    for (const account of accounts) counts.set(account.email, (counts.get(account.email) ?? 0) + 1);
+    return people.filter((p) => counts.get(p.email) === 1).map((p) => ({ id: p.id, name: fullName(p), staffId: p.staffId }));
   });
 }

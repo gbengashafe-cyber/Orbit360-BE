@@ -1,4 +1,4 @@
-import { portalOptions } from './staff-movement.portal';
+import { destinationDepartments, portalOptions, receivingSupervisors } from './staff-movement.portal';
 import { Request, Router } from 'express';
 import { validateAuthToken } from '../authentication/auth.middleware';
 import { ApiError } from '../../utils/api-error';
@@ -15,6 +15,12 @@ const actor = (req: Request) => {
 const requestId = (req: Request) => parse(id, Number(req.params.id));
 movementRequests.get('/options', async (req, res) => {
   res.json(ApiResponse({ data: await portalOptions(actor(req)) }));
+});
+movementRequests.get('/options/departments', async (req, res) => {
+  res.json(ApiResponse({ data: await destinationDepartments(actor(req), req.query) }));
+});
+movementRequests.get('/options/receiving-supervisors', async (req, res) => {
+  res.json(ApiResponse({ data: await receivingSupervisors(actor(req), req.query) }));
 });
 movementRequests.get('/', async (req, res) => {
   res.json(ApiResponse({ data: await listRequests(actor(req), req.query) }));

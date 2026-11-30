@@ -15,7 +15,6 @@ const name = z.string().trim().min(1).max(120);
 const code = z.string().trim().min(1).max(60);
 const date = z.iso.date();
 const object = z.record(z.string(), z.unknown());
-const stage = z.strictObject({ stageCode: code, authority: code, scope: code, mandatory: z.boolean(), settings: object });
 const workflowIds = z.strictObject({ workflowId: id, versionId: id });
 const resource = z.enum([
   'categories',
@@ -30,7 +29,21 @@ const resource = z.enum([
   'hodAssignments',
   'approverAssignments',
   'delegations',
+  'hrScopes',
 ]);
+/** D13: the legacy configurable approval chain is frozen. Revocation and retirement remain available. */
+const FROZEN = new Set(['workflows', 'hodAssignments', 'approverAssignments', 'delegations']);
+const frozen = () =>
+  ApiError.conflict(
+    'Legacy Staff Movement approval configuration is frozen. New requests use the fixed supervisor, HR Officer and HR Manager sequence.',
+  );
+const hrScopeSchema = z.strictObject({
+  userId: id,
+  authority: z.enum(['HR_OFFICER', 'HR_MANAGER']),
+  companyId: id.nullable(),
+  startsOn: date,
+  endsOn: date.nullable().optional(),
+});
 const bodySchemas = {
   workflows: z.strictObject({ categoryId: id, name }),
   branches: z.strictObject({ companyId: id, code, name }),
@@ -95,10 +108,19 @@ const run =
   };
 
 export const configurationHandlers = {
-  list: run(async (req, service) => service.list(parse(resource, req.params.resource))),
-  get: run(async (req, service) => service.get(parse(resource, req.params.resource), parse(id, req.params.id))),
+  list: run(async (req, service) => {
+    const type = parse(resource, req.params.resource);
+    return type === 'hrScopes' ? service.listHrScopes() : service.list(type);
+  }),
+  get: run(async (req, service) => {
+    const type = parse(resource, req.params.resource);
+    if (type === 'hrScopes') throw ApiError.badRequest('List HR scope grants instead');
+    return service.get(type, parse(id, req.params.id));
+  }),
   create: run(async (req, service) => {
     const type = parse(resource, req.params.resource);
+    if (FROZEN.has(type)) throw frozen();
+    if (type === 'hrScopes') return service.grantHrScope(parse(hrScopeSchema, req.body));
     if (!(type in bodySchemas)) throw ApiError.badRequest('Creation is not supported for this resource');
     const input: unknown = parse(bodySchemas[type as CreateResource] as z.ZodType<unknown>, req.body);
     switch (type) {
@@ -126,6 +148,7 @@ export const configurationHandlers = {
   update: run(async (req, service) => {
     const type = parse(resource, req.params.resource);
     const recordId = parse(id, req.params.id);
+    if (type === 'workflows') throw frozen();
     if (type === 'headcounts')
       return service.updateHeadcount(
         recordId,
@@ -153,6 +176,7 @@ export const configurationHandlers = {
     if (req.params.resource === 'approverAssignments') return service.revokeApprover(recordId);
     if (req.params.resource === 'delegations') return service.revokeDelegation(recordId);
     if (req.params.resource === 'hodAssignments') return service.deactivateHod(recordId);
+    if (req.params.resource === 'hrScopes') return service.revokeHrScope(recordId);
     throw ApiError.badRequest('Revocation not supported');
   }),
   versions: run(async (req, service) => service.listVersions(parse(id, req.params.workflowId))),
@@ -160,14 +184,12 @@ export const configurationHandlers = {
     const v = parse(workflowIds, req.params);
     return service.getVersion(v.workflowId, v.versionId);
   }),
-  createVersion: run(async (req, service) => {
-    const workflowId = parse(id, req.params.workflowId);
-    const v = parse(z.strictObject({ stages: z.array(stage).min(5), settings: object }), req.body);
-    return service.createVersion(workflowId, v.stages, v.settings);
+  // D13: creating or publishing legacy workflow versions is frozen; existing versions stay readable and retirable.
+  createVersion: run(async () => {
+    throw frozen();
   }),
-  activateVersion: run(async (req, service) => {
-    const v = parse(workflowIds, req.params);
-    return service.activateVersion(v.workflowId, v.versionId);
+  activateVersion: run(async () => {
+    throw frozen();
   }),
   retireVersion: run(async (req, service) => {
     const v = parse(workflowIds, req.params);

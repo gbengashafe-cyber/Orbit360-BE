@@ -98,13 +98,21 @@ Implemented: backend cycle and appraisal create/update/submit/review routes. Emp
 **Status:** Revision 1 (requirements, audit and technical plan) is documented and **awaiting product approval**. Staff Movement is **not complete**. The Phase 3 acceptance task is paused because the business requirements changed. Revised workflow: current supervisor initiates → HR Officer authorizes → HR Manager authorizes → receiving supervisor accepts → awaiting resumption → receiving supervisor confirms resumption → system updates the employee record → HR and the employee are notified. Ordinary employees cannot initiate. Plan: [STAFF-MOVEMENT-REVISION-PLAN.md](STAFF-MOVEMENT-REVISION-PLAN.md).
 
 - [x] Revision 1: audit existing implementation, reuse and remediation matrix, permission matrix, state machine, database and cross-module impact, phased plan (29 Nov 2026). No code, migration or data changes.
-- [ ] Product approval of the plan and decisions D-1 to D-16 (revision plan §12).
-- [ ] Rev 2: backend permissions, supervisor initiation and HR Officer and HR Manager authorization (additive migrations; grant `REVIEW_STAFF_MOVEMENT` to the HR Officer and `APPROVE_STAFF_MOVEMENT` to the HR Manager, with approval).
+- [x] Product approval of the plan and the 20 decisions D1–D20 (29 Nov 2026; revision plan §12). Cross-SBU movement is approved (D10).
+- [x] Rev 2: backend supervisor-only initiation, same- and cross-SBU destination validation, HR Officer and HR Manager authorization with explicit `sm_hr_scopes` scope (D20), return/resubmit, cancellation (D4), legacy freeze and read-only legacy drafts with audited HR withdrawal (D13, D14), amendment conflict guard (D19). Migrations `20261129100000` and `20261129101000` applied locally. 203/203 backend tests, 37/37 live API checks. See [STAFF-MOVEMENT-REVISION-2.md](STAFF-MOVEMENT-REVISION-2.md). Backend only; no browser acceptance.
+- [ ] Before Revision 4 browser testing: authorized local grants of `REVIEW_STAFF_MOVEMENT` / `APPROVE_STAFF_MOVEMENT` (seeds updated, local rows not inserted) and explicit HR scope rows for the test HR accounts; same grants in other environments.
+- [ ] Revision 3 blockers for cross-SBU **completion**: payroll-period timing, legal-employer mapping and destination payroll readiness (Revision 2 §8).
+- [ ] Confirm the receiving-supervisor eligibility rule (currently any active employee of the destination department with one active login; no authoritative department-head field).
+- [ ] Frontend is temporarily incompatible with the Revision 2 API (legacy form, paths and actions); do not use `/staff-movement` for acceptance until Revision 4.
 - [ ] Rev 3: receiving supervisor acceptance, resumption confirmation and the transactional employee update with history and `users` sync.
 - [ ] Rev 4: frontend supervisor and HR views, Authorization Center inline list, live browser verification.
 - [ ] Rev 5: notification events (resumption due, completion) and removal of employee stage notices.
 - [ ] Rev 6: cross-module regression (leave, training, payroll, dashboards, employee maintenance) and product-owner acceptance.
-- [ ] Decide the handling of the two local legacy `EMPLOYEE_VOLUNTARY` drafts (ids 874 and 875), which hold their employees' active slots. Never delete or convert them silently.
+- [ ] Dispose of the two local legacy `EMPLOYEE_VOLUNTARY` drafts (ids 874 and 875) through the audited HR withdrawal when explicitly authorized (D14). They are read-only and still hold their employees' active slots.
+
+### Employee maintenance enhancement (separate from Staff Movement)
+
+- [ ] Replace full-record amendment snapshots with field-level amendments (changed fields plus prior values) so unrelated edits need not be blocked while a Staff Movement request is in progress. Revision 2 uses a conservative whole-record guard (D19).
 
 - [x] Navigation: Staff Movement removed from ordinary employee navigation and placed under HR resources › Workforce management (29 Nov 2026, frontend `docs/NAVIGATION-RESTRUCTURE.md`).
 - [ ] Supervisor entry under Team management is defined but switched off (`SUPERVISOR_STAFF_MOVEMENT_READY` in `Layout.jsx`) because `/staff-movement` still shows the employee self-initiation flow to non-HR users.

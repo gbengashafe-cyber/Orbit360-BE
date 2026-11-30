@@ -22,12 +22,41 @@ Status: Phase 1 foundation complete and verified on local MySQL. Phase 2 submiss
 
 | Original element | Status |
 | --- | --- |
-| Five initiation paths, including `EMPLOYEE_VOLUNTARY`, HR_PLANNING and EXECUTIVE_DIRECTED, and HOD-based initiation (D1) | **Superseded** by supervisor initiation |
-| Mandatory configurable stages HR preliminary → current HOD → receiving HOD → HR recommendation → Head of HR, plus executive/financial (D2) | **Superseded** by the fixed chain HR Officer → HR Manager → receiving supervisor; configuration to be frozen (revision decision D-13) |
-| APPROVED → SCHEDULED → COMPLETED by effective-date processing (D7) | **Superseded** by Awaiting Resumption → confirmed resumption → Completed |
+| Five initiation paths, including `EMPLOYEE_VOLUNTARY`, HR_PLANNING and EXECUTIVE_DIRECTED, and HOD-based initiation (original D1) | **Superseded** by supervisor initiation |
+| Mandatory configurable stages HR preliminary → current HOD → receiving HOD → HR recommendation → Head of HR, plus executive/financial (original D2) | **Superseded** by the fixed chain HR Officer → HR Manager → receiving supervisor; configuration to be frozen (revision decision D-13) |
+| APPROVED → SCHEDULED → COMPLETED by effective-date processing (original D7) | **Superseded** by Awaiting Resumption → confirmed resumption → Completed |
 | Outcome notifications to the subject employee at every terminal state | **Superseded:** the employee is notified at completion only |
-| D3 controlled cancellation and reversal, D4 no fabricated organization data, D5 protected letters, D6 Recruitment owns requisitions, D8 central notifications, D9 single role entry | **Retained**, subject to the open decisions in the revision plan §12 |
+| Original D1–D9 (Phases 1–3) | Superseded where they conflict with the revised decisions below. Retained: no fabricated organization data (original D4), Recruitment owns requisitions (original D6), central Notification Center (original D8), single role-appropriate entry (original D9). Original D3 cancellation and reversal is replaced by revised D4, D7 and D8. Original D5 letters are deferred (revised D16). |
 | Persistence, active-slot constraint, revision concurrency, audit, snapshots, reference format | **Retained and reused** |
+
+### Approved revised decisions D1–D20 (29 Nov 2026)
+
+These carry the same numbers as the [revision plan §12](STAFF-MOVEMENT-REVISION-PLAN.md) and are distinct from the original Phase 1 D1–D9 below.
+
+| ID | Approved decision |
+|---|---|
+| D1 | Only the employee's current supervisor can initiate. HR cannot initiate on their behalf. |
+| D2 | A receiving supervisor decline returns the request to the initiating supervisor with a mandatory reason. |
+| D3 | Corrected and resubmitted requests restart from HR Officer authorization. |
+| D4 | The initiating supervisor can cancel before HR Officer authorization; afterwards only the HR Manager can cancel, before completion. |
+| D5 | Expected resumption date, actual resumption date and confirmation timestamp are stored separately. |
+| D6 | Early resumption requires HR authorization of the revised date; late resumption requires a recorded reason. |
+| D7 | If the employee fails to resume, the HR Manager can cancel with a mandatory reason. |
+| D8 | Completed movements are reversed through a new authorized Staff Movement request. |
+| D9 | Employees receive only the final completion notification and see their updated profile; no Staff Movement module or workflow visibility. |
+| D10 | Same-SBU and cross-SBU movements are supported. |
+| D11 | Completion updates department, reporting supervisor and the corresponding employee and user-account associations; cross-SBU completion also updates the authoritative SBU/company association where required. |
+| D12 | The initiating supervisor and authorized HR are notified when the receiving supervisor accepts. |
+| D13 | Legacy configurable approval workflows are frozen and hidden; the mandatory sequential chain applies. |
+| D14 | Legacy employee-created drafts are preserved read-only; authorized HR can withdraw them with an audited reason. |
+| D15 | One active Staff Movement request per employee. |
+| D16 | Movement letters are deferred. |
+| D17 | Pending supervisor-level approvals transfer to the new supervisor, who receives appropriate notifications. |
+| D18 | Employees with active direct reports cannot complete Staff Movement until their reports are reassigned through an authorized process. |
+| D19 | Conflicting employee-record amendments and Staff Movement operations are blocked in both directions. |
+| D20 | Group HR access uses explicit permission-based organizational scope, not the HR user's own SBU or role title. |
+
+Revision 2 (backend initiation and HR authorization) is recorded in [STAFF-MOVEMENT-REVISION-2.md](STAFF-MOVEMENT-REVISION-2.md).
 
 ## Current implementation
 

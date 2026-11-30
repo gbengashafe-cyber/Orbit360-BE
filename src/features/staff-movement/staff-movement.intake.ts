@@ -1,95 +1,34 @@
-import { Model, Op, Transaction } from 'sequelize';
+import { Transaction } from 'sequelize';
 import { z } from 'zod';
 import { ApiError } from '../../utils/api-error';
-import { Employee } from '../employee/employee.model';
+import { Company } from '../company/company.model';
 import { Department } from '../department/department.model';
-import { JobRole } from '../job-role/job-role.model';
-import HRDocument from '../hr-document/hr-document.model';
-import {
-  MovementBranch,
-  MovementCategory,
-  MovementCostCentre,
-  MovementGrade,
-  MovementLegalEntity,
-  MovementLocation,
-  MovementPosition,
-  MovementWorkflow,
-  MovementWorkflowVersion,
-} from './staff-movement.models';
+import { Employee } from '../employee/employee.model';
+import { User } from '../users/user.model';
+import { MovementIdentity } from './staff-movement.authority';
 
 export const id = z.number().int().positive();
 export const note = z.string().trim().min(1).max(4000);
-export const paths = z.enum(['RECEIVING_HOD', 'CURRENT_HOD', 'HR_PLANNING', 'EMPLOYEE_VOLUNTARY', 'EXECUTIVE_DIRECTED']);
-export const formSchema = z.strictObject({
-  departmentId: id.optional(),
-  effectiveDate: z.iso.date().optional(),
-  positionId: id.optional(),
-  designationId: id.optional(),
-  managerId: id.optional(),
-  branchId: id.optional(),
-  locationId: id.optional(),
-  gradeId: id.optional(),
-  legalEntityId: id.optional(),
-  costCentreId: id.optional(),
-  duration: z.enum(['PERMANENT', 'TEMPORARY']).optional(),
-  endDate: z.iso.date().optional(),
+
+/** Revision 2 supervisor-led transfer form. Every field is optional in a draft and validated again on submission. */
+export const supervisorFormSchema = z.strictObject({
+  destinationCompanyId: id.optional(),
+  destinationDepartmentId: id.optional(),
+  receivingSupervisorId: id.optional(),
+  expectedResumptionDate: z.iso.date().optional(),
   reason: note.optional(),
-  justification: note.optional(),
-  replacementRequired: z.boolean().optional(),
-  compensationImplication: z.boolean().optional(),
-  gradeChange: z.boolean().optional(),
-  legalEntityChange: z.boolean().optional(),
-  policyException: z.boolean().optional(),
-  documentIds: z.array(z.uuid()).max(20).optional(),
-  directiveReference: note.optional(),
+  additionalInformation: note.optional(),
 });
-export type Form = z.infer<typeof formSchema>;
+export type SupervisorForm = z.infer<typeof supervisorFormSchema>;
+
 export const createSchema = z.strictObject({
   employeeId: id,
-  categoryId: id.optional(),
-  path: paths,
+  // Only SUPERVISOR_TRANSFER is accepted. Other values are reported as superseded paths, not as malformed input.
+  path: z.string().max(40).optional(),
   savedStep: z.number().int().min(0).max(3).optional(),
-  form: formSchema,
+  form: supervisorFormSchema.default({}),
 });
-export const evidenceSchemas = {
-  HR_PRELIMINARY: z.strictObject({
-    eligibility: note,
-    headcount: note,
-    position: note,
-    competency: note,
-    pendingMatters: note,
-    compensation: note,
-    policy: note,
-    manualVerification: note,
-    recommendation: note,
-  }),
-  CURRENT_HOD: z.strictObject({
-    earliestRelease: z.iso.date(),
-    handover: note,
-    outstandingResponsibilities: note,
-    replacement: note,
-    operationalRisks: note,
-    conditions: note,
-  }),
-  RECEIVING_HOD: z.strictObject({
-    responsibilities: note,
-    jobDescription: note,
-    reporting: note,
-    suitability: note,
-    resumption: z.iso.date(),
-    costCentre: note,
-    kpis: note,
-    training: note,
-    conditions: note,
-  }),
-  HR_RECOMMENDATION: z.strictObject({
-    recommendation: note,
-    conditions: note,
-    policyExceptions: note,
-    compensation: note,
-    handoverDeadline: z.iso.date(),
-  }),
-};
+
 export function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   const valid = schema.safeParse(value);
   if (!valid.success)
@@ -98,144 +37,136 @@ export function parse<T>(schema: z.ZodType<T>, value: unknown): T {
     );
   return valid.data;
 }
+
 export const businessDate = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit' }).format(
     new Date(),
   );
-export async function resolveWorkflow(categoryId: number, companyId: number, transaction: Transaction) {
-  const options = { transaction, lock: transaction.LOCK.SHARE };
-  const category = await MovementCategory.findByPk(categoryId, options);
-  if (!category?.get('active')) throw ApiError.badRequest('Active movement category required');
-  const workflows = await MovementWorkflow.findAll({
-    where: { categoryId, active: true, [Op.or]: [{ companyId }, { companyId: null }] },
-    ...options,
+
+const ELIGIBLE = ['ACTIVE', 'ON_LEAVE'];
+export const fullName = (e: { firstName?: string | null; lastName?: string | null }) =>
+  [e.firstName, e.lastName].filter(Boolean).join(' ');
+
+/**
+ * D1: the actor must be the subject's current supervisor, read live from employees.supervisor_id.
+ * Locks the subject row; `eligibility` also requires the subject to be in active employment.
+ */
+export async function requireCurrentSupervisor(
+  actor: MovementIdentity,
+  subjectId: number,
+  transaction: Transaction,
+  { eligibility = false, write = true } = {},
+) {
+  const subject = await Employee.findByPk(subjectId, {
+    transaction,
+    lock: write ? transaction.LOCK.UPDATE : transaction.LOCK.SHARE,
   });
-  const owned = workflows.filter((w) => w.get('companyId') === companyId);
-  const applicable = owned.length ? owned : workflows;
-  const versions = await MovementWorkflowVersion.findAll({
-    where: { workflowId: { [Op.in]: applicable.map((w) => w.get('id')) }, status: 'ACTIVE' },
-    ...options,
-  });
-  if (!versions.length) throw ApiError.conflict('No published Staff Movement workflow.');
-  if (versions.length > 1)
-    throw ApiError.conflict(
-      'Conflicting published Staff Movement workflows. HR must resolve the configuration before submission.',
-    );
-  return Number(versions[0].get('id'));
+  if (!subject || subject.id === actor.employee.id || subject.supervisorId !== actor.employee.id)
+    throw ApiError.forbidden("Only the employee's current supervisor can manage this movement");
+  if (eligibility && !ELIGIBLE.includes(subject.status))
+    throw ApiError.conflict('This employee is not currently eligible for movement');
+  return subject;
 }
-export async function validateIntake(employeeId: number, companyId: number, form: Form, transaction: Transaction) {
+
+async function hasSingleActiveAccount(email: string, transaction: Transaction) {
+  const users = await User.findAll({ where: { email, status: 'ACTIVE' }, attributes: ['id'], limit: 2, transaction });
+  return users.length === 1;
+}
+
+/** True when `subjectId` appears in the reporting chain above `employeeId`. */
+async function reportsTo(employeeId: number, subjectId: number, transaction: Transaction) {
+  const seen = new Set<number>();
+  let next = (await Employee.findByPk(employeeId, { attributes: ['supervisorId'], transaction }))?.supervisorId ?? null;
+  while (next != null && !seen.has(next) && seen.size < 200) {
+    if (next === subjectId) return true;
+    seen.add(next);
+    next = (await Employee.findByPk(next, { attributes: ['supervisorId'], transaction }))?.supervisorId ?? null;
+  }
+  return false;
+}
+
+/**
+ * Validates the destination SBU, department and receiving supervisor against authoritative records.
+ * Draft saves validate only what is supplied; `complete` requires everything needed for submission.
+ */
+export async function resolveDestination(
+  subject: Employee,
+  initiatorEmployeeId: number,
+  form: SupervisorForm,
+  transaction: Transaction,
+  complete: boolean,
+) {
   const options = { transaction, lock: transaction.LOCK.SHARE };
-  const employee = await Employee.findByPk(employeeId, options);
-  if (!employee || employee.companyId !== companyId || !['ACTIVE', 'ON_LEAVE'].includes(employee.status))
-    throw ApiError.forbidden('Eligible employee in company required');
-  const current = await Department.findOne({ where: { id: employee.departmentId, companyId }, ...options });
-  const proposed = form.departmentId
-    ? await Department.findOne({ where: { id: form.departmentId, companyId }, ...options })
-    : current;
-  if (!form.departmentId && (form.positionId || form.designationId))
-    throw ApiError.badRequest('Choose a department before selecting a position or designation');
-  if (!current || !proposed) throw ApiError.badRequest('Invalid departmental scope');
-  if (
-    (form.duration === 'TEMPORARY' && form.endDate && form.effectiveDate && form.endDate < form.effectiveDate) ||
-    (form.duration === 'PERMANENT' && form.endDate)
-  )
-    throw ApiError.badRequest('Invalid duration or end date');
-  const target: Record<string, unknown> = { departmentId: proposed.id, departmentName: proposed.name, companyId };
-  for (const [field, model] of [
-    ['branchId', MovementBranch],
-    ['locationId', MovementLocation],
-    ['gradeId', MovementGrade],
-    ['legalEntityId', MovementLegalEntity],
-    ['costCentreId', MovementCostCentre],
-  ] as const) {
-    const key = form[field];
-    if (!key) continue;
-    const row = await model.findOne({ where: { id: key, companyId, active: true }, ...options });
-    if (!row) throw ApiError.badRequest('Invalid ' + field);
-    target[field] = key;
-    target[field.replace('Id', 'Name')] = row.get('name');
+  let company: Company | null = null;
+  let department: Department | null = null;
+  let receiver: Employee | null = null;
+  if (form.destinationCompanyId) {
+    company = await Company.findByPk(form.destinationCompanyId, options);
+    if (!company) throw ApiError.badRequest('Select an existing destination SBU');
   }
-  if (form.positionId) {
-    const row = await MovementPosition.findOne({
-      where: { id: form.positionId, departmentId: proposed.id, active: true },
-      ...options,
-    });
-    if (!row || (form.designationId && row.get('jobRoleId') !== form.designationId))
-      throw ApiError.badRequest('Invalid proposed position');
-    Object.assign(target, { positionId: form.positionId, positionName: row.get('name'), designationId: row.get('jobRoleId') });
+  if (form.destinationDepartmentId) {
+    if (!company) throw ApiError.badRequest('Select the destination SBU before the department');
+    department = await Department.findOne({ where: { id: form.destinationDepartmentId, companyId: company.id }, ...options });
+    if (!department) throw ApiError.badRequest('The destination department does not belong to the selected SBU');
+    if (department.id === subject.departmentId)
+      throw ApiError.badRequest("Choose a department different from the employee's current department");
   }
-  if (form.designationId || target.designationId) {
-    const role = await JobRole.findOne({
-      where: { id: Number(form.designationId || target.designationId), departmentId: proposed.id },
-      ...options,
-    });
-    if (!role) throw ApiError.badRequest('Invalid proposed designation');
-    Object.assign(target, { designationId: role.id, designationName: role.title });
+  if (form.receivingSupervisorId) {
+    if (!company || !department) throw ApiError.badRequest('Select the destination department before the receiving supervisor');
+    receiver = await Employee.findByPk(form.receivingSupervisorId, options);
+    if (receiver?.id === subject.id) throw ApiError.badRequest('The employee cannot report to themselves');
+    if (receiver?.id === initiatorEmployeeId)
+      throw ApiError.badRequest('The initiating supervisor cannot also be the receiving supervisor');
+    if (!receiver || receiver.status !== 'ACTIVE' || receiver.companyId !== company.id || receiver.departmentId !== department.id)
+      throw ApiError.badRequest('Select an active receiving supervisor in the destination department');
+    if (!(await hasSingleActiveAccount(receiver.email, transaction)))
+      throw ApiError.badRequest('The receiving supervisor needs one active Orbit360 account');
+    if (await reportsTo(receiver.id, subject.id, transaction))
+      throw ApiError.badRequest('This would create a circular reporting line');
   }
-  if (form.managerId) {
-    const manager = await Employee.findByPk(form.managerId, options);
-    if (
-      !manager ||
-      manager.id === employee.id ||
-      manager.companyId !== companyId ||
-      !['ACTIVE', 'ON_LEAVE'].includes(manager.status)
-    )
-      throw ApiError.badRequest('Invalid proposed manager');
-    target.managerId = manager.id;
+  if (complete) {
+    if (!company || !department || !receiver)
+      throw ApiError.badRequest('Choose the destination SBU, department and receiving supervisor before submitting');
+    if (!form.expectedResumptionDate || form.expectedResumptionDate < businessDate())
+      throw ApiError.badRequest('Enter an expected resumption date from today onward');
+    if (!form.reason) throw ApiError.badRequest('Enter the reason for the movement');
   }
-  for (const documentId of new Set(form.documentIds)) {
-    if (!(await HRDocument.findOne({ where: { id: documentId, access_level: 'public' }, attributes: ['id'], ...options })))
-      throw ApiError.badRequest('Supporting document is unavailable');
-  }
-  return {
-    employee,
-    current,
-    proposed,
-    target,
-    source: {
-      employeeId: employee.id,
-      staffId: employee.staffId,
-      employeeName: [employee.firstName, employee.lastName].join(' '),
-      companyId,
-      departmentId: current.id,
-      departmentName: current.name,
-      designationId: employee.jobRoleId,
-      managerId: employee.supervisorId ?? null,
-      status: employee.status,
-      gradeId: null,
-      positionId: null,
-      branchId: null,
-      locationId: null,
-      legalEntityId: null,
-      costCentreId: null,
-    },
+  return { company, department, receiver };
+}
+export type Destination = Awaited<ReturnType<typeof resolveDestination>>;
+
+/** Authoritative source and destination snapshots captured at submission. */
+export async function describeAssignment(
+  subject: Employee,
+  initiator: Employee,
+  destination: Destination,
+  transaction: Transaction,
+) {
+  const [company, department] = await Promise.all([
+    Company.findByPk(subject.companyId, { transaction }),
+    Department.findByPk(subject.departmentId!, { transaction }),
+  ]);
+  const current = {
+    employeeId: subject.id,
+    staffId: subject.staffId,
+    employeeName: fullName(subject),
+    status: subject.status,
+    designationId: subject.jobRoleId,
+    companyId: subject.companyId,
+    companyName: company?.name ?? null,
+    departmentId: subject.departmentId,
+    departmentName: department?.name ?? null,
+    supervisorId: subject.supervisorId ?? null,
+    supervisorName: fullName(initiator),
   };
-}
-export function validateSubmission(form: Form, path: string) {
-  if (
-    !form.departmentId ||
-    !form.effectiveDate ||
-    !form.duration ||
-    !form.reason ||
-    !form.justification ||
-    form.compensationImplication === undefined ||
-    form.replacementRequired === undefined ||
-    !(form.positionId || form.designationId) ||
-    (form.duration === 'TEMPORARY' && !form.endDate) ||
-    (path === 'EXECUTIVE_DIRECTED' && !form.directiveReference) ||
-    form.effectiveDate < businessDate()
-  )
-    throw ApiError.badRequest('Incomplete submission or backdated effective date');
-}
-export function requiredAdditional(stage: Model, form: Form): boolean {
-  const settings = stage.get('settings') as Record<string, unknown>;
-  const flags = ['gradeChange', 'compensationImplication', 'legalEntityChange', 'policyException'] as const;
-  if (Object.keys(settings).some((k) => k !== 'whenAny')) throw ApiError.badRequest('Unsupported additional-stage settings');
-  const list = settings.whenAny;
-  if (list === undefined && stage.get('mandatory')) return true;
-  if (!Array.isArray(list) || !list.length || list.some((k) => !flags.includes(k)))
-    throw ApiError.badRequest('Additional stage requires published conditions');
-  if (list.some((k) => form[k as (typeof flags)[number]] === undefined))
-    throw ApiError.badRequest('Missing movement facts for conditional approval');
-  return Boolean(stage.get('mandatory')) || list.some((k) => form[k as (typeof flags)[number]] === true);
+  const proposed = {
+    companyId: destination.company!.id,
+    companyName: destination.company!.name,
+    departmentId: destination.department!.id,
+    departmentName: destination.department!.name,
+    supervisorId: destination.receiver!.id,
+    supervisorName: fullName(destination.receiver!),
+    crossSbu: destination.company!.id !== subject.companyId,
+  };
+  return { current, proposed };
 }

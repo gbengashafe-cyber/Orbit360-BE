@@ -77,7 +77,10 @@ export const MovementAssignmentSnapshot = define('sm_assignment_snapshots', {
 });
 export const MovementApprovalDecision = define('sm_approval_decisions', {
   requestId: required(),
-  stageId: required(),
+  // Legacy decisions reference a configurable stage; revised decisions use stageCode and approvalCycle.
+  stageId: DataTypes.INTEGER,
+  stageCode: DataTypes.STRING(40),
+  approvalCycle: DataTypes.INTEGER,
   actorUserId: required(),
   decision: str(40),
   notes: DataTypes.TEXT,
@@ -89,6 +92,9 @@ export const MovementRequestDetail = define('sm_request_details', {
   currentDepartmentId: required(),
   proposedDepartmentId: DataTypes.INTEGER,
   hrUserId: DataTypes.INTEGER,
+  currentSupervisorId: DataTypes.INTEGER,
+  receivingSupervisorId: DataTypes.INTEGER,
+  proposedCompanyId: DataTypes.INTEGER,
   reference: DataTypes.STRING(40),
   path: str(32),
   form: DataTypes.JSON,
@@ -151,6 +157,19 @@ export const MovementApproverAssignment = define('sm_approver_assignments', {
   endsOn: DataTypes.DATEONLY,
   active: active(),
 });
+/** D20: explicit HR organizational scope. companyId NULL is a deliberately granted group-wide scope. */
+export const MovementHrScope = define('sm_hr_scopes', {
+  userId: required(),
+  authority: str(16),
+  companyId: DataTypes.INTEGER,
+  startsOn: date(),
+  endsOn: DataTypes.DATEONLY,
+  active: active(),
+  grantedBy: required(),
+  revokedBy: DataTypes.INTEGER,
+});
+MovementHrScope.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+MovementHrScope.belongsTo(Company, { foreignKey: 'companyId' });
 export const MovementAudit = define('sm_audit_events', {
   actorUserId: required(),
   resource: str(64),
@@ -168,6 +187,8 @@ for (const model of [
   MovementApprovalStage,
   MovementRequest,
   MovementAssignmentSnapshot,
+  MovementHrScope,
+  MovementApprovalDecision,
 ]) {
   model.beforeDestroy(protectedWrite);
   model.beforeBulkDestroy(protectedWrite);
@@ -177,7 +198,8 @@ for (const model of [
     if (options.updateOnDuplicate) protectedWrite();
   });
 }
-for (const model of [MovementAudit, MovementApprovalStage, MovementAssignmentSnapshot]) model.beforeUpdate(protectedWrite);
+for (const model of [MovementAudit, MovementApprovalStage, MovementAssignmentSnapshot, MovementApprovalDecision])
+  model.beforeUpdate(protectedWrite);
 
 async function requireDraftStages(stages: Model[], transaction?: Transaction | null) {
   if (!transaction) throw new Error('Stage creation requires a transaction');

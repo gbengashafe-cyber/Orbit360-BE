@@ -36,20 +36,30 @@ test('configuration handler validates input and calls the persistence service', 
     'configure',
     async (_id: number, action: (s: StaffMovementService) => Promise<never>) => action(StaffMovementService.prototype),
   );
-  const create = mock.method(StaffMovementService.prototype, 'createWorkflow', async () => ({ id: 5 }) as never);
+  const create = mock.method(StaffMovementService.prototype, 'createMasterData', async () => ({ id: 5 }) as never);
+  const workflow = mock.method(StaffMovementService.prototype, 'createWorkflow', async () => ({ id: 6 }) as never);
   try {
-    const good = await invoke(configurationHandlers.create, { resource: 'workflows' }, { categoryId: 2, name: 'Routine' });
+    const good = await invoke(
+      configurationHandlers.create,
+      { resource: 'branches' },
+      { companyId: 2, code: 'B1', name: 'Branch' },
+    );
     assert.equal(good.error, undefined);
     assert.equal(create.mock.callCount(), 1);
     const bad = await invoke(
       configurationHandlers.create,
-      { resource: 'workflows' },
-      { categoryId: 2, name: 'Routine', admin: true },
+      { resource: 'branches' },
+      { companyId: 2, code: 'B1', name: 'Branch', admin: true },
     );
     assert.ok(bad.error);
     assert.equal(create.mock.callCount(), 1);
+    // D13: the legacy configurable approval chain is frozen (Revision 2).
+    const frozen = await invoke(configurationHandlers.create, { resource: 'workflows' }, { categoryId: 2, name: 'Routine' });
+    assert.match(String((frozen.error as Error)?.message), /frozen/);
+    assert.equal(workflow.mock.callCount(), 0);
   } finally {
     create.mock.restore();
+    workflow.mock.restore();
     boundary.mock.restore();
   }
 });

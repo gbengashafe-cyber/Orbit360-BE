@@ -14,6 +14,7 @@ import { NotificationService } from '../notifications/notification.service';
 import { calculatePayroll } from '../payroll/payroll.utils';
 import { UserRepository } from '../users/user.repository';
 import { userSchema } from '../users/user.validation';
+import { assertNoSubmittedMovement } from '../staff-movement/staff-movement.scope';
 import { EmployeeChangeRequest } from './employee-change-request.model';
 import { EmployeeDraft } from './employee-draft.model';
 import { Employee } from './employee.model';
@@ -83,6 +84,8 @@ export class EmployeeService {
     makerId: number;
   }) => {
     return await db.transaction(async (t) => {
+      // D19: an amendment snapshots the whole record, so it must not race a submitted Staff Movement request.
+      await assertNoSubmittedMovement(employeeId, t);
       const pendingMaintenance = await EmployeeChangeRequest.findOne({ where: { employeeId, status: 'PENDING_APPROVAL' } });
 
       if (pendingMaintenance) {
@@ -158,6 +161,8 @@ export class EmployeeService {
       shouldCreateUser = false;
 
     await db.transaction(async (t) => {
+      // D19: covers amendments raised before a movement was submitted (pre-existing data or a race).
+      if (request.actionType === 'UPDATE' && request.employeeId) await assertNoSubmittedMovement(request.employeeId, t);
       const draft = await EmployeeDraft.findOne({ where: { requestId }, transaction: t });
 
       if (!draft) {
