@@ -8,15 +8,27 @@ export type PendingModuleItemsProps = {
   rows: number;
   userId: number;
   userEmployeeId: number;
-  supervisorId: number;
+  canManageEmployees: boolean;
 };
 
 export class AuthorizationService {
-  static readonly getGroupedPending = async (page = 1, rows = 25) => {
+  static readonly getGroupedPending = async ({
+    page,
+    rows,
+    permissions,
+    employeeId,
+  }: {
+    page: number;
+    rows: number;
+    permissions: string[];
+    employeeId?: number;
+  }) => {
+    const canApproveLoans = permissions.includes('APPROVE_LOANS');
+    const canApproveEmployees = permissions.includes('APPROVE_EMPLOYEES') && permissions.includes('MANAGE_EMPLOYEES');
     const [loans, leaves, employees] = await Promise.all([
-      AuthorizationRepository.getPendingLoans(rows),
-      AuthorizationRepository.getPendingLeaves(rows),
-      AuthorizationRepository.getPendingEmployees(rows),
+      canApproveLoans ? AuthorizationRepository.getPendingLoans(rows) : [],
+      employeeId ? AuthorizationRepository.getPendingLeaves({ limit: rows, supervisorId: employeeId }) : [],
+      canApproveEmployees ? AuthorizationRepository.getPendingEmployees(rows) : [],
     ]);
 
     const allItems = [
@@ -56,13 +68,15 @@ export class AuthorizationService {
       .map((perm) => perm.replace('APPROVE_', ''));
 
     // If the user is a supervisor, add leaves module
-    const supervisorSearch = await EmployeeRepository.readWithNoCompany({
-      filters: { supervisorId: userEmployeeId },
-      rows: 1,
-      page: 1,
-    });
+    const supervisorSearch = userEmployeeId
+      ? await EmployeeRepository.readWithNoCompany({
+          filters: { supervisorId: userEmployeeId },
+          rows: 1,
+          page: 1,
+        })
+      : null;
 
-    if (supervisorSearch.count) {
+    if (supervisorSearch?.count) {
       authorizedModules.push('LEAVES');
       authorizedModules.push('TRAINING REQUESTS');
     }
@@ -110,14 +124,14 @@ export class AuthorizationService {
     rows,
     userId,
     userEmployeeId,
-    supervisorId,
+    canManageEmployees,
   }: PendingModuleItemsProps) => {
     const result = await AuthorizationRepository.getPendingByModule({
       moduleName,
       page,
       rows,
       userEmployeeId,
-      supervisorId,
+      canManageEmployees,
       userId,
     });
 

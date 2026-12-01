@@ -21,7 +21,7 @@ export class AuthorizationRepository {
     return Loan.findAll({
       where: { status: 'PENDING_APPROVAL' },
       include: [
-        { model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName', 'email'] },
+        { model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName'] },
         { model: User, as: 'reviewer', attributes: ['id', 'firstName', 'lastName'] },
       ],
       limit,
@@ -30,10 +30,12 @@ export class AuthorizationRepository {
     });
   };
 
-  static readonly getPendingLeaves = async (limit: number) => {
+  static readonly getPendingLeaves = async ({ limit, supervisorId }: { limit: number; supervisorId: number }) => {
     return Leave.findAll({
       where: { status: 'pending' },
-      include: [{ model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName', 'email'] }],
+      include: [
+        { model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName'], where: { supervisorId }, required: true },
+      ],
       limit,
       raw: true,
       nest: true,
@@ -91,7 +93,10 @@ export class AuthorizationRepository {
     }
     if (modules.includes('LEAVES')) {
       tasks.push(
-        Leave.count({ where: { status: 'pending', employeeId: { [Op.ne]: userEmployeeId } } }).then((c) => ({
+        Leave.count({
+          where: { status: 'pending', employeeId: { [Op.ne]: userEmployeeId } },
+          include: [{ model: Employee, as: 'employee', attributes: [], where: { supervisorId: userEmployeeId }, required: true }],
+        }).then((c) => ({
           key: 'leaves',
           count: c,
         })),
@@ -155,7 +160,7 @@ export class AuthorizationRepository {
     moduleName,
     page,
     rows,
-    supervisorId,
+    canManageEmployees,
     userEmployeeId,
     userId,
   }: PendingModuleItemsProps) => {
@@ -225,15 +230,16 @@ export class AuthorizationRepository {
         });
       case 'LEAVES': {
         return Leave.findAndCountAll({
-          where: { status: 'pending', employeeId: { [Op.ne]: userEmployeeId } },
+          where: { status: 'pending', ...(userEmployeeId ? { employeeId: { [Op.ne]: userEmployeeId } } : {}) },
           limit: rows,
           offset: offset,
           include: [
             {
               model: Employee,
               as: 'employee',
-              where: supervisorId ? { supervisorId } : {},
-              include: [{ model: Employee, as: 'supervisor' }],
+              attributes: canManageEmployees ? { exclude: ['staffId', 'approvedBy'] } : ['id', 'firstName', 'lastName'],
+              where: canManageEmployees ? undefined : { supervisorId: userEmployeeId },
+              required: true,
             },
           ],
           order: [['createdAt', 'DESC']],

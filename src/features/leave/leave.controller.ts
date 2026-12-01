@@ -7,6 +7,7 @@ import { LeaveBalance } from './leave-balance.model';
 import { LeaveType } from './leave-type.model';
 import { Leave } from './leave.model';
 import { calculateWorkingDays, validateLeaveDates } from './leave.utils';
+import { leaveAccessService } from './leave-access.provider';
 
 export class LeaveController {
   static async create(req: Request, res: Response) {
@@ -87,7 +88,7 @@ export class LeaveController {
         {
           model: Employee,
           as: 'employee',
-          attributes: { exclude: ['staffId', 'approvedBy'] },
+          attributes: ['id', 'firstName', 'lastName'],
         },
       ],
     });
@@ -112,6 +113,7 @@ export class LeaveController {
 
   static async calculateLeaveDays(req: Request, res: Response) {
     const { employeeId, startDate, endDate, type } = req.body;
+    await leaveAccessService.assertCanReadEmployee({ actor: req.user, employeeId });
 
     // Validate leave dates
     const dateError = validateLeaveDates(startDate, endDate);
@@ -174,7 +176,11 @@ export class LeaveController {
         {
           model: Employee,
           as: 'employee',
-          attributes: { exclude: ['staffId', 'approvedBy'] },
+          attributes: leaveAccessService.canManageEmployees(req.user)
+            ? { exclude: ['staffId', 'approvedBy'] }
+            : ['id', 'firstName', 'lastName', 'supervisorId'],
+          where: leaveAccessService.getEmployeeFilter(req.user),
+          required: true,
         },
       ],
       order: [['createdAt', 'DESC']],
@@ -195,6 +201,7 @@ export class LeaveController {
 
   static async getByEmployee(req: Request, res: Response) {
     const { employeeId } = req.params;
+    await leaveAccessService.assertCanReadEmployee({ actor: req.user, employeeId });
     const { page, rows } = req.pagination;
     const offset = (page - 1) * rows;
 
@@ -215,6 +222,8 @@ export class LeaveController {
         'emergency_contact',
         'alternative_email',
         'rejection_reason',
+        'supporting_documents',
+        'handover_documents',
         'createdAt',
         'updatedAt',
       ],
@@ -254,6 +263,8 @@ export class LeaveController {
         'emergency_contact',
         'alternative_email',
         'rejection_reason',
+        'supporting_documents',
+        'handover_documents',
         'createdAt',
         'updatedAt',
       ],
@@ -261,7 +272,11 @@ export class LeaveController {
         {
           model: Employee,
           as: 'employee',
-          attributes: { exclude: ['staffId', 'approvedBy'] },
+          attributes: leaveAccessService.canManageEmployees(req.user)
+            ? { exclude: ['staffId', 'approvedBy'] }
+            : ['id', 'firstName', 'lastName', 'supervisorId'],
+          where: leaveAccessService.getEmployeeFilter(req.user),
+          required: true,
         },
       ],
     });
@@ -275,6 +290,7 @@ export class LeaveController {
 
   static async getLeaveBalance(req: Request, res: Response) {
     const { employeeId } = req.params;
+    await leaveAccessService.assertCanReadEmployee({ actor: req.user, employeeId });
     const year = req.query.year ? Number(req.query.year) : new Date().getFullYear();
 
     const balances = await LeaveBalance.findAll({
@@ -335,7 +351,9 @@ export class LeaveController {
         {
           model: Employee,
           as: 'employee',
-          attributes: { exclude: ['staffId', 'approvedBy'] },
+          attributes: leaveAccessService.canManageEmployees(req.user)
+            ? { exclude: ['staffId', 'approvedBy'] }
+            : ['id', 'firstName', 'lastName'],
         },
       ],
     });
@@ -350,6 +368,8 @@ export class LeaveController {
     if (!leave) {
       throw ApiError.notFound('Leave request not found');
     }
+
+    leaveAccessService.assertCanCancel({ actor: req.user, employeeId: leave.employeeId });
 
     if (leave.status === 'approved') {
       throw ApiError.badRequest('Cannot cancel an approved leave request');

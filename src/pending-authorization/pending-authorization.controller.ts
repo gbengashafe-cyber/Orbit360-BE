@@ -7,7 +7,12 @@ export class AuthorizationController {
   static readonly getDashboard = async (req: Request, res: Response) => {
     const { page, rows } = req.pagination;
 
-    const result = await AuthorizationService.getGroupedPending(page, rows);
+    const result = await AuthorizationService.getGroupedPending({
+      page,
+      rows,
+      permissions: req.user?.permissions || [],
+      employeeId: req.user?.employeeRecord?.id,
+    });
     res.json(ApiResponse({ ...result, message: '' }));
   };
 
@@ -26,7 +31,11 @@ export class AuthorizationController {
     const { page, rows } = req.pagination;
     const userId = req.user?.id as number;
     const userEmployeeId = req.user?.employeeRecord?.id as number;
-    const supervisorId = req.user?.employeeRecord?.supervisorId as number;
+    const canManageEmployees = !!req.user?.permissions?.includes('MANAGE_EMPLOYEES');
+
+    if (moduleName.toUpperCase() === 'LEAVES' && !userEmployeeId && !canManageEmployees) {
+      throw ApiError.forbidden('You do not have permission to access leave requests');
+    }
 
     if (!['LEAVES', 'TRAINING REQUESTS'].includes(moduleName.toLocaleUpperCase())) {
       hasModuleApprovalPermission({ moduleName, req });
@@ -38,7 +47,7 @@ export class AuthorizationController {
       rows,
       userId,
       userEmployeeId,
-      supervisorId,
+      canManageEmployees,
     });
 
     return res.json(

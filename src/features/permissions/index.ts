@@ -13,6 +13,7 @@ export const PERMISSION_CATALOG = {
   LIST_EMPLOYEES: 'View employee records',
   LIST_EMPLOYEE_DIRECTORY: 'View the basic employee directory',
   VIEW_AUDIT_LOGS: 'View audit event metadata',
+  AUDIT_LIST_LEAVES: 'View restricted leave request data for audit',
   LIST_TRAINING_REQUESTS: 'View training requests',
   MANAGE_RECRUITMENT: 'Manage recruitment',
   MANAGE_LOANS: 'Manage loans',
@@ -30,7 +31,7 @@ export type Permission = keyof typeof PERMISSION_CATALOG;
 
 export const getElevatedPermissions = (profileType: string, permissionSet: string | null): Permission[] => {
   if (profileType === 'ADMIN' && permissionSet === 'AUDIT') {
-    return ['LIST_EMPLOYEE_DIRECTORY', 'VIEW_AUDIT_LOGS'];
+    return ['LIST_EMPLOYEE_DIRECTORY', 'VIEW_AUDIT_LOGS', 'AUDIT_LIST_LEAVES'];
   }
   return [];
 };
