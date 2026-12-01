@@ -1,18 +1,18 @@
-# Staff Movement: Codex handover (after Revision 3)
+# Staff Movement: Codex handover (after Revision 4)
 
-**Date:** 30 Nov 2026. **Branch:** `amelia/phase-2` in both repositories.
+**Updated:** 1 Dec 2026. **Branch:** `amelia/phase-2` in both repositories.
 
-**Status:** the backend workflow is implemented end to end (Revisions 2–3, including the closeout corrections) and verified on local MySQL. **Staff Movement is not complete.** Still to do:
-- **Revision 4:** frontend. Owner: **Codex**.
+**Status:** the backend workflow and revised frontend are implemented end to end (Revisions 2–4) and verified against local MySQL. Revision 4 live acceptance was approved on 1 Dec 2026. **Staff Movement is not complete.** Still to do:
 - **Revision 5:** notification delivery, alongside Notification Center completion. Owner: **Claude Code**.
-- **Revision 6:** regression and product-owner acceptance. Owner: **Codex**.
+- **Revision 6:** remaining release regression and product-owner acceptance. Owner: **Codex**.
 
-The committed frontend still implements the superseded Phase 3 flow and is incompatible with this API.
+The revised frontend is compatible with the Revision 2–3 API. Do not recreate the Revision 4 implementation plan or repeat browser-tool discovery; use the approved implementation and Playwright Core workflow below.
 
 **Read first:**
 - [revision plan](STAFF-MOVEMENT-REVISION-PLAN.md) (§12 has decisions D1–D26)
 - [Revision 2](STAFF-MOVEMENT-REVISION-2.md)
 - [Revision 3](STAFF-MOVEMENT-REVISION-3.md)
+- [Revision 4](STAFF-MOVEMENT-REVISION-4.md)
 - [specification](STAFF-MOVEMENT-SPEC.md)
 - [NOTIFICATIONS.md](NOTIFICATIONS.md)
 - frontend `DESIGN.md`, `AGENTS.md` and `CLAUDE.md`
@@ -195,9 +195,9 @@ Each transition's audit row records `changes.event`. Completion also records `ch
 - add the routes to the frontend `destination.js`. The employee's `COMPLETED` notice opens their profile;
 - remember that delivery failure never rolls back a committed movement.
 
-## 8. Revision 4 frontend requirements
+## 8. Revision 4 frontend implementation (complete and approved)
 
-- **Process:** follow `DESIGN.md` and `AGENTS.md`. Write an implementation plan first.
+- **Result:** implemented and approved 1 Dec 2026. Follow `DESIGN.md` and `AGENTS.md`; reuse this approved record rather than creating another implementation plan.
 - **Components to reuse:** `PageHeader`, the existing tab style, filters below tabs, `StatusBadge`, the `⋯` row menu, `Stepper {steps, current, onRevisit}`, `Combobox`, `FormField`, `FileField`, `BackButton`, `FilterSelect`, and `fields.jsx` (`Field`, `Comparison`, `Facts`). Use Sonner toasts. Show dates as `02 Dec 2026` (Africa/Lagos).
 - **Supervisor view** (`/staff-movement`, Team management; switch on `SUPERVISOR_STAFF_MOVEMENT_READY` in `Layout.jsx` only when it is ready):
   - Tabs: Outgoing, Incoming (accept, decline, confirm resumption), History, and Drafts.
@@ -219,7 +219,7 @@ Each transition's audit row records `changes.event`. Completion also records `ch
 - **Authorization Center:** replace the link-only tab with an inline list from `/pending-authorization/STAFF%20MOVEMENT`.
 - **Configuration:** hide workflow and version management (D13). Add HR scope grant management.
 - **Employees:** no module entry. A direct URL shows "Access denied" (the list returns 403).
-- **Tests:** rewrite `tests/staff-movement.browser.mjs` (mocked) and `tests/staff-movement.live.mjs` (real).
+- **Tests:** `tests/staff-movement.browser.mjs` (mocked) and `tests/staff-movement.live.mjs` (real) now use tracked Playwright Core with installed Edge and isolated temporary profiles.
 
 ## 9. Revision 6 regression requirements
 
@@ -277,13 +277,28 @@ Re-run with `--remove` first if the fixtures already exist. Remove them after li
 
 **Run:**
 - Backend: `npm run dev` (port 3000).
-- Frontend: `npm run dev` in `orbit360-FE` (port 5173; CORS allows only 5173).
+- Frontend: `npm.cmd run dev -- --host localhost` in `orbit360-FE` (port 5173; use `localhost`, not `127.0.0.1`, for the configured CORS origin).
 - Backend tests: `npm test`, `npx tsc --noEmit`.
 - Focused tests: `node -r ts-node/register/transpile-only --test --test-force-exit --test-concurrency=1 src/features/staff-movement/__tests__/staff-movement.completion.test.ts` (and `staff-movement.revised.test.ts`).
 - Migrations: apply only by name, with `npx sequelize-cli db:migrate --env development --name <file>`.
 - Frontend checks: `npm run lint`, `npm run build`.
 
+**Reusable browser commands** (PowerShell, from `orbit360-FE` after both services and fixtures are ready):
+
+```powershell
+$edgeCandidates = @('C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', 'C:\Program Files\Microsoft\Edge\Application\msedge.exe')
+$edge = $edgeCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if (-not $edge) { throw 'Microsoft Edge executable not found' }
+$env:BROWSER_BIN = $edge
+node tests/staff-movement.live.mjs
+node tests/staff-movement.browser.mjs
+```
+
+The tests create `orbit-live-browser-rev4-*` and `orbit-movement-rev4-ui-*` profiles with `mkdtemp()` under the OS temporary directory and remove them in `finally`. They must not attach to a personal browser profile. The real test does not intercept or mock requests. Generated `test-results/` is ignored; test scripts and `playwright-core` dependency files remain tracked.
+
 ## 11. Live browser acceptance checklist (Revision 4)
+
+**Result (1 Dec 2026): PASS and product-owner approved.** One isolated Playwright Core/installed-Edge run completed scenarios A–G against the real frontend, backend and `orbit360_dev`. It verified role/scope denials, workflow transitions, duplicate/stale/conflict handling, assignment/history/resumption persistence, desktop/mobile layouts and representative regression routes. Screenshots were visually inspected. The fixture cleanup completed afterward. The run observed zero `STAFF_MOVEMENT` notification rows; this is the explicit Revision 5 gap, not a Revision 4 blocker.
 
 1. The ordinary employee has no menu entry, and `/staff-movement` shows "Access denied".
 2. The initiator creates a same-SBU draft, refreshes, continues from the saved step, and submits.

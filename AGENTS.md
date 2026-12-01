@@ -29,8 +29,16 @@ These instructions apply to the entire backend repository.
 ## Project backlog and feature planning
 
 - Before feature development, read the canonical [project backlog](docs/PROJECT-TODO.md) and the relevant feature specification. If no specification exists, record the gap and resolve unclear product decisions before implementing.
-- Create a Markdown implementation plan before building a new feature. Update the canonical backlog after completing or partially completing work, including blockers and unresolved product decisions.
+- Reuse approved specifications, revision records and handovers. When requirements are established, proceed directly with implementation rather than creating another plan. Create a Markdown plan only for genuinely new or unresolved scope. Update the canonical backlog after completing or partially completing work, including blockers and unresolved product decisions.
 - Never mark a feature complete without appropriate verification and recorded results. Do not create a duplicate project backlog.
+
+## Development execution principles
+
+- Maintain concise Markdown documentation alongside implementation; update existing canonical records instead of creating redundant documents.
+- Avoid repeated discovery and unnecessary approval checkpoints. Ask only for an unapproved product/technical decision, destructive action or authority the task does not already grant.
+- Live browser testing against the actual frontend, backend and database remains mandatory for user-facing workflows. Mocked tests are separate evidence, not a substitute.
+- Report blockers, unverified functionality and unapproved technical decisions explicitly.
+- The developer personally handles all Git staging, commits and pushes. Agents may report commands and status but must not perform those operations unless the developer explicitly changes this rule.
 
 ## Notification assessment is mandatory
 
@@ -51,3 +59,58 @@ Before implementing any notification-related work, read [`docs/NOTIFICATIONS.md`
 Codex and Claude Code must run the local frontend and backend, sign in through the visible application, and exercise each affected user journey using the rendered controls. Inspect desktop and mobile layouts, browser console errors and failed network requests. Confirm writes reach the real backend and survive a page refresh. Use isolated authorized test accounts and remove temporary fixtures after verification.
 
 Report backend automated tests, frontend automated tests, mocked browser tests, live browser tests and product-owner acceptance separately. Record the specific tooling or setup blocker and the journeys still pending whenever a live check cannot run. Fixture responses alone do not establish live acceptance.
+
+## Reusable isolated browser testing
+
+The frontend has a tracked `playwright-core` development dependency and reusable tests at `../orbit360-FE/tests/staff-movement.live.mjs` and `staff-movement.browser.mjs`. They launch the already-installed Microsoft Edge executable with an isolated OS-temporary profile. Never attach to a personal Chrome/Edge session, reuse a personal profile, download or install another browser unnecessarily, or bypass security restrictions.
+
+Discover Edge in PowerShell:
+
+```powershell
+$edgeCandidates = @(
+  'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
+  'C:\Program Files\Microsoft\Edge\Application\msedge.exe'
+)
+$edge = $edgeCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if (-not $edge) { throw 'Microsoft Edge executable not found' }
+$env:BROWSER_BIN = $edge
+```
+
+Start the backend and frontend in separate terminals:
+
+```powershell
+cd Orbit360-BE
+npm.cmd run dev
+```
+
+```powershell
+cd orbit360-FE
+npm.cmd run dev -- --host localhost
+```
+
+Prepare local Staff Movement access and clean synthetic fixtures before seeding:
+
+```powershell
+cd Orbit360-BE
+npm.cmd run seed:staff-movement:test-access
+npm.cmd run seed:staff-movement:fixtures -- --remove
+npm.cmd run seed:staff-movement:fixtures
+```
+
+`seed:staff-movement:test-access` is the approved idempotent local role/scope setup; do not revoke it unless requested. The fixture seed refuses a non-local or non-`orbit360_dev` database. Run browser verification from the frontend:
+
+```powershell
+cd orbit360-FE
+$env:BROWSER_BIN = $edge
+node tests/staff-movement.live.mjs
+node tests/staff-movement.browser.mjs
+```
+
+Always clean up, including after a failed test:
+
+```powershell
+cd Orbit360-BE
+npm.cmd run seed:staff-movement:fixtures -- --remove
+```
+
+The tests use `mkdtemp()` profiles under the OS temporary directory (`orbit-live-browser-rev4-*` and `orbit-movement-rev4-ui-*`) and remove them in `finally`. Frontend `test-results/`, Playwright reports and blob reports are ignored; the reusable `tests/*.mjs`, `package.json` and `package-lock.json` remain tracked. The live test uses the actual frontend on 5173, backend on 3000 and `orbit360_dev`; do not intercept or mock its requests.

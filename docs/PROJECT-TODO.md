@@ -95,7 +95,7 @@ Implemented: backend cycle and appraisal create/update/submit/review routes. Emp
 
 ### Staff Movement requirements revision (paused, pending product review)
 
-**Status:** Revisions 1–3 (plan, backend initiation and authorization, backend acceptance, resumption, completion and payroll safety) are implemented and verified on local MySQL; Revisions 4–6 (frontend, notifications, regression and acceptance) remain. Handover: [STAFF-MOVEMENT-CODEX-HANDOVER.md](STAFF-MOVEMENT-CODEX-HANDOVER.md). Staff Movement is **not complete**. The Phase 3 acceptance task is paused because the business requirements changed. Revised workflow: current supervisor initiates → HR Officer authorizes → HR Manager authorizes → receiving supervisor accepts → awaiting resumption → receiving supervisor confirms resumption → system updates the employee record → HR and the employee are notified. Ordinary employees cannot initiate. Plan: [STAFF-MOVEMENT-REVISION-PLAN.md](STAFF-MOVEMENT-REVISION-PLAN.md).
+**Status:** Revisions 1–4 (plan, backend workflow/payroll safety and revised frontend) are implemented and verified on local MySQL; Revision 5 notification dispatch and Revision 6 product-owner acceptance remain. Handover: [STAFF-MOVEMENT-CODEX-HANDOVER.md](STAFF-MOVEMENT-CODEX-HANDOVER.md). Revision 4 record: [STAFF-MOVEMENT-REVISION-4.md](STAFF-MOVEMENT-REVISION-4.md). Staff Movement is **not complete**. Revised workflow: current supervisor initiates → HR Officer authorizes → HR Manager authorizes → receiving supervisor accepts → awaiting resumption → receiving supervisor confirms resumption → system updates the employee record → HR and the employee are notified. Ordinary employees cannot initiate. Plan: [STAFF-MOVEMENT-REVISION-PLAN.md](STAFF-MOVEMENT-REVISION-PLAN.md).
 
 - [x] Revision 1: audit existing implementation, reuse and remediation matrix, permission matrix, state machine, database and cross-module impact, phased plan (29 Nov 2026). No code, migration or data changes.
 - [x] Product approval of the plan and the 20 decisions D1–D20 (29 Nov 2026; revision plan §12). Cross-SBU movement is approved (D10).
@@ -104,13 +104,14 @@ Implemented: backend cycle and appraisal create/update/submit/review routes. Emp
 - [x] Rev 3: receiving supervisor acceptance and decline, Awaiting Resumption, early-date authorization and late reasons, transactional completion (employee, user, assignment history, resumption evidence), D18/D19 checks, cross-SBU payroll guard and readiness, independent payroll generation, Employee Management payroll guard and history, event and recipient contracts, fixture script. Migrations `20261130100000` and `20261130101000` applied locally. See [STAFF-MOVEMENT-REVISION-3.md](STAFF-MOVEMENT-REVISION-3.md) and the [Codex handover](STAFF-MOVEMENT-CODEX-HANDOVER.md).
 - [x] Revision 3 closeout (30 Nov 2026): payroll generation, cross-SBU completion and Employee Management SBU changes serialize on the SBU rows (`lockPayrollCompanies`); verified in both operation orders on MySQL. Local test-role grants applied with `npm run seed:staff-movement:test-access` (approved); synthetic fixtures via `npm run seed:staff-movement:fixtures`.
 - [ ] Other environments: apply the seed grants (`REVIEW_STAFF_MOVEMENT`, `APPROVE_STAFF_MOVEMENT`, `SUPERVISE_EMPLOYEES`) and explicit HR scope grants through the configuration API after approval.
-- [ ] Ownership: Revision 4 (frontend) — Codex; Revision 5 (notifications, with Notification Center completion) — Claude Code; Revision 6 (regression and acceptance) — Codex.
+- [x] Revision 4 frontend ownership — Codex. Implemented and live-verified 1 Dec 2026 with isolated Playwright/Edge against the real frontend, backend and `orbit360_dev`; A–G passed and desktop/mobile screenshots were inspected.
+- [ ] Ownership: Revision 5 (notifications, with Notification Center completion) — Claude Code; Revision 6 (product-owner acceptance and release regression) — Codex.
 - [ ] Confirm SBU legal-employer and statutory reporting requirements (PAYE remittance, pension employer codes, registration) before production cross-SBU payroll transfers (D23); not modelled.
-- [ ] Frontend is incompatible with the revised API (legacy form, paths and actions); do not use `/staff-movement` for acceptance until Revision 4.
+- [x] Revised frontend replaces the legacy form, paths and actions and is compatible with the revised API. `/staff-movement` passed supervisor, HR, receiver and negative-access live acceptance.
 - [ ] Staff Movement code complexity: refactor `staff-movement.requests.ts` (`applyCommand`, `access`), `completion.ts`, `intake.ts` and `events.ts` into smaller handlers; several functions exceed the lint complexity threshold.
-- [ ] Rev 4: frontend supervisor and HR views, Authorization Center inline list, live browser verification.
+- [x] Rev 4: supervisor and HR views, fixed movement wizard, action dialogs, HR scope configuration, Authorization Center inline list, role navigation, isolated Playwright automation and live A–G verification. Full frontend lint was run but remains red on the unrelated repository baseline (123 errors, 22 warnings); focused changed-file lint, build, focused tests and mocked browser pass.
 - [ ] Rev 5: notification events (resumption due, completion) and removal of employee stage notices.
-- [ ] Rev 6: cross-module regression (leave, training, payroll, dashboards, employee maintenance) and product-owner acceptance.
+- [ ] Rev 6: product-owner acceptance with representative organization data and release approval. Revision 4 exercised representative dashboard, leave and training routes, but this does not replace product-owner acceptance.
 - [ ] Dispose of the two local legacy `EMPLOYEE_VOLUNTARY` drafts (ids 874 and 875) through the audited HR withdrawal when explicitly authorized (D14). They are read-only and still hold their employees' active slots.
 
 ### Employee maintenance enhancement (separate from Staff Movement)
@@ -119,10 +120,10 @@ Implemented: backend cycle and appraisal create/update/submit/review routes. Emp
 - [ ] Replace full-record amendment snapshots with field-level amendments (changed fields plus prior values) so unrelated edits need not be blocked while a Staff Movement request is in progress. Revision 2 uses a conservative whole-record guard (D19).
 
 - [x] Navigation: Staff Movement removed from ordinary employee navigation and placed under HR resources › Workforce management (29 Nov 2026, frontend `docs/NAVIGATION-RESTRUCTURE.md`).
-- [ ] Supervisor entry under Team management is defined but switched off (`SUPERVISOR_STAFF_MOVEMENT_READY` in `Layout.jsx`) because `/staff-movement` still shows the employee self-initiation flow to non-HR users.
-- [ ] Remediation: `EMPLOYEE_VOLUNTARY` is still an accepted initiation path (`staff-movement.intake.ts`, `staff-movement.participants.ts`). The frontend `/staff-movement*` routes have no guard, and `/api/v1/staff-movement/requests*` is authenticated only, with eligibility decided in the service. Restrict initiation server-side in the workflow revision.
-- [ ] Specify role-specific tabs (outgoing, incoming, history, resumption confirmation) inside the module; no extra sidebar links.
-- [ ] Do not implement until product approves the revised specification.
+- [x] Supervisor entry under Team management is enabled only when authoritative capabilities allow initiation; ordinary employees have no entry and direct-route access is denied.
+- [x] Legacy `EMPLOYEE_VOLUNTARY` initiation is frozen outside the revised flow; revised routes enforce server-side capability, participant and scope checks.
+- [x] Role-specific Outgoing, Incoming, Drafts/History, authorization, resumption and closed/completed views are contained inside the module without extra sidebar links.
+- [x] Revised specification was approved and Revisions 2–4 were implemented.
 
 ## Navigation and information architecture
 

@@ -2,7 +2,7 @@
 
 **Revision 1: requirements, implementation audit and technical planning.** Prepared 29 Nov 2026 on `amelia/phase-2` (backend and frontend).
 
-**Status:** Approved by the product owner on 29 Nov 2026, with the 20 decisions in §12 (D1–D20). Revision 1 changed no application code, migrations or database records. Staff Movement is **not complete**. Revision 2 is recorded in [STAFF-MOVEMENT-REVISION-2.md](STAFF-MOVEMENT-REVISION-2.md).
+**Status:** Approved by the product owner on 29 Nov 2026, with the decisions in §12 (D1–D26 after the approved additions). Revisions 2–4 are implemented; Revision 4 frontend live acceptance passed and was approved on 1 Dec 2026. Revision 5 notification delivery and Revision 6 release acceptance remain, so Staff Movement is **not complete**. Records: [Revision 2](STAFF-MOVEMENT-REVISION-2.md), [Revision 3](STAFF-MOVEMENT-REVISION-3.md), [Revision 4](STAFF-MOVEMENT-REVISION-4.md).
 
 > **Decision numbering.** §12 now lists the approved decisions D1–D20. The Revision 1 draft used D-1 to D-16 for open questions; those recommendations are superseded where they differ. In particular, cross-SBU movement is **approved** (D10), and HR scope is **explicit and permission-based**, not group-wide by default (D20).
 
@@ -11,6 +11,7 @@
 - [STAFF-MOVEMENT-PHASE-2.md](STAFF-MOVEMENT-PHASE-2.md) and [STAFF-MOVEMENT-PHASE-3.md](STAFF-MOVEMENT-PHASE-3.md)
 - [STAFF-MOVEMENT-REQUIREMENTS.md](STAFF-MOVEMENT-REQUIREMENTS.md) and [STAFF-MOVEMENT-TECHNICAL-DISCOVERY.md](STAFF-MOVEMENT-TECHNICAL-DISCOVERY.md)
 - [NOTIFICATIONS.md](NOTIFICATIONS.md)
+- [STAFF-MOVEMENT-REVISION-4.md](STAFF-MOVEMENT-REVISION-4.md) (implemented frontend and live acceptance evidence)
 - A read-only audit of `src/features/staff-movement/`, the employee, leave, training, payroll, dashboard, auth and notification modules, the frontend `src/pages/staff-movement/` and `Layout.jsx`
 - A read-only inventory of local `orbit360_dev`
 
@@ -199,7 +200,7 @@ Legend: **Reuse** = unchanged. **Adapt** = change in place, keeping compatibilit
 | FE page and tabs | Generic view tabs | Role tabs (§9) | **Adapt** `MovementPage.jsx` and `contract.js` `tabs()` | FE | `/auth/me` `isSupervisor` | — |
 | FE decision panel | Generic actions with evidence | Authorize, return, cancel, accept, decline, confirm resumption | **Reuse** `Decision.jsx`; add a resumption form | FE | — | — |
 | Authorization Center | Link-only tab | Inline list for HR Officer and HR Manager queues | **Adapt** to a list with a count | FE `AuthorizationCenter`, BE `pending-authorization` | — | Badge count must use new statuses |
-| Navigation | Supervisor flag off | Supervisor entry on in Rev 4 | Flip `SUPERVISOR_STAFF_MOVEMENT_READY` only in Rev 4 (not in this revision) | FE `Layout.jsx` | Rev 2–3 done | Restriction: navigation unchanged in Rev 1 |
+| Navigation | Supervisor flag off | Supervisor entry on in Rev 4 | **Implemented:** capability-driven supervisor entry; ordinary employees remain excluded | FE `Layout.jsx` | Rev 4 done | Live role and direct-route checks passed |
 | Tests | Old flow | New flow | **Rewrite** workflow, concurrency ("approved states"), foundation stage tests and FE browser tests. **Keep** migration, database and configuration tests. | `__tests__`, FE `tests/` | — | Do not edit tests to hide failures |
 
 ---
@@ -300,7 +301,7 @@ WITHDRAWN                                └──resubmit──▶ PENDING_HR_O
 **No migration needed** for new non-terminal statuses (`VARCHAR(40)` plus the `ELSE 1` slot), or for a new notification event within the existing `STAFF_MOVEMENT` category.
 
 **Seed and permission changes (Rev 2):**
-- Done in both seed scripts: `REVIEW_STAFF_MOVEMENT` for the HR Officer job role and `APPROVE_STAFF_MOVEMENT` for the HR Manager job role. Local `orbit360_dev` rows and HR scope grants were **not** inserted in Revision 2 (no existing records changed); they need an authorized change before Revision 4 browser testing.
+- Done in both seed scripts: `REVIEW_STAFF_MOVEMENT` for the HR Officer job role and `APPROVE_STAFF_MOVEMENT` for the HR Manager job role. The approved idempotent local test-access grant was applied before Revision 4 browser testing; explicit per-SBU HR scopes remain required in every environment.
 - Other environments need the same rows added.
 
 **Existing data:**
@@ -486,13 +487,13 @@ These decisions (D1–D20 on 29 Nov 2026, D21–D26 on 30 Nov 2026) are approved
 
 ## 13. Phased implementation plan
 
-Each phase ends with a checkpoint: a report to the product owner, a commit message and Git Bash commands per repository (the user commits), and the go-ahead for the next phase. Any migration or permission grant is run only with explicit approval.
+Each phase ends with an evidence report and documentation update. The developer handles all staging, commits and pushes. Approved phases proceed without a redundant plan or repeated discovery; any new product decision, migration or permission grant still requires the appropriate authority.
 
 | Phase | Scope | Depends on | Checkpoint |
 |---|---|---|---|
 | **Rev 2: Backend permissions, initiation and authorization** | Migrations (supervisor and destination columns, decision stage code and cycle, HR scope grants); new statuses; `SUPERVISOR_TRANSFER` path; supervisor initiation at create, edit and submit; same- and cross-SBU destination validation; legacy paths rejected; legacy drafts read-only with audited HR withdrawal; HR Officer and HR Manager authorization with explicit scope and separation of duties; return, resubmit and cancel; role-scoped read and count APIs; legacy configuration freeze; amendment conflict guard; permission grants in seeds and local database; tests | Approved D1, D3, D4, D9, D10, D13, D14, D15, D19, D20 | `npm test`, `tsc`, migration verification, API exercise against the running backend; report |
 | **Rev 3: Acceptance, resumption and automatic update** | Receiving supervisor accept and decline (D2); Awaiting Resumption; `sm_resumptions` and `employee_assignment_history`; early and late resumption rules (D6); failure-to-resume cancellation (D7); `applyMovement` transaction with readiness checks, `users` sync and history (D11); direct-report prerequisite (D18); pending approval transfer (D17); amendment recheck (D19); cross-SBU completion once payroll blockers are resolved; rollback and concurrency tests | Rev 2; payroll decisions | Tests prove atomic rollback and history; report |
-| **Rev 4: Frontend** | Supervisor tabs, wizard (same- and cross-SBU), HR tabs, detail and resumption form, Authorization Center inline list, legacy draft banner, hide legacy workflow configuration (D13), turn on the supervisor navigation flag, access-denied for employees (D9); `DESIGN.md` compliance; lint and build | Rev 3 | **Live browser** run against the real frontend, backend and MySQL for every persona; desktop and mobile; console and network clean |
+| **Rev 4: Frontend — complete and approved 1 Dec 2026** | Supervisor tabs, wizard (same- and cross-SBU), HR tabs, detail and resumption form, Authorization Center inline list, legacy draft banner, hide legacy workflow configuration (D13), capability-driven supervisor navigation, access-denied for employees (D9); `DESIGN.md` compliance; lint and build | Rev 3 | **PASS:** isolated Playwright Core/installed-Edge A–G run against the real frontend, backend and MySQL; desktop/mobile screenshots inspected. See [Revision 4](STAFF-MOVEMENT-REVISION-4.md) |
 | **Rev 5: Notifications** | Revised stage events, `MOVEMENT_RESUMPTION_DUE`, `MOVEMENT_COMPLETED`; acceptance notices (D12); supervisor-transfer notices (D17); recipients, exclusions and dedupe; `destination.js` routes; preferences | Rev 3, Rev 4 | Notification tests; live check of each recipient's bell |
 | **Rev 6: Regression and acceptance** | Full regression of leave, training, payroll, dashboard and employee maintenance with completed movements; rewrite the old FE browser tests; update docs; product-owner acceptance | Rev 2–5 | Separate results: backend, frontend, mocked browser, live browser and product-owner acceptance |
 
@@ -541,6 +542,8 @@ Each phase ends with a checkpoint: a report to the product owner, a commit messa
 - **Live test:** replace `tests/staff-movement.live.mjs`.
 
 **Live browser verification (Rev 4–6, required):**
+
+**Revision 4 result (1 Dec 2026): PASS and approved.** `tests/staff-movement.live.mjs` used tracked Playwright Core with installed Microsoft Edge and an isolated OS-temporary profile. It completed A–G against ports 5173/3000 and local `orbit360_dev`, then removed synthetic fixtures. No personal browser session or request interception was used. Zero `STAFF_MOVEMENT` notification rows were observed, confirming that notification delivery remains Revision 5 work.
 - Run the real frontend (5173), backend (3000) and `orbit360_dev`, signing in through the UI as each persona:
   - The test supervisor (initiator, with 4 reports).
   - The test HR Officer.
