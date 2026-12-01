@@ -11,6 +11,7 @@ export class UserChangeRequest extends Model<InferAttributes<UserChangeRequest>,
   declare requestedBy: ForeignKey<User['id']>;
   declare reviewedBy: CreationOptional<ForeignKey<User['id']> | null>;
   declare requestStatus: CreationOptional<(typeof requestStatuses)[number]>;
+  declare originalStateHash: CreationOptional<string | null>;
   declare firstName: string;
   declare lastName: string;
   declare email: string;
@@ -32,6 +33,7 @@ UserChangeRequest.init(
     requestedBy: { type: DataTypes.INTEGER, allowNull: false, references: { model: 'users', key: 'id' } },
     reviewedBy: { type: DataTypes.INTEGER, allowNull: true, references: { model: 'users', key: 'id' } },
     requestStatus: { type: DataTypes.ENUM(...requestStatuses), allowNull: false, defaultValue: 'PENDING_APPROVAL' },
+    originalStateHash: { type: DataTypes.STRING(64), allowNull: true },
     firstName: { type: DataTypes.STRING(50), allowNull: false },
     lastName: { type: DataTypes.STRING(50), allowNull: false },
     email: { type: DataTypes.STRING(100), allowNull: false },

@@ -9,6 +9,7 @@ const db = new Sequelize('mysql://test:test@localhost/test', { logging: false })
 const dbPath = require.resolve('../src/db/index.ts');
 require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: { db } };
 const { UserChangeRequestService } = require('../src/features/users/user-change-request.service');
+const { hashUserState } = require('../src/features/users/user-change-state');
 
 const user = {
   firstName: 'Ada', lastName: 'Bello', email: 'ada@example.com', profileImage: null,
@@ -31,8 +32,13 @@ test('submitting a change stores a complete snapshot without altering the user',
   const { service, getCreated } = setup();
   const result = await service.submit({ userId: 1, makerId: 2, changes: { profileType: 'ADMIN', permissionSet: 'AUDIT' } });
   assert.deepEqual(result, { id: 9 });
-  assert.deepEqual(getCreated(), { ...user, profileType: 'ADMIN', permissionSet: 'AUDIT', userId: 1, requestedBy: 2 });
+  assert.deepEqual(getCreated(), { ...user, profileType: 'ADMIN', permissionSet: 'AUDIT', originalStateHash: hashUserState(user), userId: 1, requestedBy: 2 });
   assert.equal(user.profileType, 'EMPLOYEE');
+});
+
+test('state fingerprint changes when an account field changes, but ignores other fields', () => {
+  assert.notEqual(hashUserState(user), hashUserState({ ...user, status: 'INACTIVE' }));
+  assert.equal(hashUserState(user), hashUserState({ ...user, lastLoginDate: new Date() }));
 });
 
 test('a pending request blocks another request without creating a record', async () => {

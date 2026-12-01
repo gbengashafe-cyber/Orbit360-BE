@@ -1,7 +1,7 @@
-import type { InferAttributes, Transaction } from 'sequelize';
+import type { Transaction } from 'sequelize';
 import { ApiError } from '../../utils/api-error';
-import type { UserChangeRequest } from './user-change-request.model';
 import type { IUserChangeRequestRepository } from './user-change-request.repository';
+import { getUserState, hashUserState } from './user-change-state';
 import { userChangeRequestSchema, userIdSchema } from './user.validator';
 
 interface TransactionManager {
@@ -27,21 +27,12 @@ export class UserChangeRequestService {
         throw ApiError.conflict('A user change request is already pending');
       }
 
-      const snapshot: Pick<
-        InferAttributes<UserChangeRequest>,
-        'firstName' | 'lastName' | 'email' | 'profileImage' | 'employeeId' | 'profileType' | 'permissionSet' | 'status'
-      > = {
-        firstName: user.firstName,
-        lastName: user.lastName,
-        email: user.email,
-        profileImage: user.profileImage,
-        employeeId: user.employeeId,
-        profileType: user.profileType,
-        permissionSet: user.permissionSet,
-        status: user.status,
-        ...validatedChanges,
-      };
-      const request = await this.repository.create({ ...snapshot, userId: targetId, requestedBy }, transaction);
+      const originalState = getUserState(user);
+      const snapshot = { ...originalState, ...validatedChanges };
+      const request = await this.repository.create(
+        { ...snapshot, originalStateHash: hashUserState(originalState), userId: targetId, requestedBy },
+        transaction,
+      );
       return { id: request.id };
     });
   };
