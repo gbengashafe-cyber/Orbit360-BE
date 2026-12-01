@@ -183,7 +183,7 @@ export class HRDocumentController {
       });
       // Only use it if it has no parent (is a root folder)
       const onboardingFolderId =
-        onboardingFolder?.parent_folder_id === null || onboardingFolder?.parent_folder_id === undefined
+        onboardingFolder?.parent_folder_id == null || onboardingFolder?.parent_folder_id == undefined
           ? onboardingFolder?.id
           : null;
 

@@ -20,6 +20,7 @@ export class User extends Model<InferAttributes<User>, InferCreationAttributes<U
   declare permissionSet: CreationOptional<(typeof permissionSetOptions)[number] | null>;
   declare employeeId: CreationOptional<ForeignKey<Employee['id']> | null>;
   declare status: CreationOptional<(typeof userStatusOptions)[number]>;
+  // Incremented when approved access changes invalidate existing access and refresh tokens.
   declare accessVersion: CreationOptional<number>;
   declare lastLoginDate: CreationOptional<Date>;
   declare createdAt: CreationOptional<Date>;
