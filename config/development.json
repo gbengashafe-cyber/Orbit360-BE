@@ -1,17 +1,6 @@
 {
   "allowedOrigins": ["http://localhost:5173", "https://orbit360.isaacbern.com.ng"],
   "mail": {
-    "mailSender": "Orbit360 HR <test@example.com>",
-    "server": "smtp.gmail.com",
-    "serverPort": 587,
-    "frontendURL": "http://localhost:5173"
-  },
-  "tokenExpiry": { "access": 1200, "refresh": 86400 },
-  "payroll": { "pensionRate": 0.08 },
-  "payrollReport": {
-    "storagePath": "payroll-reports",
-    "maxFileSizeInMB": 5,
-    "storageServer": "/"
-  },
-  "ldapsUrl": "ldaps:\\domain.com:639"
+    "mailSender": "Orbit360 HR <test@example.com>"
+  }
 }

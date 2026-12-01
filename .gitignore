@@ -149,5 +149,5 @@ create-departments.ts
 
 # Uploaded documents
 public/documents/
+storage/leave-documents/
 
-/config/default.json
