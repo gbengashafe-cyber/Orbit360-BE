@@ -45,6 +45,10 @@ const validateAuthToken = async (req: Request, res: Response, next: NextFunction
     throw ApiError.unauthenticated('Authentication failed');
   }
 
+  if (user.status !== 'ACTIVE') {
+    throw ApiError.unauthenticated('User is inactive');
+  }
+
   const employeeRecord = user.employeeId ? await EmployeeRepository.readMiniById(user.employeeId) : null;
   const permissions = employeeRecord?.jobRoleId ? await JobRoleRepository.getJobRolePermissions(employeeRecord.jobRoleId) : [];
 

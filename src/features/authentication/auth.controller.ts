@@ -109,33 +109,6 @@ export class AuthController {
     await this.handleUserLogin({ res, user: userRecord, updateLastLoginDate: true });
   };
 
-  // Google OAuth callback
-  static async googleCallback(req: Request, res: Response) {
-    const { googleId, email, firstName, lastName, profileImage } = req.body;
-
-    let userRecord = await User.findOne({ where: { googleId } });
-
-    const employeeId = userRecord?.employeeId ? null : await EmployeeRepository.readIdByEmail(userRecord?.email ?? email);
-
-    if (!userRecord) {
-      userRecord = await User.create({
-        googleId,
-        email,
-        firstName,
-        lastName,
-        profileImage,
-        profileType: 'EMPLOYEE',
-        employeeId,
-        status: 'ACTIVE',
-        password: await AuthUtil.hashPassword(AuthUtil.generatePassword()),
-      });
-    } else if (employeeId) {
-      await userRecord.update({ employeeId });
-    }
-
-    await this.handleUserLogin({ res, user: userRecord, updateLastLoginDate: userRecord ? true : false });
-  }
-
   static async getCurrentUser(req: Request, res: Response, next: NextFunction) {
     try {
       const userId = req?.user?.id;

@@ -108,21 +108,6 @@ components:
         password:
           type: string
 
-    GoogleCallbackRequest:
-      type: object
-      required: [googleId, email, firstName, lastName]
-      properties:
-        googleId:
-          type: string
-        email:
-          type: string
-          format: email
-        firstName:
-          type: string
-        lastName:
-          type: string
-        profileImage:
-          type: string
     LoginResponse:
       type: object
       properties:
@@ -825,25 +810,6 @@ paths:
                 $ref: '#/components/schemas/LoginResponse'
         '401':
           description: AD Authentication failed
-
-  /auth/google/callback:
-    post:
-      tags: [Auth]
-      summary: Google OAuth callback
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/GoogleCallbackRequest'
-      responses:
-        '200':
-          description: Login successful
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/LoginResponse'
 
   /auth/me:
     get:

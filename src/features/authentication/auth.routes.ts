@@ -4,9 +4,6 @@ import { validateAuthToken } from './auth.middleware';
 
 const router = Router();
 
-// Google OAuth callback
-router.post('/google/callback', AuthController.googleCallback);
-
 // Get current user
 router.get('/me', validateAuthToken, AuthController.getCurrentUser);
 

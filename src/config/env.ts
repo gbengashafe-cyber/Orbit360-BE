@@ -16,8 +16,6 @@ const envSchema = z.object({
   DB_TYPE: z.string(),
   NODE_CONFIG_DIR: z.string().default('src/config'),
   JWT_SECRET: z.string(),
-  GOOGLE_CLIENT_ID: z.string().optional(),
-  GOOGLE_CLIENT_SECRET: z.string().optional(),
   MAIL_USERNAME: z.string().optional(),
   MAIL_PASSWORD: z.string().optional(),
   TEST_PASSWORD: z.string(),
