@@ -27,6 +27,7 @@ router.get('/employee/:employeeId', validateEmployeeIdParam, LeaveController.get
 router.get('/types', LeaveController.getLeaveTypes);
 router.get('/audit', hasRequiredPermission('AUDIT_LIST_LEAVES'), auditLeaveController.list);
 router.get('/balance/:employeeId', validateEmployeeIdParam, LeaveController.getLeaveBalance);
+router.get('/:id/documents/:documentId', validateLeaveIdParam, LeaveController.downloadDocument);
 router.get('/:id', validateLeaveIdParam, LeaveController.getById);
 router.patch('/:id/status', validateLeaveIdParam, validateApproveDecline, LeaveController.approveOrDecline);
 router.delete('/:id', validateLeaveIdParam, LeaveController.cancel);

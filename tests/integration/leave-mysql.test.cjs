@@ -3,6 +3,9 @@
 require('ts-node/register/transpile-only');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
 const { Sequelize } = require('sequelize');
 
 const socket = process.env.ORBIT_USERFLOW_MYSQL_SOCKET;
@@ -10,9 +13,11 @@ const database = process.env.ORBIT_USERFLOW_MYSQL_DATABASE || 'orbit_userflow_te
 
 test('leave routes enforce access and restricted projections against MySQL', { skip: !socket, timeout: 30000 }, async () => {
   assert.match(database, /^orbit_userflow_test(?:_[a-z0-9]+)?$/, 'Only a designated test schema may be used');
+  const documentDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'orbit-leave-http-test-'));
   Object.assign(process.env, {
     NODE_ENV: 'development', PORT: '3000', DB_NAME: database, DB_USER: 'root', DB_PASSWORD: 'test',
     DB_HOST_NAME: 'localhost', DB_PORT: '3306', DB_TYPE: 'mysql', JWT_SECRET: 'test-secret', TEST_PASSWORD: 'test',
+    NODE_CONFIG: JSON.stringify({ leaveDocuments: { storagePath: documentDirectory } }),
   });
   const db = new Sequelize(database, 'root', '', {
     dialect: 'mysql', dialectOptions: { socketPath: socket }, logging: false, define: { underscored: true },
@@ -38,6 +43,7 @@ test('leave routes enforce access and restricted projections against MySQL', { s
   const { Leave } = require('../../src/features/leave/leave.model');
   const { LeaveBalance } = require('../../src/features/leave/leave-balance.model');
   const { leaveRoutes } = require('../../src/features/leave/leave.routes');
+  const { leaveDocumentService } = require('../../src/features/leave/leave-document.provider');
   const { AuthorizationRepository } = require('../../src/pending-authorization/pending-authorization.repository');
   const migration = require('../../migrations/20261201170000-add-audit-leave-permission');
   let server;
@@ -59,6 +65,10 @@ test('leave routes enforce access and restricted projections against MySQL', { s
       supporting_documents: '[{"name":"private attachment"}]',
     });
     const own = await Leave.create(makeLeave(2));
+    const uploaded = await leaveDocumentService.store([
+      { fieldname: 'supporting_documents', originalname: 'private.txt', size: 7, mimetype: 'text/plain', buffer: Buffer.from('private') },
+    ]);
+    await own.update({ supporting_documents: JSON.stringify(uploaded.supporting) });
     const other = await Leave.create(makeLeave(3));
     const approved = await Leave.create(makeLeave(2, 'approved'));
     await LeaveBalance.create({ employeeId: 2, leaveType: 'annual', totalDays: 20, usedDays: 3, remainingDays: 17, year: 2026 });
@@ -88,7 +98,7 @@ test('leave routes enforce access and restricted projections against MySQL', { s
     assert.deepEqual(Object.keys(hrList.data[0].employee).sort(), ['firstName', 'id', 'lastName', 'supervisorId']);
     const ownList = await read('employee', '/employee/2');
     assert.equal(ownList.data[0].handover_notes, 'private note');
-    assert.match(ownList.data[0].supporting_documents, /private attachment/);
+    assert.match(ownList.data[0].supporting_documents, /private.txt/);
     await read('supervisor', '/employee/2');
     await read('unrelated', '/employee/2', 403);
     await read('audit', `/` + own.id, 404);
@@ -102,6 +112,15 @@ test('leave routes enforce access and restricted projections against MySQL', { s
     assert.deepEqual(Object.keys(auditPage.data[0]).sort(), ['createdAt', 'employee', 'employeeId', 'endDate', 'id', 'reason', 'startDate', 'status', 'updatedAt']);
     assert.deepEqual(Object.keys(auditPage.data[0].employee).sort(), ['firstName', 'lastName']);
     assert.equal(auditPage.data[0].reason, 'visible description');
+    const documentPath = `/${own.id}/documents/${uploaded.supporting[0].id}`;
+    for (const actor of ['employee', 'supervisor', 'hr']) {
+      const response = await request(actor, documentPath);
+      assert.equal(response.status, 200);
+      assert.equal(await response.text(), 'private');
+    }
+    assert.equal((await request('unrelated', documentPath)).status, 403);
+    assert.equal((await request('audit', documentPath)).status, 403);
+    assert.equal((await request('employee', `/${other.id}/documents/${uploaded.supporting[0].id}`)).status, 403);
     const pending = await AuthorizationRepository.getPendingByModule({
       moduleName: 'LEAVES', page: 1, rows: 10, userId: 1, userEmployeeId: 1, canManageEmployees: false,
     });
@@ -115,11 +134,13 @@ test('leave routes enforce access and restricted projections against MySQL', { s
     assert.equal((await request('supervisor', `/${own.id}`, { method: 'DELETE' })).status, 403);
     assert.equal((await request('employee', `/${approved.id}`, { method: 'DELETE' })).status, 400);
     assert.equal((await request('employee', `/${own.id}`, { method: 'DELETE' })).status, 200);
+    await assert.rejects(fs.access(path.join(documentDirectory, uploaded.supporting[0].id)));
     assert.equal((await request('hr', `/${other.id}`, { method: 'DELETE' })).status, 200);
     assert.equal(await Leave.count(), 1);
   } finally {
     if (server) await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     await db.close();
+    await fs.rm(documentDirectory, { recursive: true, force: true });
     require.cache[require.resolve('../../src/utils/logger.ts')]?.exports.logger.close();
   }
 });

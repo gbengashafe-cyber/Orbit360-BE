@@ -1,4 +1,4 @@
-import { Request, Response } from 'express';
+import { NextFunction, Request, Response } from 'express';
 import { db } from '../../db';
 import { ApiError } from '../../utils/api-error';
 import { ApiResponse } from '../../utils/api-response';
@@ -8,6 +8,7 @@ import { LeaveType } from './leave-type.model';
 import { Leave } from './leave.model';
 import { calculateWorkingDays, validateLeaveDates } from './leave.utils';
 import { leaveAccessService } from './leave-access.provider';
+import { leaveDocumentService } from './leave-document.provider';
 
 export class LeaveController {
   static async create(req: Request, res: Response) {
@@ -24,24 +25,6 @@ export class LeaveController {
       alternative_email,
     } = req.body;
 
-    // Extract files from multipart upload
-    const files = (req as any).files || [];
-    const supportingDocs = files
-      .filter((f: any) => f.fieldname === 'supporting_documents')
-      .map((f: any) => ({
-        name: f.originalname,
-        size: f.size,
-        type: f.mimetype,
-        uploaded_at: new Date().toISOString(),
-      }));
-    const handoverDocs = files
-      .filter((f: any) => f.fieldname === 'handover_documents')
-      .map((f: any) => ({
-        name: f.originalname,
-        size: f.size,
-        type: f.mimetype,
-        uploaded_at: new Date().toISOString(),
-      }));
     const user = req.user;
 
     if (!user) {
@@ -66,22 +49,29 @@ export class LeaveController {
     // Calculate working days (excluding weekends)
     const workingDays = calculateWorkingDays(startDate, endDate);
 
-    const leave = await Leave.create({
-      employeeId: employee.id,
-      startDate,
-      endDate,
-      type,
-      reason,
-      leave_period,
-      selected_supervisor_id,
-      covering_employee_id,
-      handover_notes,
-      emergency_contact,
-      alternative_email,
-      supporting_documents: supportingDocs.length > 0 ? JSON.stringify(supportingDocs) : null,
-      handover_documents: handoverDocs.length > 0 ? JSON.stringify(handoverDocs) : null,
-      status: 'pending',
-    });
+    const documents = await leaveDocumentService.store((req as any).files || []);
+    let leave: Leave;
+    try {
+      leave = await Leave.create({
+        employeeId: employee.id,
+        startDate,
+        endDate,
+        type,
+        reason,
+        leave_period,
+        selected_supervisor_id,
+        covering_employee_id,
+        handover_notes,
+        emergency_contact,
+        alternative_email,
+        supporting_documents: documents.supporting.length ? JSON.stringify(documents.supporting) : null,
+        handover_documents: documents.handover.length ? JSON.stringify(documents.handover) : null,
+        status: 'pending',
+      });
+    } catch (error) {
+      await leaveDocumentService.remove([...documents.supporting, ...documents.handover]);
+      throw error;
+    }
 
     const createdLeave = await Leave.findByPk(leave.id, {
       include: [
@@ -297,6 +287,22 @@ export class LeaveController {
     res.json(ApiResponse({ data: balances }));
   }
 
+  static async downloadDocument(req: Request, res: Response, next: NextFunction) {
+    const leave = await Leave.findByPk(req.params.id, {
+      attributes: ['employeeId', 'supporting_documents', 'handover_documents'],
+    });
+    if (!leave) throw ApiError.notFound('Leave request not found');
+    await leaveAccessService.assertCanReadEmployee({ actor: req.user, employeeId: leave.employeeId });
+    const documents = [
+      ...leaveDocumentService.parse(leave.supporting_documents),
+      ...leaveDocumentService.parse(leave.handover_documents),
+    ];
+    const document = await leaveDocumentService.find({ id: String(req.params.documentId), documents });
+    return res.download(document.filePath, document.name, (error) => {
+      if (error) next(error);
+    });
+  }
+
   static async getLeaveTypes(req: Request, res: Response) {
     const leaveTypes = await LeaveType.findAll({
       where: { isActive: true },
@@ -370,6 +376,11 @@ export class LeaveController {
     }
 
     await leave.destroy();
+
+    await leaveDocumentService.remove([
+      ...leaveDocumentService.parse(leave.supporting_documents),
+      ...leaveDocumentService.parse(leave.handover_documents),
+    ]);
 
     res.json(ApiResponse({ data: {}, message: 'Leave request cancelled successfully' }));
   }
