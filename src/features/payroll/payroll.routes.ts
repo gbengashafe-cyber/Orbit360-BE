@@ -14,11 +14,7 @@ router.param('employeeId', (req, res, next, val) => {
 });
 
 router.get('/', hasRequiredPermission('LIST_PAYROLLS'), PayrollController.getAll);
-router.get(
-  '/employees/:employeeId',
-  hasRequiredPermission('LIST_PAYROLLS', { allowAdmin: true }),
-  PayrollController.getByEmployee,
-);
+router.get('/employees/:employeeId', hasRequiredPermission('LIST_PAYROLLS'), PayrollController.getByEmployee);
 router.get(
   '/companies/:companyId/batches/periods/:payPeriod',
   hasRequiredPermission('LIST_PAYROLLS'),

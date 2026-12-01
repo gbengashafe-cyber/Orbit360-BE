@@ -21,25 +21,16 @@ export const userSchema = z.object({
 });
 
 export const createUserSchema = userSchema.extend({ password: z.string().optional() }).strict();
-export const updateUserSchema = userSchema
-  .partial()
-  .extend({
-    password: z.string().optional(),
-    status: z.enum(userStatusOptions).optional(),
-  })
-  .strict()
-  .refine((user) => Object.keys(user).length > 0, 'At least one user field must be provided');
-
 export const userChangeRequestSchema = userSchema
-  .omit({ googleId: true })
+  .pick({ profileType: true, permissionSet: true })
   .partial()
   .extend({ status: z.enum(userStatusOptions).optional() })
   .strict()
   .refine((user) => Object.keys(user).length > 0, 'At least one user field must be provided');
 
 export const userChangeReviewCommentSchema = z.string().nullable().optional();
+export const userChangeReviewBodySchema = z.object({ comment: userChangeReviewCommentSchema }).strict();
 
-export const wrappedUserSchema = z.object({ user: z.unknown() }).strict();
 export const userIdSchema = z.coerce.number().int().positive();
 export const userListQuerySchema = z.object({
   page: z.number().int().positive(),

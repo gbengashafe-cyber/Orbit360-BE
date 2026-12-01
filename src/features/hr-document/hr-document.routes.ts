@@ -33,6 +33,7 @@ router.post(
   HRDocumentController.createDocument,
 );
 router.get('/documents', validateAuthToken, HRDocumentController.getDocuments); // All users can view (filtered by access_level)
+router.get('/documents/:id/content', validateAuthToken, HRDocumentController.downloadDocument);
 router.get('/documents/:id', validateAuthToken, HRDocumentController.getDocumentById); // All users can view (filtered by access_level)
 router.put('/documents/:id', validateAuthToken, hasRequiredPermission('MANAGE_DOCUMENTS'), HRDocumentController.updateDocument);
 router.delete(

@@ -11,27 +11,31 @@ require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: {
 const { UserChangeRequestService } = require('../src/features/users/user-change-request.service');
 
 const admin = { id: 2, status: 'ACTIVE', profileType: 'ADMIN', permissionSet: 'USER_ADMIN' };
-const pending = { id: 9, requestedBy: 1, requestStatus: 'PENDING_APPROVAL', originalStateHash: null };
+const pending = { id: 9, userId: 4, requestedBy: 1, requestStatus: 'PENDING_APPROVAL', originalStateHash: null };
 
 function setup({ checker = admin, request = pending } = {}) {
   const transaction = {};
   let decision;
+  let audit;
   const repository = {
     lockUser: async (id, tx) => { assert.equal(id, 2); assert.equal(tx, transaction); return checker; },
     lockRequest: async (id, tx) => { assert.equal(id, 9); assert.equal(tx, transaction); return request; },
     reject: async (data) => { decision = data; },
+    recordAudit: async (data) => { audit = data; },
   };
   return {
     service: new UserChangeRequestService(repository, { transaction: (callback) => callback(transaction) }),
     getDecision: () => decision,
+    getAudit: () => audit,
     transaction,
   };
 }
 
 test('a different active user administrator can reject a pending request', async () => {
-  const { service, getDecision, transaction } = setup();
+  const { service, getDecision, getAudit, transaction } = setup();
   assert.deepEqual(await service.reject({ requestId: 9, checkerId: 2, comment: 'Please revise' }), { id: 9 });
   assert.deepEqual(getDecision(), { request: pending, checkerId: 2, comment: 'Please revise', transaction });
+  assert.deepEqual(getAudit(), { actorId: 2, userId: 4, requestId: 9, action: 'UPDATE', description: 'Rejected', transaction });
 });
 
 test('a maker, inactive administrator or non-administrator cannot reject', async () => {

@@ -1,0 +1,150 @@
+'use strict';
+
+require('ts-node/register/transpile-only');
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { Sequelize } = require('sequelize');
+
+const socket = process.env.ORBIT_USERFLOW_MYSQL_SOCKET;
+const database = process.env.ORBIT_USERFLOW_MYSQL_DATABASE || 'orbit_userflow_test';
+
+test('user changes, migrations, locking and audit events work on an empty MySQL test schema', { skip: !socket, timeout: 30000 }, async () => {
+  assert.match(database, /^orbit_userflow_test(?:_[a-z0-9]+)?$/, 'Only a designated test schema may be used');
+  Object.assign(process.env, {
+    NODE_ENV: 'development', PORT: '3000', DB_NAME: database, DB_USER: 'root', DB_PASSWORD: 'test',
+    DB_HOST_NAME: 'localhost', DB_PORT: '3306', DB_TYPE: 'mysql', JWT_SECRET: 'test-secret', TEST_PASSWORD: 'test',
+  });
+  const db = new Sequelize(database, 'root', '', {
+    dialect: 'mysql', dialectOptions: { socketPath: socket }, logging: false,
+    define: { underscored: true },
+  });
+  const dbPath = require.resolve('../../src/db/index.ts');
+  require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: { db } };
+  const { User } = require('../../src/features/users/user.model');
+  const { UserChangeRequest } = require('../../src/features/users/user-change-request.model');
+  const { AuditLog } = require('../../src/audit-log/audit-log.model');
+  const { UserChangeRequestRepository } = require('../../src/features/users/user-change-request.repository');
+  const { UserChangeRequestService } = require('../../src/features/users/user-change-request.service');
+  const createRequests = require('../../migrations/20261201140000-create-user-change-requests');
+  const addHash = require('../../migrations/20261201150000-add-user-change-original-state-hash');
+  const addVersion = require('../../migrations/20261201160000-add-user-access-version');
+
+  try {
+    const tables = await db.getQueryInterface().showAllTables();
+    assert.equal(tables.length, 0, 'The explicitly designated test schema must be empty');
+    await db.query('CREATE TABLE employees (id INT PRIMARY KEY)');
+    await User.sync();
+    await db.getQueryInterface().removeColumn('users', 'access_version');
+    await addVersion.up(db.getQueryInterface(), Sequelize);
+    await createRequests.up(db.getQueryInterface(), Sequelize);
+    await addHash.up(db.getQueryInterface(), Sequelize);
+    await AuditLog.sync();
+
+    const account = (firstName, profileType, permissionSet) => ({
+      firstName, lastName: 'Tester', email: `${firstName.toLowerCase()}@example.test`, password: 'test-hash',
+      profileType, permissionSet, status: 'ACTIVE',
+    });
+    const maker = await User.create(account('Maker', 'ADMIN', 'USER_ADMIN'));
+    const checker = await User.create(account('Checker', 'ADMIN', 'USER_ADMIN'));
+    const employee = await User.create(account('Employee', 'EMPLOYEE', null));
+    const service = new UserChangeRequestService(new UserChangeRequestRepository(User, UserChangeRequest, AuditLog), db);
+
+    const first = await service.submit({ userId: employee.id, makerId: maker.id, changes: { profileType: 'ADMIN', permissionSet: 'AUDIT' } });
+    assert.equal((await User.findByPk(employee.id)).profileType, 'EMPLOYEE');
+    await assert.rejects(service.approve({ requestId: first.id, checkerId: maker.id }), { code: 403 });
+    await service.approve({ requestId: first.id, checkerId: checker.id });
+    const elevated = await User.findByPk(employee.id);
+    assert.equal(elevated.permissionSet, 'AUDIT');
+    assert.equal(elevated.accessVersion, 1);
+
+    const second = await service.submit({ userId: employee.id, makerId: maker.id, changes: { status: 'INACTIVE' } });
+    await service.reject({ requestId: second.id, checkerId: checker.id });
+    assert.equal((await User.findByPk(employee.id)).status, 'ACTIVE');
+
+    const stale = await service.submit({ userId: employee.id, makerId: maker.id, changes: { status: 'INACTIVE' } });
+    await User.update({ firstName: 'Updated' }, { where: { id: employee.id } });
+    await assert.rejects(service.approve({ requestId: stale.id, checkerId: checker.id }), { code: 409 });
+    await service.reject({ requestId: stale.id, checkerId: checker.id });
+
+    const concurrent = await Promise.allSettled([
+      service.submit({ userId: employee.id, makerId: maker.id, changes: { status: 'INACTIVE' } }),
+      service.submit({ userId: employee.id, makerId: checker.id, changes: { status: 'INACTIVE' } }),
+    ]);
+    assert.equal(concurrent.filter((result) => result.status === 'fulfilled').length, 1);
+    assert.equal(concurrent.filter((result) => result.status === 'rejected' && result.reason.code === 409).length, 1);
+    assert.equal(await UserChangeRequest.count({ where: { userId: employee.id, requestStatus: 'PENDING_APPROVAL' } }), 1);
+    assert.equal(await AuditLog.count(), 7);
+
+    const pending = await UserChangeRequest.findOne({ where: { userId: employee.id, requestStatus: 'PENDING_APPROVAL' } });
+    const reviewerId = pending.requestedBy === maker.id ? checker.id : maker.id;
+    const originalCreate = AuditLog.create;
+    AuditLog.create = async () => { throw new Error('Simulated audit failure'); };
+    try {
+      await assert.rejects(service.approve({ requestId: pending.id, checkerId: reviewerId }), /Simulated audit failure/);
+    } finally {
+      AuditLog.create = originalCreate;
+    }
+    assert.equal((await User.findByPk(employee.id)).status, 'ACTIVE');
+    assert.equal((await UserChangeRequest.findByPk(pending.id)).requestStatus, 'PENDING_APPROVAL');
+    await service.reject({ requestId: pending.id, checkerId: reviewerId });
+
+    const lastAdminRequest = await service.submit({
+      userId: maker.id, makerId: checker.id, changes: { profileType: 'EMPLOYEE', permissionSet: null },
+    });
+    await checker.update({ status: 'INACTIVE' });
+    await assert.rejects(service.approve({ requestId: lastAdminRequest.id, checkerId: maker.id }), { code: 409 });
+    assert.equal((await User.findByPk(maker.id)).permissionSet, 'USER_ADMIN');
+    await checker.update({ status: 'ACTIVE' });
+    await service.reject({ requestId: lastAdminRequest.id, checkerId: maker.id });
+
+    // Exercise the mounted HTTP routes without initializing the application's SMTP connection.
+    const emailPath = require.resolve('../../src/utils/email.service.ts');
+    require.cache[emailPath] = { id: emailPath, filename: emailPath, loaded: true, exports: { emailService: {} } };
+    const { app } = require('../../src/app');
+    const { TokenUtil } = require('../../src/features/authentication/token.util');
+    const { AuthUtil, TOKEN_FINGERPRINT_COOKIE_NAME } = require('../../src/features/authentication/auth.utils');
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise((resolve, reject) => { server.once('listening', resolve); server.once('error', reject); });
+    try {
+      const base = `http://127.0.0.1:${server.address().port}`;
+      const credentials = (user) => {
+        const fingerprint = `fingerprint-${user.id}`;
+        return {
+          Authorization: `Bearer ${TokenUtil.generateToken({ sub: String(user.id), ctx: AuthUtil.hashUserContext(fingerprint), ver: user.accessVersion })}`,
+          Cookie: `${TOKEN_FINGERPRINT_COOKIE_NAME}=${fingerprint}`,
+          'Content-Type': 'application/json',
+          Connection: 'close',
+        };
+      };
+      const makerHeaders = credentials(await User.findByPk(maker.id));
+      const checkerHeaders = credentials(await User.findByPk(checker.id));
+      const oldEmployeeHeaders = credentials(await User.findByPk(employee.id));
+      const send = (path, options) => fetch(`${base}${path}`, options);
+      const create = async (status) => {
+        const response = await send(`/api/v1/users/${employee.id}`, {
+          method: 'PUT', headers: makerHeaders, body: JSON.stringify({ status }),
+        });
+        assert.equal(response.status, 201);
+        return (await response.json()).data.id;
+      };
+      const review = async (id, headers) => send(`/api/v1/users/change-requests/${id}/approval`, {
+        method: 'POST', headers, body: JSON.stringify({}),
+      });
+      const disableId = await create('INACTIVE');
+      assert.equal((await review(disableId, makerHeaders)).status, 403);
+      assert.equal((await review(disableId, checkerHeaders)).status, 200);
+      assert.equal((await send('/api/auth/me', { headers: oldEmployeeHeaders })).status, 401);
+      const enableId = await create('ACTIVE');
+      assert.equal((await review(enableId, checkerHeaders)).status, 200);
+      assert.equal((await send('/api/auth/me', { headers: oldEmployeeHeaders })).status, 401);
+      assert.equal((await send('/api/v1/users/change-requests', { headers: makerHeaders })).status, 200);
+      assert.equal((await send('/api/v1/users', { method: 'POST', headers: makerHeaders, body: '{}' })).status, 404);
+    } finally {
+      await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    }
+  } finally {
+    await db.close();
+    const loggerPath = require.resolve('../../src/utils/logger.ts');
+    require.cache[loggerPath]?.exports.logger.close();
+  }
+});

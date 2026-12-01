@@ -60,6 +60,8 @@ tags:
     description: Pending approvals across modules
   - name: Audit
     description: Audit event metadata
+  - name: User Management
+    description: User access and maker-checker requests
 
 security:
   - bearerAuth: []
@@ -72,6 +74,15 @@ components:
       bearerFormat: JWT
 
   schemas:
+    UserChangeRequest:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        profileType: { type: string, enum: [ADMIN, EMPLOYEE] }
+        permissionSet: { type: string, enum: [USER_ADMIN, AUDIT], nullable: true }
+        status: { type: string, enum: [ACTIVE, INACTIVE, LOCKED, PENDING_APPROVAL] }
+
     ApiResponse:
       type: object
       properties:
@@ -758,6 +769,129 @@ components:
           type: string
 
 paths:
+  /users:
+    get:
+      tags: [User Management]
+      summary: List user accounts
+      description: Requires an active user administrator account.
+      responses:
+        '200':
+          description: Paginated user accounts
+
+  /users/{id}:
+    get:
+      tags: [User Management]
+      summary: Get a user account
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: User account
+    put:
+      tags: [User Management]
+      summary: Submit an account change for approval
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserChangeRequest'
+      responses:
+        '201':
+          description: Change request submitted
+        '409':
+          description: Another request is pending
+
+  /users/{id}/change-requests:
+    post:
+      tags: [User Management]
+      summary: Submit an account change for approval
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserChangeRequest'
+      responses:
+        '201':
+          description: Change request submitted
+
+  /users/change-requests:
+    get:
+      tags: [User Management]
+      summary: List user change requests
+      responses:
+        '200':
+          description: Paginated requests
+
+  /users/change-requests/{id}:
+    get:
+      tags: [User Management]
+      summary: Get a user change request
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: User change request
+
+  /users/change-requests/{id}/approval:
+    post:
+      tags: [User Management]
+      summary: Approve a user change request
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                comment: { type: string, nullable: true }
+      responses:
+        '200':
+          description: Request approved
+        '409':
+          description: The request or account state is no longer valid
+
+  /users/change-requests/{id}/rejection:
+    post:
+      tags: [User Management]
+      summary: Reject a user change request
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                comment: { type: string, nullable: true }
+      responses:
+        '200':
+          description: Request rejected
+
   # ═══════════════════════════════════════════════════════════════════════════
   # AUTH  (/api/auth/...)
   # ═══════════════════════════════════════════════════════════════════════════
@@ -835,7 +969,7 @@ paths:
     get:
       tags: [Employees]
       summary: List all employees (HR)
-      description: Requires LIST_EMPLOYEES permission or admin role.
+      description: Requires LIST_EMPLOYEES permission.
       responses:
         '200':
           description: List of employees
@@ -865,7 +999,7 @@ paths:
     get:
       tags: [Employees]
       summary: Get employee directory (HR)
-      description: Requires LIST_EMPLOYEES permission or admin role.
+      description: Requires LIST_EMPLOYEES permission.
       responses:
         '200':
           description: Employee directory

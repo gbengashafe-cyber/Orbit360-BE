@@ -19,6 +19,7 @@ import { departmentRoutes } from './features/department/department.routes';
 import { employeeRoutes } from './features/employee/employee.routes';
 import { exitRoutes } from './features/exit/exit.routes';
 import { hrDocumentRoutes } from './features/hr-document/hr-document.routes';
+import { HRDocumentController } from './features/hr-document/hr-document.controller';
 import { jobRoleRoutes } from './features/job-role/job-role.routes';
 import { leaveRoutes } from './features/leave/leave.routes';
 import { loanTypeRoutes } from './features/loans/loan-types/loan-types.routes';
@@ -88,10 +89,7 @@ app.use(
 
 app.use(cookieParser());
 
-const PAYROLL_REPORT_FOLDER = config.get<string>('payrollReport.storagePath');
-app.use(`/${PAYROLL_REPORT_FOLDER}`, express.static(path.join(process.cwd(), PAYROLL_REPORT_FOLDER)));
-
-app.use('/documents', express.static(path.join(process.cwd(), 'public/documents')));
+app.use('/documents', HRDocumentController.allowPublicFile, express.static(path.join(process.cwd(), 'public/documents')));
 
 app.use(
   express.json({

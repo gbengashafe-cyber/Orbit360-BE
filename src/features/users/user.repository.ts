@@ -50,6 +50,7 @@ export class UserRepository implements IUserRepository {
       where: whereCondition,
       limit: rows,
       offset: (page - 1) * rows,
+      order: [['id', 'ASC']],
     });
   };
 
@@ -75,7 +76,10 @@ export class UserRepository implements IUserRepository {
   };
 
   readonly readByEmail = async (email: string) => {
-    return this.userModel.findOne({ attributes: ['id', 'email', 'status', 'profileType', 'permissionSet'], where: { email } });
+    return this.userModel.findOne({
+      attributes: ['id', 'email', 'status', 'profileType', 'permissionSet', 'accessVersion'],
+      where: { email },
+    });
   };
 
   readonly readByEmployeeId = (employeeId: number, transaction?: Transaction) => {

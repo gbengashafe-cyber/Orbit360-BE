@@ -36,12 +36,14 @@ export class AuthController {
     const accessToken = TokenUtil.generateToken({
       sub: String(user.id),
       ctx: userContextHash,
+      ver: user.accessVersion,
     });
 
     const refreshTokenId = crypto.randomUUID();
     const refreshToken = TokenUtil.generateRefreshToken({
       sub: String(user.id),
       ctx: userContextHash,
+      ver: user.accessVersion,
       rid: refreshTokenId,
     });
 
@@ -110,7 +112,6 @@ export class AuthController {
     if (!userRecord) {
       throw ApiError.unauthenticated('Authentication failed');
     }
-
     await this.handleUserLogin({ res, user: userRecord, updateLastLoginDate: true });
   };
 
@@ -226,6 +227,9 @@ export class AuthController {
 
     if (!userRecord) {
       throw ApiError.unauthenticated('Authentication failed');
+    }
+    if (decodedToken.ver !== userRecord.accessVersion) {
+      throw ApiError.unauthenticated('Authentication refresh failed');
     }
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { password, ...user } = userRecord;

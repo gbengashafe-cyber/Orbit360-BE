@@ -64,6 +64,9 @@ export class OnboardingController {
   static async getByEmployee(req: Request, res: Response, next: NextFunction) {
     try {
       const { employeeId } = req.params;
+      if (!req.user?.permissions?.includes('MANAGE_ONBOARDING') && String(req.user?.employeeRecord?.id) !== employeeId) {
+        throw ApiError.forbidden('You do not have permission to access this onboarding record');
+      }
       const { page, rows } = req.pagination;
       const offset = (page - 1) * rows;
 
@@ -101,6 +104,9 @@ export class OnboardingController {
 
       if (!onboarding) {
         throw ApiError.notFound('Onboarding not found');
+      }
+      if (!req.user?.permissions?.includes('MANAGE_ONBOARDING') && req.user?.employeeRecord?.id !== onboarding.employeeId) {
+        throw ApiError.forbidden('You do not have permission to access this onboarding record');
       }
 
       res.json(ApiResponse({ data: onboarding, message: '' }));

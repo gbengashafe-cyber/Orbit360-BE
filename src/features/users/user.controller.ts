@@ -5,12 +5,6 @@ import type { IUserService } from './user.service';
 class UserController {
   constructor(private readonly userService: IUserService) {}
 
-  readonly create = async (req: Request, res: Response) => {
-    const result = await this.userService.create(req.body);
-
-    return res.send(ApiResponse({ message: 'User created successfully', data: { id: result.id } }));
-  };
-
   readonly get = async (req: Request, res: Response) => {
     const { page, rows } = req.pagination;
 
@@ -55,18 +49,6 @@ class UserController {
       ApiResponse({
         data: user,
         message: 'User fetched successfully',
-      }),
-    );
-  };
-
-  readonly update = async (req: Request, res: Response) => {
-    const { id } = req.params;
-    const updatedUser = await this.userService.update(id, req.body);
-
-    res.json(
-      ApiResponse({
-        data: updatedUser,
-        message: 'User updated successfully',
       }),
     );
   };

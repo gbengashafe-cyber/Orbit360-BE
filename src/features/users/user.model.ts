@@ -6,15 +6,7 @@ export const userStatusOptions = ['ACTIVE', 'INACTIVE', 'LOCKED', 'PENDING_APPRO
 export const profileTypeOptions = ['ADMIN', 'EMPLOYEE'] as const;
 export const permissionSetOptions = ['USER_ADMIN', 'AUDIT'] as const;
 
-/* 
-profileType (Built-in, System-level):
-
-Values: ADMIN or EMPLOYEE
-Purpose: Core system access level
-admin = full platform access, can manage users, and modify permissions
-employee = standard employee access, restricted to self-service features
-
-*/
+// Employee job-role permissions apply independently of the account's elevated permission set.
 
 export class User extends Model<InferAttributes<User>, InferCreationAttributes<User>> {
   declare id: CreationOptional<number>;
@@ -28,6 +20,7 @@ export class User extends Model<InferAttributes<User>, InferCreationAttributes<U
   declare permissionSet: CreationOptional<(typeof permissionSetOptions)[number] | null>;
   declare employeeId: CreationOptional<ForeignKey<Employee['id']> | null>;
   declare status: CreationOptional<(typeof userStatusOptions)[number]>;
+  declare accessVersion: CreationOptional<number>;
   declare lastLoginDate: CreationOptional<Date>;
   declare createdAt: CreationOptional<Date>;
   declare updatedAt: CreationOptional<Date | null>;
@@ -89,6 +82,7 @@ User.init(
       allowNull: false,
       defaultValue: 'ACTIVE',
     },
+    accessVersion: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, defaultValue: 0 },
     lastLoginDate: {
       type: DataTypes.DATE,
     },

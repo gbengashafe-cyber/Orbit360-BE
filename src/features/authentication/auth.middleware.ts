@@ -49,6 +49,9 @@ const validateAuthToken = async (req: Request, res: Response, next: NextFunction
   if (user.status !== 'ACTIVE') {
     throw ApiError.unauthenticated('User is inactive');
   }
+  if (decodedToken.ver !== user.accessVersion) {
+    throw ApiError.unauthenticated('Authentication failed');
+  }
 
   const employeeRecord = user.employeeId ? await EmployeeRepository.readMiniById(user.employeeId) : null;
   const jobRolePermissions = employeeRecord?.jobRoleId

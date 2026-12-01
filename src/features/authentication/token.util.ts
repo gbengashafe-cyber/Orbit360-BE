@@ -7,6 +7,7 @@ import { logger } from '../../utils/logger';
 type TokenPayload = {
   sub: string;
   ctx: string;
+  ver: number;
   iat: number;
   exp: number;
 };

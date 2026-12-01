@@ -195,7 +195,13 @@ export class EmployeeService {
       if (request.actionType === 'CREATE' && employee?.shouldCreateUser) {
         shouldCreateUser = true;
 
-        const userValidatedDetails = createUserSchema.parse({ ...employee.get({ plain: true }), profileType: 'EMPLOYEE' });
+        const userValidatedDetails = createUserSchema.parse({
+          firstName: employee.firstName,
+          lastName: employee.lastName,
+          email: employee.email,
+          profileType: 'EMPLOYEE',
+          employeeId: employee.id,
+        });
         const password = await AuthUtil.hashPassword(AuthUtil.generatePassword());
         await userRepository.create(
           {
