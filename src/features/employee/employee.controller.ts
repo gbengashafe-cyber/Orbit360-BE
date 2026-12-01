@@ -7,6 +7,19 @@ import { EmployeeRepository } from './employee.repository';
 import { EmployeeService } from './employee.service';
 
 export class EmployeeController {
+  static readonly getAuditDirectory = async (req: Request, res: Response) => {
+    const { page, rows } = req.pagination;
+    const result = await EmployeeRepository.findAuditDirectory({ page, rows, filters: req.parsedQuery });
+
+    return res.json(
+      ApiResponse({
+        data: result.rows,
+        message: 'Employee directory fetched successfully',
+        pagination: { total: result.count, page, rows, pages: Math.ceil(result.count / rows) },
+      }),
+    );
+  };
+
   static async getAll(req: Request, res: Response) {
     const { page, rows } = req.pagination;
 

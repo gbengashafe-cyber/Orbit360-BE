@@ -15,11 +15,7 @@ const hasRequiredPermission = (permission: Permission, { allowAdmin = false }: {
       return next();
     }
 
-    if (!req.user?.employeeRecord?.jobRoleId) {
-      throw ApiError.forbidden('Missing/incomplete authorization header. You are not authorized to perform this action.');
-    }
-
-    const userJobRolePermissions = req.user.permissions ?? [];
+    const userJobRolePermissions = req.user?.permissions ?? [];
 
     logger.debug(`Permissions for user: ${JSON.stringify(userJobRolePermissions)}`);
 

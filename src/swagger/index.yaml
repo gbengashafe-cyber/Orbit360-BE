@@ -58,6 +58,8 @@ tags:
     description: Aggregated statistics
   - name: Pending Authorization
     description: Pending approvals across modules
+  - name: Audit
+    description: Audit event metadata
 
 security:
   - bearerAuth: []
@@ -820,6 +822,15 @@ paths:
   # ═══════════════════════════════════════════════════════════════════════════
   # EMPLOYEES  (/api/v1/employees/...)
   # ═══════════════════════════════════════════════════════════════════════════
+  /audit-logs:
+    get:
+      tags: [Audit]
+      summary: List audit event metadata
+      description: Requires VIEW_AUDIT_LOGS. Free-text descriptions are excluded.
+      responses:
+        '200':
+          description: Paginated audit event metadata
+
   /employees:
     get:
       tags: [Employees]
@@ -858,6 +869,15 @@ paths:
       responses:
         '200':
           description: Employee directory
+
+  /employees/audit-directory:
+    get:
+      tags: [Employees]
+      summary: Get the basic employee directory for Audit
+      description: Requires LIST_EMPLOYEE_DIRECTORY. Returns employee IDs, names and department names only.
+      responses:
+        '200':
+          description: Paginated basic employee directory
 
   /employees/loans:
     get:

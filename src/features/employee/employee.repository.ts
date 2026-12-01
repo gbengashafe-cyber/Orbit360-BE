@@ -20,6 +20,26 @@ export const DEFAULT_EMPLOYEE_INCLUDE_FIELDS = ['id', 'firstName', 'lastName', '
 export type ReadAllPropsWithNoCompany = Omit<ReadAllProps, 'companyId'>;
 
 export class EmployeeRepository {
+  static readonly findAuditDirectory = ({ page, rows, filters }: ReadAllPropsWithNoCompany) => {
+    const where: any = { status: { [Op.notIn]: ['EXITED', 'PENDING_APPROVAL', 'CANCELLED'] } };
+    if (filters.search) {
+      where[Op.or] = [{ firstName: { [Op.like]: `%${filters.search}%` } }, { lastName: { [Op.like]: `%${filters.search}%` } }];
+    }
+
+    return Employee.findAndCountAll({
+      where,
+      attributes: ['id', 'firstName', 'lastName'],
+      include: [{ model: Department, as: 'department', attributes: ['name'] }],
+      limit: rows,
+      offset: (page - 1) * rows,
+      order: [
+        ['lastName', 'ASC'],
+        ['firstName', 'ASC'],
+        ['id', 'ASC'],
+      ],
+    });
+  };
+
   private static readonly includes = [
     { model: JobRole, as: 'jobRole', attributes: ['id', 'title', 'description'] },
     { model: Department, as: 'department', attributes: ['id', 'name', 'description'] },
