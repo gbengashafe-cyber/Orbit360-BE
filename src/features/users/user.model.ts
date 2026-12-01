@@ -87,7 +87,7 @@ User.init(
     status: {
       type: DataTypes.ENUM(...userStatusOptions),
       allowNull: false,
-      defaultValue: 'active',
+      defaultValue: 'ACTIVE',
     },
     lastLoginDate: {
       type: DataTypes.DATE,

@@ -8,6 +8,7 @@ const envSchema = z.object({
   PORT: z.string(),
   NODE_ENV: z.enum(['development', 'production', 'test']),
   LOG_LEVEL: z.enum(['info', 'error', 'debug']).default('info'),
+  AUTH_METHOD: z.enum(['LOCAL', 'LDAP']).default('LOCAL'),
   DB_NAME: z.string(),
   DB_USER: z.string(),
   DB_PASSWORD: z.string(),

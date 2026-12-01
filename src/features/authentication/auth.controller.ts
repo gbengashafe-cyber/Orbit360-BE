@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from 'express';
 import { InferAttributes } from 'sequelize';
 import { AuditLog } from '../../audit-log/audit-log.model';
 import { db } from '../../db';
+import { env } from '../../config/env';
 import { ApiError } from '../../utils/api-error';
 import { ApiResponse } from '../../utils/api-response';
 import { logger } from '../../utils/logger';
@@ -14,6 +15,9 @@ import { RefreshTokenRepository } from './refresh-token.repository';
 import { REFRESH_TOKEN_EXPIRY, RefreshTokenPayload, TokenUtil } from './token.util';
 
 export class AuthController {
+  static readonly login = (req: Request, res: Response) =>
+    env.AUTH_METHOD === 'LDAP' ? AuthController.ldapLogin(req, res) : AuthController.passwordLogin(req, res);
+
   private static async handleUserLogin({
     res,
     user,
@@ -75,6 +79,7 @@ export class AuthController {
             action: 'LOGIN',
             entity: 'user',
             entityId: String(user.id),
+            userId: user.id,
             description: 'Login was successful',
           },
           { transaction },
@@ -131,7 +136,7 @@ export class AuthController {
 
       const isHR =
         userEmployeeRecord?.department?.name?.toUpperCase() === 'GROUP - HUMAN RESOURCES' ||
-        (user.profileType === 'ADMIN' && user.permissionSet === 'USER_ADMIN');
+        (user.profileType === 'ADMIN' && user.permissionSet && user.permissionSet === 'USER_ADMIN');
       const isSupervisorSearchResult = userEmployeeRecord?.id
         ? await EmployeeRepository.readWithNoCompany({
             filters: { supervisorId: userEmployeeRecord.id },
@@ -145,7 +150,8 @@ export class AuthController {
         isHR,
         employeeData: userEmployeeRecord ?? {},
         isSupervisor:
-          !!isSupervisorSearchResult?.rows?.[0] || (user.profileType === 'ADMIN' && user.permissionSet === 'USER_ADMIN'),
+          !!isSupervisorSearchResult?.rows?.[0] ||
+          (user.profileType === 'ADMIN' && user.permissionSet && user.permissionSet === 'USER_ADMIN'),
         permissions: req.user?.permissions || [],
       };
       res.json(ApiResponse({ data: userData, message: 'Fetched current user successfully' }));

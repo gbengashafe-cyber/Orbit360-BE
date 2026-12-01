@@ -7,7 +7,7 @@ info:
     performance, onboarding, exits, complaints, training, and more.
 
     ## Authentication
-    Most endpoints require a Bearer JWT access token obtained from `/api/auth/login` or `/api/auth/user`.
+    Most endpoints require a Bearer JWT access token obtained from `/api/auth/login`.
     Refresh tokens are managed via HTTP-only cookies.
   version: 1.0.0
   contact:
@@ -97,16 +97,6 @@ components:
         password:
           type: string
           format: password
-
-    LdapLoginRequest:
-      type: object
-      required: [email, password]
-      properties:
-        email:
-          type: string
-          format: email
-        password:
-          type: string
 
     LoginResponse:
       type: object
@@ -772,7 +762,7 @@ paths:
   /auth/login:
     post:
       tags: [Auth]
-      summary: Login with email and password
+      summary: Login with the configured authentication method
       security: []
       requestBody:
         required: true
@@ -789,27 +779,6 @@ paths:
                 $ref: '#/components/schemas/LoginResponse'
         '401':
           description: Invalid credentials
-
-  /auth/user:
-    post:
-      tags: [Auth]
-      summary: Login via LDAP / Active Directory
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/LdapLoginRequest'
-      responses:
-        '200':
-          description: Login successful
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/LoginResponse'
-        '401':
-          description: AD Authentication failed
 
   /auth/me:
     get:

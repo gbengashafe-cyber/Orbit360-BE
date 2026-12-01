@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error';
 import { logger } from '../../utils/logger';
 import { EmployeeRepository } from '../employee/employee.repository';
+import { getElevatedPermissions } from '../permissions';
 import { JobRoleRepository } from '../job-role/job-role.repository';
 import { AuthUtil, TOKEN_FINGERPRINT_COOKIE_NAME } from './auth.utils';
 import { TokenUtil } from './token.util';
@@ -50,7 +51,11 @@ const validateAuthToken = async (req: Request, res: Response, next: NextFunction
   }
 
   const employeeRecord = user.employeeId ? await EmployeeRepository.readMiniById(user.employeeId) : null;
-  const permissions = employeeRecord?.jobRoleId ? await JobRoleRepository.getJobRolePermissions(employeeRecord.jobRoleId) : [];
+  const jobRolePermissions = employeeRecord?.jobRoleId
+    ? await JobRoleRepository.getJobRolePermissions(employeeRecord.jobRoleId)
+    : [];
+  const elevatedPermissions = getElevatedPermissions(user.profileType, user.permissionSet);
+  const permissions = [...new Set([...jobRolePermissions, ...elevatedPermissions])];
 
   req.user = { ...user, permissions };
   if (employeeRecord) {
