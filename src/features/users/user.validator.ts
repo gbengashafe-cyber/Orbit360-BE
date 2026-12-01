@@ -37,6 +37,8 @@ export const userChangeRequestSchema = userSchema
   .strict()
   .refine((user) => Object.keys(user).length > 0, 'At least one user field must be provided');
 
+export const userChangeReviewCommentSchema = z.string().nullable().optional();
+
 export const wrappedUserSchema = z.object({ user: z.unknown() }).strict();
 export const userIdSchema = z.coerce.number().int().positive();
 export const userListQuerySchema = z.object({

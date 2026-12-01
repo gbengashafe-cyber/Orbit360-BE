@@ -2,7 +2,7 @@ import type { Transaction } from 'sequelize';
 import { ApiError } from '../../utils/api-error';
 import type { IUserChangeRequestRepository } from './user-change-request.repository';
 import { UserUtil } from './user.util';
-import { userChangeRequestSchema, userIdSchema } from './user.validator';
+import { userChangeRequestSchema, userChangeReviewCommentSchema, userIdSchema } from './user.validator';
 
 interface TransactionManager {
   transaction<T>(callback: (transaction: Transaction) => Promise<T>): Promise<T>;
@@ -36,6 +36,30 @@ export class UserChangeRequestService {
         transaction,
       );
       return { id: request.id };
+    });
+  };
+
+  readonly reject = async ({ requestId, checkerId, comment }: { requestId: unknown; checkerId: unknown; comment?: unknown }) => {
+    const id = userIdSchema.parse(requestId);
+    const reviewerId = userIdSchema.parse(checkerId);
+    const reviewerComment = userChangeReviewCommentSchema.parse(comment) ?? null;
+
+    return this.transactionManager.transaction(async (transaction) => {
+      const checker = await this.repository.lockUser(reviewerId, transaction);
+      if (
+        !checker ||
+        checker.status !== 'ACTIVE' ||
+        checker.profileType !== 'ADMIN' ||
+        String(checker.permissionSet) !== 'USER_ADMIN'
+      ) {
+        throw ApiError.forbidden('Only active user administrators can review user change requests');
+      }
+      const request = await this.repository.lockRequest(id, transaction);
+      if (!request) throw ApiError.notFound('User change request not found');
+
+      this.assertReviewAllowed({ request, checkerId: reviewerId, decision: 'REJECTED' });
+      await this.repository.reject({ request, checkerId: reviewerId, comment: reviewerComment, transaction });
+      return { id };
     });
   };
 
