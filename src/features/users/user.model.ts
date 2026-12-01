@@ -13,7 +13,7 @@ export class User extends Model<InferAttributes<User>, InferCreationAttributes<U
   declare firstName: string;
   declare lastName: string;
   declare email: string;
-  declare password: string;
+  declare password: string | null;
   declare profileImage: CreationOptional<string | null>;
   declare googleId: CreationOptional<string | null>;
   declare profileType: CreationOptional<(typeof profileTypeOptions)[number]>;
@@ -41,7 +41,7 @@ User.init(
     },
     password: {
       type: DataTypes.STRING,
-      allowNull: false,
+      allowNull: true,
     },
     firstName: {
       type: DataTypes.STRING(50),

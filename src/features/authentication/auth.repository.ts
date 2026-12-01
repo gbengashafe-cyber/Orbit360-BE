@@ -14,7 +14,7 @@ export class AuthRepository {
 
     const passwordIsCorrect = await bcrypt.compare(password, passwordHash);
 
-    if (!passwordIsCorrect) {
+    if (!passwordIsCorrect || !result?.password) {
       return null;
     }
 

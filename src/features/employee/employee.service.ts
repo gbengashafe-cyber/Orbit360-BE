@@ -3,9 +3,10 @@ import { addMonths, differenceInMonths, endOfMonth, getMonth, getYear } from 'da
 import { Attributes, CreationAttributes } from 'sequelize';
 import { AuditLog } from '../../audit-log/audit-log.model';
 import { db } from '../../db';
+import { env } from '../../config/env';
 import { ApiError } from '../../utils/api-error';
 import { MailUtil } from '../../utils/mail.util';
-import { AuthUtil } from '../authentication/auth.utils';
+import { passwordSetupService } from '../authentication/password-setup.provider';
 import { LeaveBalanceService } from '../leave/leave-balance.service';
 import { LoanType } from '../loans/loan-types/loan-types.model';
 import { Loan } from '../loans/loan.model';
@@ -147,6 +148,7 @@ export class EmployeeService {
 
     let employeeEmail: string = '',
       shouldCreateUser = false;
+    let passwordSetup: { email: string; token: string } | null = null;
 
     await db.transaction(async (t) => {
       const draft = await EmployeeDraft.findOne({ where: { requestId }, transaction: t });
@@ -202,22 +204,27 @@ export class EmployeeService {
           profileType: 'EMPLOYEE',
           employeeId: employee.id,
         });
-        const password = await AuthUtil.hashPassword(AuthUtil.generatePassword());
-        await userRepository.create(
+        const createdUser = await userRepository.create(
           {
             ...userValidatedDetails,
             status: 'ACTIVE',
-            password,
+            password: null,
             profileImage: '',
             employeeId: employee.id,
           },
           t,
         );
+        if (env.AUTH_METHOD === 'LOCAL') {
+          const token = await passwordSetupService.issue({ userId: createdUser.id, email: employee.email, transaction: t });
+          passwordSetup = { email: employee.email, token };
+        }
       }
     });
 
-    if (request.actionType === 'CREATE' && shouldCreateUser) {
-      MailUtil.sendMail({
+    if (passwordSetup) {
+      await passwordSetupService.deliver(passwordSetup);
+    } else if (request.actionType === 'CREATE' && shouldCreateUser) {
+      await MailUtil.sendMail({
         to: employeeEmail,
         subject: `Welcome Aboard!`,
         body: `
