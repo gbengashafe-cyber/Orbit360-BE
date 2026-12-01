@@ -33,7 +33,7 @@ import { authorizationRoutes } from './pending-authorization/pending-authorizati
 import { ApiError } from './utils/api-error';
 import { globalErrorHandler } from './utils/global-error-handler';
 import { logger } from './utils/logger';
-import { parsePageAndLimitNumber, parseQueryParams } from './utils/request-query-parser';
+import { parsePageAndLimitNumber, parseQueryParams, parseSearchQuery } from './utils/request-query-parser';
 
 const app = express();
 
@@ -121,6 +121,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   const { page, rows } = req.query;
   req.pagination = parsePageAndLimitNumber(page, rows);
   req.parsedQuery = parseQueryParams(req.query);
+  req.parsedSearchQuery = parseSearchQuery(req.query);
 
   next();
 });

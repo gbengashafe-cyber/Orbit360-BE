@@ -70,12 +70,22 @@ export async function up(queryInterface: QueryInterface) {
     },
   });
 
-  // Add indexes
-  await queryInterface.addIndex('hr_document_deletion_requests', ['document_or_folder_id']);
-  await queryInterface.addIndex('hr_document_deletion_requests', ['requested_by']);
-  await queryInterface.addIndex('hr_document_deletion_requests', ['reviewed_by']);
-  await queryInterface.addIndex('hr_document_deletion_requests', ['status']);
-  await queryInterface.addIndex('hr_document_deletion_requests', ['deletion_type']);
+  const tableName = 'hr_document_deletion_requests';
+  const indexFields = ['document_or_folder_id', 'requested_by', 'reviewed_by', 'status', 'deletion_type'];
+  const indexResult = await queryInterface.showIndex(tableName);
+  const existingIndexNames = Array.isArray(indexResult)
+    ? indexResult
+        .map((index: { name?: string }) => index.name)
+        .filter((name): name is string => typeof name === 'string')
+    : [];
+
+  for (const field of indexFields) {
+    const indexName = `${tableName}_${field}`;
+    if (!existingIndexNames.includes(indexName)) {
+      await queryInterface.addIndex(tableName, [field], { name: indexName });
+      existingIndexNames.push(indexName);
+    }
+  }
 }
 
 export async function down(queryInterface: QueryInterface) {

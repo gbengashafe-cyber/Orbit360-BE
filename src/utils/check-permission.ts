@@ -7,13 +7,15 @@ import { logger } from './logger';
 const hasRequiredPermission = (permission: Permission, { allowAdmin = false }: { allowAdmin?: boolean } = {}) => {
   return async (req: Request, res: Response, next: NextFunction) => {
     logger.debug(`Checking required permission: RequestId: ${req.requestId}: Required Permission: ${permission}`);
-    logger.debug(`Checking required permission: RequestId: ${req.requestId}: User job role: ${req.user?.jobRoleId}`);
+    logger.debug(
+      `Checking required permission: RequestId: ${req.requestId}: User job role: ${req.user?.employeeRecord?.jobRoleId}`,
+    );
 
-    if (allowAdmin && req.user?.role?.toUpperCase() === 'ADMIN') {
+    if (allowAdmin && isUserAdmin(req)) {
       return next();
     }
 
-    if (!req.user?.jobRoleId) {
+    if (!req.user?.employeeRecord?.jobRoleId) {
       throw ApiError.forbidden('Missing/incomplete authorization header. You are not authorized to perform this action.');
     }
 
@@ -34,17 +36,20 @@ const hasRequiredPermission = (permission: Permission, { allowAdmin = false }: {
 const isInAllowedDepartment = (requiredDepartment: string[], { allowAdmin = false } = { allowAdmin: false }) => {
   return async (req: Request, res: Response, next: NextFunction) => {
     logger.debug(`Checking required department: RequestId: ${req.requestId}: Required Department(s): ${requiredDepartment}`);
-    logger.debug(`Checking required department: RequestId: ${req.requestId}: User department: ${req.user?.departmentId}`);
+    logger.debug(
+      `Checking required department: RequestId: ${req.requestId}: User department: ${req.user?.employeeRecord?.departmentId}`,
+    );
 
-    if (allowAdmin && req.user?.role?.toUpperCase() === 'ADMIN') {
+    if (allowAdmin && isUserAdmin(req)) {
       return next();
     }
 
-    if (!req.user?.departmentId) {
+    const departmentId = req.user?.employeeRecord?.departmentId;
+    if (!departmentId) {
       throw ApiError.forbidden('Missing/incomplete authorization header. You are not authorized to perform this action.');
     }
 
-    const userDepartment = await Department.findByPk(req.user.departmentId);
+    const userDepartment = await Department.findByPk(departmentId);
 
     if (!userDepartment) {
       throw ApiError.forbidden('You are not authorized to perform this action');
@@ -62,11 +67,13 @@ const isInAllowedDepartment = (requiredDepartment: string[], { allowAdmin = fals
 };
 
 const isAdmin = (req: Request, _res: Response, next: NextFunction) => {
-  if (req.user?.role?.toUpperCase() !== 'ADMIN') {
-    throw ApiError.forbidden('Only admin user can perform this action');
+  if (!isUserAdmin(req)) {
+    throw ApiError.forbidden('Only user administrators can perform this action');
   }
 
   return next();
 };
+
+const isUserAdmin = (req: Request) => req.user?.profileType === 'ADMIN' && req.user.permissionSet === 'USER_ADMIN';
 
 export { hasRequiredPermission, isAdmin, isInAllowedDepartment };

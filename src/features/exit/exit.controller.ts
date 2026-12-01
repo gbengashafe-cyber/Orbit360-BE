@@ -23,7 +23,7 @@ export class ExitController {
         try {
           // Get all HR admin users
           const hrAdmins = await User.findAll({
-            where: { role: ['admin', 'admin_officer'] },
+            where: { profileType: 'ADMIN', permissionSet: 'USER_ADMIN' },
             attributes: ['email', 'firstName', 'lastName'],
           });
 
@@ -45,10 +45,12 @@ export class ExitController {
         }
       });
 
-      res.status(201).json({
-        data: exit,
-        message: 'Exit request created successfully',
-      });
+      res.status(201).json(
+        ApiResponse({
+          data: exit,
+          message: 'Exit request created successfully',
+        }),
+      );
     } catch (error) {
       logger.error(`Error creating exit: ${error}`);
       next(error);
@@ -66,15 +68,17 @@ export class ExitController {
         order: [['createdAt', 'DESC']],
       });
 
-      res.json({
-        data: exits,
-        pagination: {
-          total: count,
-          page,
-          rows,
-          pages: Math.ceil(count / rows),
-        },
-      });
+      res.json(
+        ApiResponse({
+          data: exits,
+          pagination: {
+            total: count,
+            page,
+            rows,
+            pages: Math.ceil(count / rows),
+          },
+        }),
+      );
     } catch (error) {
       logger.error(`Error fetching exits: ${error}`);
       next(error);
@@ -96,15 +100,17 @@ export class ExitController {
         order: [['createdAt', 'DESC']],
       });
 
-      res.json({
-        data: exits,
-        pagination: {
-          total: count,
-          page: pageNum,
-          rows: rowNum,
-          pages: Math.ceil(count / rowNum),
-        },
-      });
+      res.json(
+        ApiResponse({
+          data: exits,
+          pagination: {
+            total: count,
+            page: pageNum,
+            rows: rowNum,
+            pages: Math.ceil(count / rowNum),
+          },
+        }),
+      );
     } catch (error) {
       logger.error(`Error fetching employee exits: ${error}`);
       next(error);
@@ -120,7 +126,7 @@ export class ExitController {
         throw ApiError.notFound('Exit request not found');
       }
 
-      res.json({ data: exit });
+      res.json(ApiResponse({ data: exit }));
     } catch (error) {
       logger.error(`Error fetching exit: ${error}`);
       next(error);
@@ -139,10 +145,12 @@ export class ExitController {
       await exit.update(req.body);
       const updatedExit = await Exit.findByPk(id);
 
-      res.json({
-        data: updatedExit,
-        message: 'Exit request updated successfully',
-      });
+      res.json(
+        ApiResponse({
+          data: updatedExit,
+          message: 'Exit request updated successfully',
+        }),
+      );
     } catch (error) {
       logger.error(`Error updating exit: ${error}`);
       next(error);
@@ -160,10 +168,12 @@ export class ExitController {
 
       await exit.destroy();
 
-      res.json({
-        data: { id },
-        message: 'Exit request deleted successfully',
-      });
+      res.json(
+        ApiResponse({
+          data: { id },
+          message: 'Exit request deleted successfully',
+        }),
+      );
     } catch (error) {
       logger.error(`Error deleting exit: ${error}`);
       next(error);

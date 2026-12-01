@@ -1,4 +1,5 @@
-import { Op, WhereOptions } from 'sequelize';
+import { Op } from 'sequelize';
+import { Company } from '../features/company/company.model';
 import { Department } from '../features/department/department.model';
 import { EmployeeChangeRequest } from '../features/employee/employee-change-request.model';
 import { EmployeeDraft } from '../features/employee/employee-draft.model';
@@ -14,7 +15,6 @@ import { JobPosting } from '../features/recruitment/job-posting.model';
 import { TrainingRequest } from '../features/training/training-request.model';
 import { User } from '../features/users/user.model';
 import { PendingModuleItemsProps } from './pending-authorization.service';
-import { Company } from '../features/company/company.model';
 
 export class AuthorizationRepository {
   static readonly getPendingLoans = async (limit: number) => {
@@ -114,15 +114,13 @@ export class AuthorizationRepository {
       );
     }
     if (modules.includes('EMPLOYEES')) {
-      const where: WhereOptions = { status: 'PENDING_APPROVAL', requestedBy: { [Op.ne]: userId } };
-
-      if (userEmployeeId) {
-        where.employeeId = { [Op.ne]: userEmployeeId };
-      }
-
       tasks.push(
         EmployeeChangeRequest.count({
-          where,
+          where: {
+            status: 'PENDING_APPROVAL',
+            requestedBy: { [Op.ne]: userId },
+            ...(userEmployeeId ? { employeeId: { [Op.ne]: userEmployeeId } } : {}),
+          },
         }).then((c) => ({
           key: 'employees',
           count: c,
@@ -225,7 +223,7 @@ export class AuthorizationRepository {
           ],
           order: [['createdAt', 'DESC']],
         });
-      case 'LEAVES':
+      case 'LEAVES': {
         return Leave.findAndCountAll({
           where: { status: 'pending', employeeId: { [Op.ne]: userEmployeeId } },
           limit: rows,
@@ -241,14 +239,14 @@ export class AuthorizationRepository {
           order: [['createdAt', 'DESC']],
           distinct: true,
         });
+      }
       case 'EMPLOYEES': {
-        const where: WhereOptions = { status: 'PENDING_APPROVAL', requestedBy: { [Op.ne]: userId } };
-
-        if (userEmployeeId) {
-          where.employeeId = { [Op.ne]: userEmployeeId };
-        }
         return EmployeeChangeRequest.findAndCountAll({
-          where,
+          where: {
+            status: 'PENDING_APPROVAL',
+            requestedBy: { [Op.ne]: userId },
+            ...(userEmployeeId ? { employeeId: { [Op.ne]: userEmployeeId } } : {}),
+          },
           limit: rows,
           offset,
           distinct: true,

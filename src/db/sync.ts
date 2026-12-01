@@ -5,7 +5,7 @@ import { loadModels } from './loadModels';
 
 if (env.NODE_ENV.toUpperCase() !== 'PRODUCTION') {
   loadModels();
-  db.sync({ alter: true })
+  db.sync({})
     .then(() => {
       logger.info('DB Sync was successful');
       process.exit(0);

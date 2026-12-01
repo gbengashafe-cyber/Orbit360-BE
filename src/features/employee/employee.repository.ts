@@ -175,6 +175,18 @@ export class EmployeeRepository {
     });
   };
 
+  static readonly readMiniById = (id: number) => {
+    return Employee.findByPk(id, {
+      attributes: ['id', 'firstName', 'lastName', 'staffId', 'email', 'supervisorId', 'departmentId', 'jobRoleId'],
+      include: this.includes,
+    });
+  };
+
+  static readonly readIdByEmail = async (email: string) => {
+    const employee = await Employee.findOne({ where: { email }, attributes: ['id'] });
+    return employee?.id ?? null;
+  };
+
   static readonly update = (id: number | string, employee: InferAttributes<Employee>) => {
     return Employee.update(employee, { where: { id }, paranoid: false });
   };

@@ -110,7 +110,7 @@ components:
 
     GoogleCallbackRequest:
       type: object
-      required: [googleId, email, firstName, lastName, role]
+      required: [googleId, email, firstName, lastName]
       properties:
         googleId:
           type: string
@@ -123,9 +123,6 @@ components:
           type: string
         profileImage:
           type: string
-        role:
-          type: string
-
     LoginResponse:
       type: object
       properties:

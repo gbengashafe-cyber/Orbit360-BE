@@ -3,9 +3,9 @@ import { ApiError } from '../../utils/api-error';
 import { logger } from '../../utils/logger';
 import { EmployeeRepository } from '../employee/employee.repository';
 import { JobRoleRepository } from '../job-role/job-role.repository';
-import { UserRepository } from '../users/user.repository';
 import { AuthUtil, TOKEN_FINGERPRINT_COOKIE_NAME } from './auth.utils';
 import { TokenUtil } from './token.util';
+import { userRepository } from '../users/user.repository.provider';
 
 const validateAuthToken = async (req: Request, res: Response, next: NextFunction) => {
   const { authorization } = req.headers;
@@ -38,24 +38,19 @@ const validateAuthToken = async (req: Request, res: Response, next: NextFunction
     throw ApiError.unauthenticated('Authentication failed');
   }
 
-  const user = await UserRepository.readById(decodedToken.sub);
+  const user = await userRepository.readById(decodedToken.sub);
 
   if (!user) {
     logger.error(`${req.requestId}: Authentication failed. User not found.`);
     throw ApiError.unauthenticated('Authentication failed');
   }
 
-  const permissions = await JobRoleRepository.getJobRolePermissions(user.jobRoleId);
+  const employeeRecord = user.employeeId ? await EmployeeRepository.readMiniById(user.employeeId) : null;
+  const permissions = employeeRecord?.jobRoleId ? await JobRoleRepository.getJobRolePermissions(employeeRecord.jobRoleId) : [];
 
-  req.user = { ...user, permissions: permissions };
-  const userEmployeeSearch = await EmployeeRepository.readWithNoCompanyMini({
-    rows: 1,
-    page: 1,
-    filters: { search: user.email },
-  });
-
-  if (userEmployeeSearch) {
-    req.user.employeeRecord = userEmployeeSearch.rows[0];
+  req.user = { ...user, permissions };
+  if (employeeRecord) {
+    req.user.employeeRecord = employeeRecord;
   }
   next();
 };
@@ -67,7 +62,7 @@ const isActive = async (req: Request, _res: Response, next: NextFunction) => {
     throw ApiError.unauthenticated('Authentication failed');
   }
 
-  const user = await UserRepository.readById(userId);
+  const user = await userRepository.readById(userId);
 
   if (!user) {
     throw ApiError.notFound('User not found');

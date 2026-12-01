@@ -7,7 +7,7 @@ import { ApiResponse } from '../../utils/api-response';
 import { logger } from '../../utils/logger';
 import { EmployeeRepository } from '../employee/employee.repository';
 import { User } from '../users/user.model';
-import { UserRepository } from '../users/user.repository';
+import { userRepository } from '../users/user.repository.provider';
 import { AuthRepository } from './auth.repository';
 import { authenticateLDAPS, AuthUtil, REFRESH_TOKEN_COOKIE_NAME, TOKEN_FINGERPRINT_COOKIE_NAME } from './auth.utils';
 import { RefreshTokenRepository } from './refresh-token.repository';
@@ -69,7 +69,7 @@ export class AuthController {
       });
 
       if (updateLastLoginDate) {
-        await UserRepository.update(user.id, { lastLoginDate: new Date() }, { transaction });
+        await userRepository.update(user.id, { lastLoginDate: new Date() }, { transaction });
         await AuditLog.create(
           {
             action: 'LOGIN',
@@ -100,7 +100,7 @@ export class AuthController {
       throw ApiError.unauthenticated('AD Authentication failed');
     }
 
-    const userRecord = await UserRepository.readByEmail(email);
+    const userRecord = await userRepository.readByEmail(email);
 
     if (!userRecord) {
       throw ApiError.unauthenticated('Authentication failed');
@@ -111,9 +111,11 @@ export class AuthController {
 
   // Google OAuth callback
   static async googleCallback(req: Request, res: Response) {
-    const { googleId, email, firstName, lastName, profileImage, role } = req.body;
+    const { googleId, email, firstName, lastName, profileImage } = req.body;
 
     let userRecord = await User.findOne({ where: { googleId } });
+
+    const employeeId = userRecord?.employeeId ? null : await EmployeeRepository.readIdByEmail(userRecord?.email ?? email);
 
     if (!userRecord) {
       userRecord = await User.create({
@@ -122,12 +124,13 @@ export class AuthController {
         firstName,
         lastName,
         profileImage,
-        role,
+        profileType: 'EMPLOYEE',
+        employeeId,
         status: 'ACTIVE',
-        jobRoleId: 0,
-        departmentId: 0,
         password: await AuthUtil.hashPassword(AuthUtil.generatePassword()),
       });
+    } else if (employeeId) {
+      await userRecord.update({ employeeId });
     }
 
     await this.handleUserLogin({ res, user: userRecord, updateLastLoginDate: userRecord ? true : false });
@@ -141,7 +144,7 @@ export class AuthController {
         throw ApiError.unauthenticated('Authentication failed');
       }
 
-      const user = await UserRepository.readById(userId);
+      const user = await userRepository.readById(userId);
 
       if (!user) {
         throw ApiError.notFound('User not found');
@@ -151,17 +154,11 @@ export class AuthController {
         throw ApiError.unauthenticated('User is inactive');
       }
 
-      const userEmployeeSearch = await EmployeeRepository.readWithNoCompanyMini({
-        rows: 1,
-        page: 1,
-        filters: { search: user.email },
-      });
-
-      const userEmployeeRecord = userEmployeeSearch.rows[0];
+      const userEmployeeRecord = user.employeeId ? await EmployeeRepository.readMiniById(user.employeeId) : null;
 
       const isHR =
-        userEmployeeSearch.rows[0]?.department?.name?.toUpperCase() === 'GROUP - HUMAN RESOURCES' ||
-        user.role?.toUpperCase() === 'ADMIN';
+        userEmployeeRecord?.department?.name?.toUpperCase() === 'GROUP - HUMAN RESOURCES' ||
+        (user.profileType === 'ADMIN' && user.permissionSet === 'USER_ADMIN');
       const isSupervisorSearchResult = userEmployeeRecord?.id
         ? await EmployeeRepository.readWithNoCompany({
             filters: { supervisorId: userEmployeeRecord.id },
@@ -174,7 +171,8 @@ export class AuthController {
         ...user,
         isHR,
         employeeData: userEmployeeRecord ?? {},
-        isSupervisor: !!isSupervisorSearchResult?.rows?.[0] || user.role?.toUpperCase() === 'ADMIN',
+        isSupervisor:
+          !!isSupervisorSearchResult?.rows?.[0] || (user.profileType === 'ADMIN' && user.permissionSet === 'USER_ADMIN'),
         permissions: req.user?.permissions || [],
       };
       res.json(ApiResponse({ data: userData, message: 'Fetched current user successfully' }));
@@ -245,7 +243,7 @@ export class AuthController {
 
     const { sub: userId, ctx, rid } = decodedToken;
 
-    const userRecord = await UserRepository.readById(userId);
+    const userRecord = await userRepository.readById(userId);
 
     if (!userRecord) {
       throw ApiError.unauthenticated('Authentication failed');

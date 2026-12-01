@@ -7,7 +7,8 @@ import { Employee } from '../features/employee/employee.model';
 import { JobRole } from '../features/job-role/job-role.model';
 import { LeaveBalance } from '../features/leave/leave-balance.model';
 import { LoanType } from '../features/loans/loan-types/loan-types.model';
-import { JobRolePermissions } from '../features/permissions/permission.model';
+import { Permission, JobRolePermissions } from '../features/permissions/permission.model';
+import { PERMISSION_CATALOG } from '../features/permissions';
 import { User } from '../features/users/user.model';
 import { ApiError } from '../utils/api-error';
 import { logger } from '../utils/logger';
@@ -165,6 +166,11 @@ const setupSystemConfiguration = async () => {
     throw ApiError.badRequest('Missing one or more job roles set up');
   }
 
+  await Permission.bulkCreate(
+    Object.entries(PERMISSION_CATALOG).map(([code, description]) => ({ code, description })),
+    { updateOnDuplicate: ['description'] },
+  );
+
   await JobRolePermissions.truncate();
   await JobRolePermissions.bulkCreate(
     [
@@ -292,14 +298,13 @@ async function seed() {
       const [adminUser] = await User.findOrCreate({
         where: { email: 'kellyshor1@gmail.com' },
         defaults: {
-          ...employees[0],
-          role: 'admin',
+          profileType: 'ADMIN',
+          permissionSet: 'USER_ADMIN',
           firstName: 'Test',
           password: hashedPassword,
           status: 'ACTIVE',
           email: 'kellyshor1@gmail.com',
           lastName: 'Admin',
-          createdBy: 0,
         },
       });
 
@@ -333,8 +338,28 @@ async function seed() {
         dob: new Date('2000-01-01'),
       }));
 
-      await User.bulkCreate(enrichedEmployees, { ignoreDuplicates: true });
       await Employee.bulkCreate(enrichedEmployees, { ignoreDuplicates: true });
+
+      const seededEmployees = await Employee.findAll({
+        attributes: ['id', 'email'],
+        where: { email: enrichedEmployees.map(({ email }) => email) },
+      });
+      const employeeIdsByEmail = new Map<string, number>();
+      for (const { id, email } of seededEmployees) {
+        employeeIdsByEmail.set(email, id);
+      }
+
+      const seededUsers = enrichedEmployees.map(({ email, firstName, lastName, password, status }) => {
+        const employeeId = employeeIdsByEmail.get(email);
+
+        if (!employeeId) {
+          throw new Error(`Could not find seeded employee for ${email}`);
+        }
+
+        return { email, firstName, lastName, password, status, profileType: 'EMPLOYEE' as const, employeeId };
+      });
+
+      await User.bulkCreate(seededUsers, { updateOnDuplicate: ['employeeId'] });
     } catch (error) {
       logger.error('Error setting up users and employees');
       throw error;

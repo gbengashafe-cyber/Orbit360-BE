@@ -22,8 +22,8 @@ export class HRDocumentController {
 
   static async initializeDefaultFolders(req: Request, res: Response, next: NextFunction) {
     try {
-      const userRole = req.user?.role;
-      logger.info(`[initializeDefaultFolders] Called by user with role: ${userRole}`);
+      const profileType = req.user?.profileType;
+      logger.info(`[initializeDefaultFolders] Called by user with profile type: ${profileType}`);
 
       // Check if folders already exist
       const existingFolders = await HRFolderService.getFolders();
@@ -127,7 +127,7 @@ export class HRDocumentController {
 
   static async getDocuments(req: Request, res: Response, next: NextFunction) {
     try {
-      logger.info(`[getDocuments] Request received. User: ${req.user?.id}, Role: ${req.user?.role}`);
+      logger.info(`[getDocuments] Request received. User: ${req.user?.id}, Profile type: ${req.user?.profileType}`);
 
       const { folder_id, search, document_type } = req.query;
       const userPermissions = req.user?.permissions || [];
@@ -291,7 +291,7 @@ export class HRDocumentController {
 
   static async getFolders(req: Request, res: Response, next: NextFunction) {
     try {
-      const userJobRole = req.user?.jobRoleId;
+      const userJobRole = req.user?.employeeRecord?.jobRoleId;
       const userPermissions = req.user?.permissions || [];
       const hasManageDocsPermission = userPermissions.includes('MANAGE_DOCUMENTS');
       logger.info(`[getFolders] User jobRoleId: ${userJobRole}, hasManageDocsPermission: ${hasManageDocsPermission}`);

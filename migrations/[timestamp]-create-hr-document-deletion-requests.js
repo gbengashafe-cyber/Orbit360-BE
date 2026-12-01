@@ -71,12 +71,16 @@ async function up(queryInterface) {
             field: 'reviewed_date',
         },
     });
-    // Add indexes
-    await queryInterface.addIndex('hr_document_deletion_requests', ['document_or_folder_id']);
-    await queryInterface.addIndex('hr_document_deletion_requests', ['requested_by']);
-    await queryInterface.addIndex('hr_document_deletion_requests', ['reviewed_by']);
-    await queryInterface.addIndex('hr_document_deletion_requests', ['status']);
-    await queryInterface.addIndex('hr_document_deletion_requests', ['deletion_type']);
+    const tableName = 'hr_document_deletion_requests';
+    const indexFields = ['document_or_folder_id', 'requested_by', 'reviewed_by', 'status', 'deletion_type'];
+    const existingIndexes = await queryInterface.showIndex(tableName);
+    for (const field of indexFields) {
+        const indexName = `${tableName}_${field}`;
+        if (!existingIndexes.some((index) => index.name === indexName)) {
+            await queryInterface.addIndex(tableName, [field], { name: indexName });
+            existingIndexes.push({ name: indexName });
+        }
+    }
 }
 exports.up = up;
 async function down(queryInterface) {

@@ -31,14 +31,11 @@ export class EmployeeController {
   }
 
   static async getUserEmployeeRecord(req: Request, res: Response) {
-    const search = req.user?.email;
-
-    if (!search) {
-      throw ApiError.badRequest('User email address not provided');
+    if (!req.user?.employeeRecord) {
+      throw ApiError.notFound('No employee record found for user');
     }
-    const employee = await EmployeeRepository.readWithNoCompanyMini({ rows: 1, page: 1, filters: { search } });
 
-    res.json(ApiResponse({ data: employee.rows[0], message: 'Employee fetched successfully' }));
+    res.json(ApiResponse({ data: req.user?.employeeRecord, message: 'Employee fetched successfully' }));
   }
 
   static async getEmployeePayrollRecords(req: Request, res: Response) {

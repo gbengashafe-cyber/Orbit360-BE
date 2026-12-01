@@ -9,14 +9,20 @@ declare module 'express-serve-static-core' {
     user?: {
       id: number;
       email: string;
-      jobRoleId: number;
-      role: string;
-      departmentId: number;
+      profileType: string;
+      permissionSet: string | null;
       permissions: string[];
-      employeeRecord?: { id: number; supervisorId: number; [key: string]: any };
+      employeeRecord?: {
+        id: number;
+        supervisorId: number | null;
+        jobRoleId: number;
+        departmentId: number;
+        [key: string]: any;
+      };
     };
     pagination: { page: number; rows: number };
     parsedQuery: ParsedQs;
+    parsedSearchQuery: string | undefined;
     validatedBody: { [key: string]: any };
   }
 }

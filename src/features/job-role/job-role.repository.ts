@@ -24,7 +24,15 @@ class JobRoleRepository {
   };
 
   static readonly readById = async (id) => {
-    return JobRole.findByPk(id, { include: [{ model: JobRolePermissions }] });
+    return JobRole.findByPk(id, {
+      include: [
+        {
+          model: JobRolePermissions,
+          as: 'permissions',
+          include: [{ association: 'permissionDetails', attributes: ['code', 'description'] }],
+        },
+      ],
+    });
   };
 
   static readonly update = async (id, role: InferAttributes<JobRole>) => {

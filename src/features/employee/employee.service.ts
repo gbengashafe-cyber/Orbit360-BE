@@ -11,8 +11,8 @@ import { LoanType } from '../loans/loan-types/loan-types.model';
 import { Loan } from '../loans/loan.model';
 import { LoanRepository } from '../loans/loan.repository';
 import { calculatePayroll } from '../payroll/payroll.utils';
-import { UserRepository } from '../users/user.repository';
-import { userSchema } from '../users/user.validation';
+import { userRepository } from '../users/user.repository.provider';
+import { createUserSchema } from '../users/user.validator';
 import { EmployeeChangeRequest } from './employee-change-request.model';
 import { EmployeeDraft } from './employee-draft.model';
 import { Employee } from './employee.model';
@@ -100,8 +100,10 @@ export class EmployeeService {
       if (shouldUpdateExitDate) {
         payload = { ...payload, exitDate: new Date() };
         // Revoke user access
-        const employeeUserRecord = await UserRepository.readByEmail(employeeExistingData.email);
-        await UserRepository.update(employeeUserRecord?.id, { status: 'INACTIVE' }, { transaction: t });
+        const employeeUserRecord = await userRepository.readByEmployeeId(employeeId, t);
+        if (employeeUserRecord) {
+          await employeeUserRecord.update({ status: 'INACTIVE' }, { transaction: t });
+        }
       }
 
       const request = await EmployeeChangeRequest.create(
@@ -174,7 +176,7 @@ export class EmployeeService {
       await Employee.update(fieldsToUpdate, { where: { id: request.employeeId }, silent: true, transaction: t });
       const employee = await Employee.findByPk(request.employeeId, { transaction: t });
 
-      const employeeUserRecord = await UserRepository.readByEmail(employee?.email as string);
+      const employeeUserRecord = await userRepository.readByEmployeeId(request.employeeId, t);
       if (request.actionType === 'UPDATE' && employeeUserRecord) {
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { id, status, requestId, previousStatus, ...userFieldsToUpdate } = draft.get({ plain: true });
@@ -185,8 +187,6 @@ export class EmployeeService {
             firstName: userFieldsToUpdate.firstName,
             email: userFieldsToUpdate.email,
             lastName: userFieldsToUpdate.lastName,
-            jobRoleId: userFieldsToUpdate.jobRoleId,
-            departmentId: userFieldsToUpdate.departmentId,
           },
           { transaction: t },
         );
@@ -195,14 +195,15 @@ export class EmployeeService {
       if (request.actionType === 'CREATE' && employee?.shouldCreateUser) {
         shouldCreateUser = true;
 
-        const userValidatedDetails = userSchema.parse({ ...employee.get({ plain: true }), role: 'user' });
+        const userValidatedDetails = createUserSchema.parse({ ...employee.get({ plain: true }), profileType: 'EMPLOYEE' });
         const password = await AuthUtil.hashPassword(AuthUtil.generatePassword());
-        await UserRepository.create(
+        await userRepository.create(
           {
             ...userValidatedDetails,
             status: 'ACTIVE',
             password,
             profileImage: '',
+            employeeId: employee.id,
           },
           t,
         );
