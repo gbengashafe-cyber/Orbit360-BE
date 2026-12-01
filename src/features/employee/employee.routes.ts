@@ -10,7 +10,16 @@ router.use([validateAuthToken]);
 
 // Employee interactions
 router.get('/me', EmployeeController.getUserEmployeeRecord);
-router.get('/:id/payrolls', EmployeeController.getEmployeePayrollRecords);
+router.get(
+  '/:id/payrolls',
+  (req, res, next) => {
+    if (req.user?.employeeRecord?.id && String(req.user.employeeRecord.id) === req.params.id) {
+      return next();
+    }
+    return hasRequiredPermission('LIST_PAYROLLS')(req, res, next);
+  },
+  EmployeeController.getEmployeePayrollRecords,
+);
 router.get('/loans', EmployeeController.getLoanRecords);
 router.get('/training-requests', EmployeeController.getTrainingRequests);
 router.post('/loans', validateEmployeeLoanRequest, EmployeeController.createLoanRequest);
