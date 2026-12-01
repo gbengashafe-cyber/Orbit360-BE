@@ -13,7 +13,7 @@ router.param('employeeId', (req, res, next, val) => {
   next();
 });
 
-router.get('/', PayrollController.getAll);
+router.get('/', hasRequiredPermission('LIST_PAYROLLS'), PayrollController.getAll);
 router.get(
   '/employees/:employeeId',
   hasRequiredPermission('LIST_PAYROLLS', { allowAdmin: true }),
