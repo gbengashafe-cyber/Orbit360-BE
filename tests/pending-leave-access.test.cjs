@@ -16,6 +16,27 @@ const { AuthorizationRepository } = require('../src/pending-authorization/pendin
 const { AuthorizationService } = require('../src/pending-authorization/pending-authorization.service');
 const { EmployeeRepository } = require('../src/features/employee/employee.repository');
 const { Leave } = require('../src/features/leave/leave.model');
+const { LeaveController } = require('../src/features/leave/leave.controller');
+
+test('employee management leave reads return only the employee summary', async () => {
+  const queries = [];
+  const originalList = Leave.findAndCountAll;
+  const originalFind = Leave.findByPk;
+  Leave.findAndCountAll = async (query) => { queries.push(query); return { count: 0, rows: [] }; };
+  Leave.findByPk = async (_id, query) => { queries.push(query); return {}; };
+  const user = { permissions: ['MANAGE_EMPLOYEES'] };
+  const res = { json: () => {} };
+  try {
+    await LeaveController.getAll({ user, pagination: { page: 1, rows: 10 } }, res);
+    await LeaveController.getById({ user, params: { id: '1' } }, res);
+    for (const query of queries) {
+      assert.deepEqual(query.include[0].attributes, ['id', 'firstName', 'lastName', 'supervisorId']);
+    }
+  } finally {
+    Leave.findAndCountAll = originalList;
+    Leave.findByPk = originalFind;
+  }
+});
 
 test('pending leave details are scoped to the acting supervisor and employee data is limited', async () => {
   let query;
@@ -26,6 +47,11 @@ test('pending leave details are scoped to the acting supervisor and employee dat
   assert.deepEqual(query.include[0].where, { supervisorId: 7 });
   assert.deepEqual(query.include[0].attributes, ['id', 'firstName', 'lastName']);
   assert.equal(query.include[0].include, undefined);
+  await AuthorizationRepository.getPendingByModule({
+    moduleName: 'LEAVES', page: 1, rows: 10, userId: 2, userEmployeeId: 8, canManageEmployees: true,
+  });
+  assert.equal(query.include[0].where, undefined);
+  assert.deepEqual(query.include[0].attributes, ['id', 'firstName', 'lastName']);
 });
 
 test('the grouped approval dashboard does not load unrelated modules', async () => {

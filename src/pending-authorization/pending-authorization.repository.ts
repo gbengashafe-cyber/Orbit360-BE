@@ -237,7 +237,7 @@ export class AuthorizationRepository {
             {
               model: Employee,
               as: 'employee',
-              attributes: canManageEmployees ? { exclude: ['staffId', 'approvedBy'] } : ['id', 'firstName', 'lastName'],
+              attributes: ['id', 'firstName', 'lastName'],
               where: canManageEmployees ? undefined : { supervisorId: userEmployeeId },
               required: true,
             },

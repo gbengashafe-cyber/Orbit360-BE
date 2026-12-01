@@ -176,9 +176,7 @@ export class LeaveController {
         {
           model: Employee,
           as: 'employee',
-          attributes: leaveAccessService.canManageEmployees(req.user)
-            ? { exclude: ['staffId', 'approvedBy'] }
-            : ['id', 'firstName', 'lastName', 'supervisorId'],
+          attributes: ['id', 'firstName', 'lastName', 'supervisorId'],
           where: leaveAccessService.getEmployeeFilter(req.user),
           required: true,
         },
@@ -272,9 +270,7 @@ export class LeaveController {
         {
           model: Employee,
           as: 'employee',
-          attributes: leaveAccessService.canManageEmployees(req.user)
-            ? { exclude: ['staffId', 'approvedBy'] }
-            : ['id', 'firstName', 'lastName', 'supervisorId'],
+          attributes: ['id', 'firstName', 'lastName', 'supervisorId'],
           where: leaveAccessService.getEmployeeFilter(req.user),
           required: true,
         },
@@ -351,9 +347,7 @@ export class LeaveController {
         {
           model: Employee,
           as: 'employee',
-          attributes: leaveAccessService.canManageEmployees(req.user)
-            ? { exclude: ['staffId', 'approvedBy'] }
-            : ['id', 'firstName', 'lastName'],
+          attributes: ['id', 'firstName', 'lastName'],
         },
       ],
     });
