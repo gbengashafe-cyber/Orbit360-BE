@@ -9,7 +9,8 @@ const db = new Sequelize('mysql://test:test@localhost/test', { logging: false })
 const dbPath = require.resolve('../src/db/index.ts');
 require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: { db } };
 const { UserChangeRequestService } = require('../src/features/users/user-change-request.service');
-const { hashUserState } = require('../src/features/users/user-change-state');
+const { UserUtil } = require('../src/features/users/user.util');
+const hashUserState = UserUtil.hashUserState;
 
 const user = {
   firstName: 'Ada', lastName: 'Bello', email: 'ada@example.com', profileImage: null,
