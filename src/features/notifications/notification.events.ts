@@ -289,6 +289,65 @@ function movementEvent(event: string, task: boolean, message: string) {
     dedupeKey: (p) => event + ':' + p.recordId + ':' + p.occurrence,
   });
 }
+
+const revisedMovementPayload = z.strictObject({
+  recordId: id,
+  occurrence: id,
+  userId: id,
+  employeeId: id,
+  employeeName: z.string().trim().min(1).max(150).optional(),
+  previousCompanyName: z.string().trim().min(1).max(150).optional(),
+  newCompanyName: z.string().trim().min(1).max(150).optional(),
+  previousDepartmentName: z.string().trim().min(1).max(150).optional(),
+  newDepartmentName: z.string().trim().min(1).max(150).optional(),
+  effectiveDate: z.iso.date().optional(),
+  payrollPeriod: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+    .optional(),
+  employeeRecipient: z.boolean().default(false),
+});
+
+const employeeSbuReassignedPayload = z.strictObject({
+  recordId: id,
+  userId: id,
+  employeeName: z.string().trim().min(1).max(150),
+  previousCompanyName: z.string().trim().min(1).max(150),
+  newCompanyName: z.string().trim().min(1).max(150),
+  previousDepartmentName: z.string().trim().min(1).max(150).optional(),
+  newDepartmentName: z.string().trim().min(1).max(150).optional(),
+  effectiveDate: z.iso.date(),
+  payrollPeriod: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+});
+
+type RevisedMovementPayload = z.output<typeof revisedMovementPayload>;
+
+const assignment = (p: RevisedMovementPayload) => {
+  const from = [p.previousCompanyName, p.previousDepartmentName].filter(Boolean).join(' / ');
+  const to = [p.newCompanyName, p.newDepartmentName].filter(Boolean).join(' / ');
+  return from && to ? ` from ${from} to ${to}` : '';
+};
+
+function revisedMovementEvent(
+  event: string,
+  task: boolean,
+  title: (p: RevisedMovementPayload) => string,
+  message: (p: RevisedMovementPayload) => string,
+) {
+  return defineEvent({
+    category: 'STAFF_MOVEMENT',
+    audience: task ? 'ACTOR_QUEUE' : 'DIRECT',
+    schema: revisedMovementPayload,
+    maxRecipients: 1,
+    recipients: (p) => [{ kind: 'user', userId: p.userId }],
+    title,
+    message,
+    entity: (p) => ({ type: 'staff_movement', id: String(p.recordId) }),
+    metadata: (p) => ({ employeeRecipient: p.employeeRecipient, employeeId: p.employeeId }),
+    actorUserId: () => null,
+    dedupeKey: (p) => `${event}:${p.recordId}:${p.occurrence}`,
+  });
+}
 export const NOTIFICATION_EVENTS = {
   MOVEMENT_REVIEW_REQUIRED: movementEvent('MOVEMENT_REVIEW_REQUIRED', true, 'A staff movement request awaits your review.'),
   MOVEMENT_CORRECTION_REQUIRED: movementEvent(
@@ -297,6 +356,99 @@ export const NOTIFICATION_EVENTS = {
     'A staff movement request requires your attention.',
   ),
   MOVEMENT_OUTCOME: movementEvent('MOVEMENT_OUTCOME', false, 'A decision has been recorded on your staff movement request.'),
+  SUBMITTED: revisedMovementEvent(
+    'SUBMITTED',
+    true,
+    () => 'Staff movement authorization required',
+    () => 'A staff movement request is awaiting HR Officer authorization.',
+  ),
+  RESUBMITTED: revisedMovementEvent(
+    'RESUBMITTED',
+    true,
+    () => 'Staff movement resubmitted',
+    () => 'A resubmitted staff movement request is awaiting HR Officer authorization.',
+  ),
+  HR_OFFICER_AUTHORIZED: revisedMovementEvent(
+    'HR_OFFICER_AUTHORIZED',
+    true,
+    () => 'Staff movement authorization required',
+    () => 'A staff movement request is awaiting HR Manager authorization.',
+  ),
+  HR_MANAGER_AUTHORIZED: revisedMovementEvent(
+    'HR_MANAGER_AUTHORIZED',
+    true,
+    () => 'Staff movement acceptance required',
+    () => 'A staff movement request is awaiting your acceptance.',
+  ),
+  RETURNED: revisedMovementEvent(
+    'RETURNED',
+    false,
+    () => 'Staff movement returned',
+    () => 'Your staff movement request was returned for correction.',
+  ),
+  ACCEPTED: revisedMovementEvent(
+    'ACCEPTED',
+    false,
+    () => 'Staff movement accepted',
+    () => 'A staff movement request was accepted and is awaiting resumption.',
+  ),
+  DECLINED: revisedMovementEvent(
+    'DECLINED',
+    false,
+    () => 'Staff movement declined',
+    () => 'A receiving supervisor declined a staff movement request. It has returned to the initiator.',
+  ),
+  RESUMPTION_DATE_AUTHORIZED: revisedMovementEvent(
+    'RESUMPTION_DATE_AUTHORIZED',
+    false,
+    () => 'Resumption date authorized',
+    () => 'A revised resumption date was authorized for a staff movement request.',
+  ),
+  CANCELLED: revisedMovementEvent(
+    'CANCELLED',
+    false,
+    () => 'Staff movement cancelled',
+    () => 'A staff movement request was cancelled.',
+  ),
+  COMPLETED: revisedMovementEvent(
+    'COMPLETED',
+    false,
+    (p) => (p.employeeRecipient ? 'Your assignment was updated' : 'Staff movement completed'),
+    (p) =>
+      p.employeeRecipient
+        ? `Your organizational assignment was updated${assignment(p)}${p.effectiveDate ? ` effective ${formatNotificationDate(p.effectiveDate)}` : ''}.`
+        : `${p.employeeName ?? 'An employee'} completed a staff movement${assignment(p)}${p.effectiveDate ? ` effective ${formatNotificationDate(p.effectiveDate)}` : ''}.`,
+  ),
+  PAYROLL_ELIGIBILITY_REASSIGNED: revisedMovementEvent(
+    'PAYROLL_ELIGIBILITY_REASSIGNED',
+    false,
+    () => 'Payroll eligibility reassigned',
+    (p) =>
+      `${p.employeeName ?? 'An employee'} moved${assignment(p)}${p.effectiveDate ? ` effective ${formatNotificationDate(p.effectiveDate)}` : ''}${p.payrollPeriod ? `; destination payroll eligibility begins ${p.payrollPeriod}` : ''}.`,
+  ),
+  SUPERVISOR_APPROVALS_REASSIGNED: revisedMovementEvent(
+    'SUPERVISOR_APPROVALS_REASSIGNED',
+    true,
+    () => 'Pending approvals reassigned',
+    (p) => `Pending leave or training approvals for ${p.employeeName ?? 'an employee'} now require your review.`,
+  ),
+  EMPLOYEE_SBU_REASSIGNED: defineEvent({
+    category: 'EMPLOYEE_MANAGEMENT',
+    audience: 'DIRECT',
+    schema: employeeSbuReassignedPayload,
+    maxRecipients: 1,
+    recipients: (p) => [{ kind: 'user', userId: p.userId }],
+    title: () => 'Employee SBU reassigned',
+    message: (p) => {
+      const departments =
+        p.previousDepartmentName && p.newDepartmentName ? ` (${p.previousDepartmentName} to ${p.newDepartmentName})` : '';
+      return `${p.employeeName} moved from ${p.previousCompanyName} to ${p.newCompanyName}${departments} effective ${formatNotificationDate(p.effectiveDate)}; destination payroll eligibility begins ${p.payrollPeriod}.`;
+    },
+    entity: (p) => ({ type: 'employee_request', id: String(p.recordId) }),
+    metadata: (p) => ({ effectiveDate: p.effectiveDate, payrollPeriod: p.payrollPeriod }),
+    actorUserId: () => null,
+    dedupeKey: (p) => `EMPLOYEE_SBU_REASSIGNED:${p.recordId}`,
+  }),
   TRAINING_SUPERVISOR_REVIEW: workflowEvent(
     'TRAINING_SUPERVISOR_REVIEW',
     'TRAINING',

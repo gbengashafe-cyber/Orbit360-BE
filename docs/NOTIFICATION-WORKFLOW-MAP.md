@@ -1,5 +1,7 @@
 # ORBIT 360 Notification Workflow Map
 
+**Revision 5 update (1 Dec 2026):** the discovery-only gaps retained below are historical. Approved reviewer delivery is implemented for Leave, Loans, Training, Exit, Complaints, Employee Management, Recruitment, Payroll, Documents and Onboarding. Staff Movement now dispatches its revised matrix after commit with explicit HR scope, sequential stages, employee-final-only privacy, pending supervisor-approval reassignment and per-revision dedupe. Actual module coverage, destinations and live evidence are in [Revision 5](STAFF-MOVEMENT-REVISION-5.md). No unapproved payslip, performance, reminder or external-channel event was added.
+
 **Implementation update:** HR review requires `PENDING_HR_REVIEW` and the HR form no longer enables review while supervisor approval is pending. Role-based delivery is implemented through persisted-supervisor or bounded existing-permission resolution. The early duplicate-toast discovery remains historical and is superseded by the later frontend suppression.
 
 ## Staff Movement request lifecycle

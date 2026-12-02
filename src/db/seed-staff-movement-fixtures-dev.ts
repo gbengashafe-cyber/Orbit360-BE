@@ -77,6 +77,9 @@ async function main() {
       await q(`DELETE FROM refresh_tokens WHERE user_id IN (${users})`);
       await q(`DELETE FROM payrolls WHERE employee_id IN (${emps}) OR company_id IN (:companies)`);
       await q('DELETE FROM payroll_batches WHERE company_id IN (:companies)');
+      await q(`DELETE FROM training_requests WHERE employee_id IN (${emps})`);
+      await q(`DELETE FROM leaves WHERE employee_id IN (${emps})`);
+      await q(`DELETE FROM leave_balances WHERE employee_id IN (${emps})`);
       await q(`UPDATE employees SET supervisor_id = NULL WHERE email IN (:emails)`);
       await q('DELETE FROM employees WHERE email IN (:emails)');
       const accounts = await User.findAll({ where: { email: { [Op.in]: r.emails } }, attributes: ['id'], ...opt });

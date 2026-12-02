@@ -1,5 +1,7 @@
 # Role-based workflow notifications — implementation plan
 
+**Completion update (1 Dec 2026):** approved role-based delivery is implemented and verified. Revision 5 added revised Staff Movement delivery and authorized Employee Management SBU-reassignment notices without replacing the shared resolver or adding broadcast. Live A–H evidence and remaining proposals are in [STAFF-MOVEMENT-REVISION-5.md](STAFF-MOVEMENT-REVISION-5.md). Pre-implementation rows below that say “No Notification Center integration” are retained as discovery history and are superseded for shipped modules listed in that result.
+
 ## Implementation progress — role-notification delivery
 
 The product owner approved role-notification decisions D1–D5 in the implementation brief: sequential training approval; named or eligible permission-scoped reviewers with maker/checker exclusions; generic confidential reviewer complaint alerts; workflow-specific categories; and best-effort delivery with occurrence-aware deduplication. These are separate from the existing employee-notification D1–D7 in `NOTIFICATIONS.md`.

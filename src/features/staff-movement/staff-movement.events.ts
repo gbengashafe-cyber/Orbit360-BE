@@ -43,7 +43,7 @@ const today = () =>
     new Date(),
   );
 
-async function userFor(employeeId: number | null, transaction: Transaction) {
+export async function userForEmployee(employeeId: number | null, transaction: Transaction) {
   if (!employeeId) return null;
   const employee = await Employee.findByPk(employeeId, { attributes: ['email'], transaction });
   if (!employee) return null;
@@ -88,13 +88,13 @@ export async function scopedHrUsers(authority: HrAuthority, companies: number[],
 
 /** Resolves recipients for an event. Conflicted HR users and the subject are never internal recipients. */
 export async function resolveRecipients(event: MovementEvent, ctx: EventContext, transaction: Transaction) {
-  const subjectUser = await userFor(ctx.subjectEmployeeId, transaction);
-  const receiverUser = await userFor(ctx.receiverEmployeeId, transaction);
+  const subjectUser = await userForEmployee(ctx.subjectEmployeeId, transaction);
+  const receiverUser = await userForEmployee(ctx.receiverEmployeeId, transaction);
   const conflicted = new Set([
     ctx.makerUserId,
     subjectUser,
     receiverUser,
-    await userFor(ctx.currentSupervisorEmployeeId, transaction),
+    await userForEmployee(ctx.currentSupervisorEmployeeId, transaction),
   ]);
   const recipients = new Set<number>();
   for (const audience of MOVEMENT_EVENT_AUDIENCE[event] as readonly string[]) {

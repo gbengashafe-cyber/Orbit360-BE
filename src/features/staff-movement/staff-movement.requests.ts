@@ -32,6 +32,8 @@ import { actorContext, ActorContext, assertNoPendingAmendment, covers } from './
 import { persistMovementTransition } from './staff-movement.transitions';
 import { completeMovement } from './staff-movement.completion';
 import { currentPayPeriod } from '../payroll/payroll-transfer.guard';
+import { MovementEvent } from './staff-movement.events';
+import { isNotifiableMovementEvent, scheduleMovementNotifications } from './staff-movement.notifications';
 
 const OFFICER_STAGE: MovementState = 'PENDING_HR_OFFICER_AUTHORIZATION';
 const MANAGER_STAGE: MovementState = 'PENDING_HR_MANAGER_AUTHORIZATION';
@@ -328,9 +330,9 @@ export async function applyCommand(userId: number, requestId: number, body: unkn
     if (input.form && input.action !== 'EDIT') throw ApiError.badRequest('Save the form before taking a workflow action');
     const me = ctx.actor;
     let to = c.state;
-    let event: string;
+    let event: MovementEvent;
     let categoryId: number | undefined;
-    let events: string[] | undefined;
+    let events: MovementEvent[] | undefined;
     let payrollPeriod: string | null | undefined;
     switch (input.action) {
       case 'EDIT': {
@@ -479,8 +481,26 @@ export async function applyCommand(userId: number, requestId: number, body: unkn
       categoryId,
       audit: { action: input.action, cycle: c.route.cycle, event, ...(events ? { events, payrollPeriod } : {}) },
     });
-    // Revision 5 subscribes to the recorded `event`; no notifications are dispatched for revised requests yet,
-    // and the subject employee is never a stage recipient (D9).
+    const recordedEvents = (events ?? [event]) as MovementEvent[];
+    const notificationEvents = recordedEvents.filter(isNotifiableMovementEvent);
+    if (notificationEvents.length) {
+      await scheduleMovementNotifications(tx, notificationEvents, {
+        recordId: c.id,
+        occurrence: result.revision,
+        context: {
+          companies: c.companies,
+          makerUserId: c.maker,
+          subjectEmployeeId: c.subject,
+          receiverEmployeeId: Number(c.detail.get('receivingSupervisorId')) || null,
+          currentSupervisorEmployeeId: Number(c.detail.get('currentSupervisorId')) || null,
+          handedOff: Boolean(c.route.handedOffTo?.length),
+        },
+        effectiveDate: input.actualResumptionDate ?? String(c.request.get('effectiveDate') ?? ''),
+        payrollPeriod,
+        previousDepartmentId: Number(c.detail.get('currentDepartmentId')) || null,
+        newDepartmentId: Number(c.detail.get('proposedDepartmentId')) || null,
+      });
+    }
     return { id: c.id, reference: c.detail.get('reference') ?? null, statusLabel: STATUS_LABELS[result.status], ...result };
   });
 }

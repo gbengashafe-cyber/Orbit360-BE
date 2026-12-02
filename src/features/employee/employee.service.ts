@@ -21,6 +21,7 @@ import { EmployeeChangeRequest } from './employee-change-request.model';
 import { EmployeeDraft } from './employee-draft.model';
 import { Employee } from './employee.model';
 import { EmployeeRepository, ReadAllPropsWithNoCompany } from './employee.repository';
+import { scheduleEmployeeSbuReassignmentNotification } from './employee-sbu.notifications';
 
 export class EmployeeService {
   static readonly getDirectory = async ({ page, rows, filters }: ReadAllPropsWithNoCompany) => {
@@ -211,15 +212,17 @@ export class EmployeeService {
         request.actionType === 'UPDATE'
           ? await Employee.findByPk(request.employeeId, { transaction: t, lock: t.LOCK.UPDATE })
           : null;
+      let sbuPayrollPeriod: string | null = null;
       if (before && fieldsToUpdate.companyId != null && Number(fieldsToUpdate.companyId) !== before.companyId) {
         if (!lockedCompanies.includes(before.companyId) || !lockedCompanies.includes(Number(fieldsToUpdate.companyId)))
           throw ApiError.conflict('The employee record changed while this approval was processed. Please retry.');
+        sbuPayrollPeriod = await nextUnpaidPeriod(before.id, t);
         await assertPayrollSafeTransfer(
           {
             employeeId: before.id,
             fromCompanyId: before.companyId,
             toCompanyId: Number(fieldsToUpdate.companyId),
-            period: await nextUnpaidPeriod(before.id, t),
+            period: sbuPayrollPeriod,
           },
           t,
         );
@@ -247,6 +250,19 @@ export class EmployeeService {
           },
           t,
         );
+      if (before && sbuPayrollPeriod) {
+        const effectiveDate = new Date().toISOString().slice(0, 10);
+        await scheduleEmployeeSbuReassignmentNotification(t, {
+          requestId,
+          employeeName: `${before.firstName} ${before.lastName}`.trim(),
+          previousCompanyId: before.companyId,
+          newCompanyId: Number(fieldsToUpdate.companyId),
+          previousDepartmentId: before.departmentId ?? null,
+          newDepartmentId: (fieldsToUpdate.departmentId as number | undefined) ?? before.departmentId ?? null,
+          effectiveDate,
+          payrollPeriod: sbuPayrollPeriod,
+        });
+      }
       const employee = await Employee.findByPk(request.employeeId, { transaction: t });
 
       const employeeUserRecord = await UserRepository.readByEmail(employee?.email as string);

@@ -1,5 +1,7 @@
 # ORBIT 360 Notification Center
 
+**Revision 5 completion (1 Dec 2026):** Notification Center completion and Staff Movement delivery are implemented and live-verified. See [STAFF-MOVEMENT-REVISION-5.md](STAFF-MOVEMENT-REVISION-5.md) for the recipient matrix, module audit, A–H evidence and limitations. The feed supports recipient-scoped title/message search (maximum 100 characters) and both read/unread actions. Acceptance used the actual frontend, backend and MySQL with isolated Edge profiles; no mocked response or personal browser session was used.
+
 **Role-based expansion status:** the approved reviewer expansion is implemented. Workflow task notifications now address the requester’s persisted supervisor when there is one, otherwise active employee-linked accounts with the existing required permission. Missing, inactive, suspended, ambiguous, out-of-scope, and maker/checker-ineligible recipients are skipped. The system uses best-effort after-commit delivery where the workflow has a transaction. See [role-based plan](ROLE-BASED-NOTIFICATIONS-PLAN.md) for the coverage and remaining verification limits.
 
 Performance and appraisal notifications remain deferred. A focused local check found no global or route-level authentication before the performance router, and an unauthenticated request reached a mocked goal lookup. See the plan for the verification limitation and separate remediation item.
@@ -57,7 +59,7 @@ The original event definitions were established in Phase 2; Phase 4 adds Exit ev
 | `PAYROLL` | Batch/override authorization and maker outcomes |
 | `DOCUMENTS` | Document or folder deletion authorization and requester outcomes |
 | `ONBOARDING` | Onboarding review and employee outcomes |
-| `STAFF_MOVEMENT` | Request workflow: MOVEMENT_REVIEW_REQUIRED, MOVEMENT_CORRECTION_REQUIRED, MOVEMENT_OUTCOME |
+| `STAFF_MOVEMENT` | `SUBMITTED`, `RESUBMITTED`, `HR_OFFICER_AUTHORIZED`, `HR_MANAGER_AUTHORIZED`, `RETURNED`, `ACCEPTED`, `DECLINED`, `RESUMPTION_DATE_AUTHORIZED`, `CANCELLED`, `COMPLETED`, `PAYROLL_ELIGIBILITY_REASSIGNED`, `SUPERVISOR_APPROVALS_REASSIGNED` |
 | `GENERAL` | `GENERAL_NOTIFICATION` |
 
 The Phase 2 categories remain intact. `COMPLAINT` retains its approved identity and category decision (D3). The expansion adds workflow-specific categories without renaming or removing existing values. `ACTOR_QUEUE` now represents bounded, eligible reviewer recipients. `BROADCAST` remains unavailable.
@@ -162,7 +164,7 @@ Every route uses the existing authentication middleware. Queries and updates are
 
 | Method and path | Purpose |
 | --- | --- |
-| `GET /api/v1/notifications` | Cursor-paginated feed. Supports category, read status, inclusive Africa/Lagos date range, sort order, cursor, and page size (default 20, maximum 50). |
+| `GET /api/v1/notifications` | Cursor-paginated feed. Supports case-insensitive title/message search, category, read status, inclusive Africa/Lagos date range, sort order, cursor, and page size (default 20, maximum 50). |
 | `GET /api/v1/notifications/unread-count` | Live unread total and counts for every category, counting only in-app-enabled rows. |
 | `PATCH /api/v1/notifications/read-all` | Mark the caller's unread notifications as read, optionally by category. |
 | `PATCH /api/v1/notifications/:id/read` | Mark one of the caller's notifications as read. |

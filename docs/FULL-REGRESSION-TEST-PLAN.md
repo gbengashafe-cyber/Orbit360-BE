@@ -2,6 +2,8 @@
 
 Status: in progress. A build or mocked test does not establish an end-to-end pass. Each row is a test case; record evidence, defects and retests as testing progresses. Untested cases are Not Run; Blocked requires a specific obstacle. Use local isolated records and retain existing data. Avoid external email and destructive actions.
 
+**Revision 5 checkpoint (1 Dec 2026):** full backend regression passed 213/213 tests (26 suites) against local MySQL; backend TypeScript, frontend production build, 7 relevant frontend tests, focused changed-file lint, both whitespace checks and live A–H passed. Full frontend lint remains exactly the Revision 4 baseline at 123 errors/22 warnings. This checkpoint does not mark unrelated rows below as exercised or begin Revision 6.
+
 Scope sources: frontend `src/pages/index.jsx`, `src/api/apiRoutes.js`, backend `src/app.ts`, mounted feature `*.routes.ts`, `NOTIFICATIONS.md`, `NOTIFICATION-WORKFLOW-MAP.md`, and `ROLE-BASED-NOTIFICATIONS-PLAN.md`. Route files under `src/features/job-application/` are not mounted by the current `app.ts`; verify before treating them as active. Roles derive from authenticated employee relationships and job-role permissions, not job titles alone.
 
 For every applicable case verify permitted and denied roles, validation, API method/payload/status/response, persisted state, reload, error/empty/loading behavior, notification recipient/content/unread/read/link/preferences/deduplication, and privacy. Exercise approval and rejection using distinct isolated requests. Never modify or delete existing business records.
@@ -17,7 +19,7 @@ For every applicable case verify permitted and denied roles, validation, API met
 | 07 | Complaints / employee, HR, authorizer | Submit and review confidentially, authorize/reject, preserve anonymity | Not exercised end-to-end | Not Run |
 | 08 | Documents / employee, HR, authorizer | Scoped list/download, management and deletion authorization | Not exercised | Not Run |
 | 09 | Payslips / employee and HR | Own payslips and authorized HR views | Not exercised | Not Run |
-| 10 | Notifications / all | Feed, unread, read, preferences, polling, links and duplicate suppression | Not exercised end-to-end | Not Run |
+| 10 | Notifications / all | Feed, unread, read, preferences, polling, links and duplicate suppression | 1 Dec Rev 5: isolated-Edge live A/B/H passed against actual FE/BE/MySQL: bell/dropdown, search/category/status, read/unread/mark-all persistence, preferences, mobile, account isolation, polling acknowledgement and matching training-toast suppression. Staff Movement C–G and representative Leave/Loan/Training/Exit/Complaint delivery passed. | Pass |
 | 11 | HR dashboard / HR | Authorized analytics and denial for others | Not exercised | Not Run |
 | 12 | Employee management / maker and checker | Create/edit, authorize/reject; maker exclusion | Not exercised | Not Run |
 | 13 | HR loans / reviewer and authorizer | List, review, decision, return and authorization | Not exercised | Not Run |

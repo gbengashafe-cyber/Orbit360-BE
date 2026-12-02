@@ -1,5 +1,7 @@
 # ORBIT 360 project backlog
 
+**Revision 5 update (1 Dec 2026):** Notification Center completion and Staff Movement notification delivery are implemented. Isolated-Edge live scenarios A–H passed against the real frontend, backend and MySQL; focused real-MySQL tests, TypeScript, production build, targeted lint/tests and whitespace checks passed. Revision 6 remains pending and Staff Movement is not marked complete. Evidence: [STAFF-MOVEMENT-REVISION-5.md](STAFF-MOVEMENT-REVISION-5.md).
+
 Canonical backlog for both repositories. Evidence is a source-code/documentation review, not proof of end-to-end operation. Update status, tasks, dependencies, blockers, decisions and verification as work proceeds. Do not mark a feature complete without appropriate verification. Read the relevant feature specification before planning; where none exists, identify the missing specification and obtain decisions before implementing.
 
 Statuses: **Completed**, **Partially implemented**, **Pending**, **Blocked**, **Requires product decision**, **Requires verification**. Priorities below are proposed sequencing, not approved scope. Product decisions and permissions remain unchanged.
@@ -8,7 +10,7 @@ Full regression is tracked in [FULL-REGRESSION-TEST-PLAN.md](FULL-REGRESSION-TES
 
 ## Notification Center and workflow recipients
 
-**Status:** Partially implemented. **Priority:** High. **Dependencies:** representative role-browser verification and migration verification in other environments. **Documentation:** [NOTIFICATIONS.md](NOTIFICATIONS.md), [workflow map](NOTIFICATION-WORKFLOW-MAP.md), [role-based notifications plan](ROLE-BASED-NOTIFICATIONS-PLAN.md).
+**Status:** Completed for the approved in-app scope; external environments still require migration/configuration verification. **Priority:** High. **Documentation:** [NOTIFICATIONS.md](NOTIFICATIONS.md), [workflow map](NOTIFICATION-WORKFLOW-MAP.md), [role-based notifications plan](ROLE-BASED-NOTIFICATIONS-PLAN.md), [Revision 5 result](STAFF-MOVEMENT-REVISION-5.md).
 
 Product has approved the role-notification D1–D5. Training HR-stage enforcement, reviewer event delivery, new categories, workflow occurrence dedupe, and focused tests are implemented. Cross-role browser verification remains outstanding. The performance authorization concern remains separately scoped and is not part of these notification integrations.
 
@@ -22,7 +24,7 @@ Implemented: central registry, service and recipient resolution; owner-facing le
 - [x] Resolve recipients from a persisted supervisor or active existing-permission queue, with maker/checker and account eligibility exclusions.
 - [x] Preserve after-commit dispatch, preferences, polling acknowledgement, self-toast suppression, and complaint confidentiality.
 - [x] Apply `20261126120000-extend-workflow-notification-categories.cjs` and `20261126120100-onboarding-decision-version.cjs` to local development with explicit approval.
-- [ ] Complete representative browser delivery checks with supervisor, HR Officer, HR Manager and requester accounts.
+- [x] Complete representative browser delivery checks with supervisor, HR Officer, HR Manager and requester accounts.
 
 **Product decisions:** no durable notification outbox is documented. Background/offline reliability work and any future category or recipient changes need separate approval.
 

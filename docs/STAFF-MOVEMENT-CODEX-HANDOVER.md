@@ -1,12 +1,10 @@
-# Staff Movement: Codex handover (after Revision 4)
+# Staff Movement: Codex handover (after Revision 5)
 
 **Updated:** 1 Dec 2026. **Branch:** `amelia/phase-2` in both repositories.
 
-**Status:** the backend workflow and revised frontend are implemented end to end (Revisions 2–4) and verified against local MySQL. Revision 4 live acceptance was approved on 1 Dec 2026. **Staff Movement is not complete.** Still to do:
-- **Revision 5:** notification delivery, alongside Notification Center completion. Owner: **Claude Code**.
-- **Revision 6:** remaining release regression and product-owner acceptance. Owner: **Codex**.
+**Status:** Revisions 2–5 are implemented and verified against the actual local frontend, backend and MySQL. Revision 5 Notification Center and Staff Movement scenarios A–H passed on 1 Dec 2026. **Staff Movement is not complete** because Revision 6 release regression and product-owner acceptance remain. Codex owns Revision 6; the developer handles all staging, commits and pushes. See [Revision 5](STAFF-MOVEMENT-REVISION-5.md).
 
-The revised frontend is compatible with the Revision 2–3 API. Do not recreate the Revision 4 implementation plan or repeat browser-tool discovery; use the approved implementation and Playwright Core workflow below.
+Do not recreate approved implementation plans or repeat browser-tool discovery. Reuse the tracked Playwright Core scripts and installed-Edge isolated-profile workflow below.
 
 **Read first:**
 - [revision plan](STAFF-MOVEMENT-REVISION-PLAN.md) (§12 has decisions D1–D26)
@@ -166,7 +164,7 @@ Separation of duties:
 - Seeds grant `REVIEW_STAFF_MOVEMENT` to the HR Officer role, `APPROVE_STAFF_MOVEMENT` to the HR Manager role and `SUPERVISE_EMPLOYEES` to the supervisor role ("Head - Customer Care").
 - **Local:** these grants and explicit per-SBU HR scope for `test-hr@gmail.com` and `test-hr-manager@gmail.com` are applied (approved) by `npm run seed:staff-movement:test-access`.
 
-## 7. Notification contract (Revision 5)
+## 7. Notification contract (Revision 5 — implemented)
 
 `src/features/staff-movement/staff-movement.events.ts` defines:
 - `MOVEMENT_EVENT_AUDIENCE`, the event-to-audience map;
@@ -188,7 +186,7 @@ Each transition's audit row records `changes.event`. Completion also records `ch
 | PAYROLL_ELIGIBILITY_REASSIGNED (cross-SBU) | In-scope HR Officers and Managers. Payload: employee, origin and destination SBU, previous and new department, effective date, payroll period |
 | SUPERVISOR_APPROVALS_REASSIGNED | The new supervisor, when pending leave or training approvals exist |
 
-**Revision 5 must:**
+**Revision 5 implementation:**
 - add the event types to `notification.events.ts` under the existing `STAFF_MOVEMENT` category;
 - dispatch with `NotificationService.notifyAfterCommit`, deduplicated by `event:recordId:revision`;
 - keep messages to ids and names only (no reasons or comments);

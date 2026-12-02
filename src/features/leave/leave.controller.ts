@@ -278,6 +278,11 @@ export class LeaveController {
     if (!leave) {
       throw ApiError.notFound('Leave request not found');
     }
+    const employeeId = req.user?.employeeRecord?.id;
+    const subject = await Employee.findByPk(leave.employeeId, { attributes: ['supervisorId'] });
+    if (employeeId !== leave.employeeId && employeeId !== subject?.supervisorId) {
+      throw ApiError.notFound('Leave request not found');
+    }
 
     res.json(ApiResponse({ data: leave }));
   }

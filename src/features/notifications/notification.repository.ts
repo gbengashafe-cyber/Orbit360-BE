@@ -10,6 +10,7 @@ export type NotificationSort = 'asc' | 'desc';
 
 export type NotificationFeedFilters = {
   category?: NotificationCategory;
+  search?: string;
   status: NotificationReadStatus;
   dateFrom?: string; // YYYY-MM-DD, inclusive, Africa/Lagos calendar day
   dateTo?: string; // YYYY-MM-DD, inclusive, Africa/Lagos calendar day
@@ -22,6 +23,11 @@ const buildFilterWhere = (recipientUserId: number, filters: Omit<NotificationFee
   const conditions: WhereOptions<Notification>[] = [{ recipientUserId }, { inAppEnabled: true }];
 
   if (filters.category) conditions.push({ category: filters.category });
+  if (filters.search) {
+    conditions.push({
+      [Op.or]: [{ title: { [Op.substring]: filters.search } }, { message: { [Op.substring]: filters.search } }],
+    });
+  }
   if (filters.status === 'unread') conditions.push({ readAt: { [Op.is]: null } });
   if (filters.status === 'read') conditions.push({ readAt: { [Op.not]: null } });
   if (filters.dateFrom) conditions.push({ createdAt: { [Op.gte]: startOfLocalDayUtc(filters.dateFrom) } });

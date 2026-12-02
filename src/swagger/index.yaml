@@ -3482,6 +3482,12 @@ paths:
         Notifications that arrive while the user scrolls do not shift pages already loaded.
         `dateFrom` / `dateTo` are inclusive calendar days in Africa/Lagos.
       parameters:
+        - name: search
+          in: query
+          description: Case-insensitive substring search across notification title and message.
+          schema:
+            type: string
+            maxLength: 100
         - name: category
           in: query
           schema:

@@ -3,6 +3,7 @@ import z from 'zod';
 import { ApiError } from '../../utils/api-error';
 import { ApiResponse } from '../../utils/api-response';
 import { TrainingRequestService } from './training-request.service';
+import { Employee } from '../employee/employee.model';
 
 const trainingRequestReviewSchema = z
   .object({
@@ -54,6 +55,15 @@ export class TrainingRequestController {
     const { id } = req.params;
 
     const request = await TrainingRequestService.getRequestById(id);
+    const subject = await Employee.findByPk(request.employeeId, { attributes: ['supervisorId'] });
+    const employeeId = req.user?.employeeRecord?.id;
+    const permissions = req.user?.permissions ?? [];
+    const canRead =
+      employeeId === request.employeeId ||
+      employeeId === subject?.supervisorId ||
+      permissions.includes('MANAGE_TRAINING_REQUESTS') ||
+      permissions.includes('APPROVE_TRAINING_REQUESTS');
+    if (!canRead) throw ApiError.notFound('Training request not found');
 
     return res.json(
       ApiResponse({

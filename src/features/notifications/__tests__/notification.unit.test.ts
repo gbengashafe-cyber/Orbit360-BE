@@ -189,6 +189,32 @@ describe('event registry', () => {
     assert.deepEqual(definition.entity(data), { type: 'loan', id: '77' });
   });
 
+  it('registers revised Staff Movement events with per-cycle deduplication and private employee completion routing data', () => {
+    const payload = {
+      recordId: 42,
+      occurrence: 7,
+      userId: 11,
+      employeeId: 12,
+      employeeName: 'Ada Obi',
+      previousCompanyName: 'SBU A',
+      newCompanyName: 'SBU B',
+      previousDepartmentName: 'Operations',
+      newDepartmentName: 'Finance',
+      effectiveDate: '2026-12-02',
+      employeeRecipient: true,
+    };
+    const { definition, data, message } = render('COMPLETED', payload);
+    assert.equal(definition.category, 'STAFF_MOVEMENT');
+    assert.equal(definition.dedupeKey(data), 'COMPLETED:42:7');
+    assert.deepEqual(definition.recipients(data), [{ kind: 'user', userId: 11 }]);
+    assert.deepEqual(definition.metadata(data), { employeeRecipient: true, employeeId: 12 });
+    assert.match(message, /^Your organizational assignment was updated/);
+
+    const nextCycle = definition.schema.parse({ ...payload, occurrence: 8 });
+    assert.equal(definition.dedupeKey(nextCycle), 'COMPLETED:42:8');
+    assert.equal(definition.schema.safeParse({ ...payload, internalReason: 'secret' }).success, false);
+  });
+
   it('accepts UUID training request IDs and uses them in entity and dedupe keys', () => {
     const definition = getNotificationEvent('TRAINING_APPROVED');
     assert.ok(definition);

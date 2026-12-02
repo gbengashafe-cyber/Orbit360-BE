@@ -501,12 +501,25 @@ test('legacy configuration is frozen and HR scope grants are administered explic
   await assert.rejects(listRequests(p.unscoped.user, { view: 'accessible' }), { code: 403 });
 });
 
-test('no Staff Movement notifications are dispatched for revised requests, and never to the employee', async () => {
-  const movement = notified.filter((args) => String((args as unknown[])[0]).startsWith('MOVEMENT_'));
-  assert.equal(movement.length, 0);
+test('Revision 5 dispatches scoped Staff Movement events and never sends internal stages to the employee', async () => {
+  await new Promise((resolve) => setImmediate(resolve));
+  const movement = notified.filter((args) =>
+    ['SUBMITTED', 'RESUBMITTED', 'HR_OFFICER_AUTHORIZED', 'HR_MANAGER_AUTHORIZED', 'RETURNED', 'CANCELLED'].includes(
+      String((args as unknown[])[0]),
+    ),
+  ) as [string, { userId: number; employeeId: number; occurrence: number }][];
+  assert.ok(movement.some(([event]) => event === 'SUBMITTED'));
+  assert.ok(movement.some(([event]) => event === 'HR_OFFICER_AUTHORIZED'));
+  assert.ok(movement.some(([event]) => event === 'HR_MANAGER_AUTHORIZED'));
+  assert.ok(movement.some(([event]) => event === 'RESUBMITTED'));
+  for (const [event, payload] of movement) {
+    const subjectUser = Object.values(p).find(({ employee }) => employee === payload.employeeId)?.user;
+    assert.notEqual(payload.userId, subjectUser, `${event} must not notify the subject employee`);
+    assert.ok(payload.occurrence > 0);
+  }
   const rows = await db.query<{ n: number }>(
     "SELECT COUNT(*) n FROM notifications WHERE entity_type = 'staff_movement' AND recipient_user_id IN (:users)",
     { replacements: { users: ids.users }, type: QueryTypes.SELECT },
   );
-  assert.equal(Number(rows[0].n), 0);
+  assert.equal(Number(rows[0].n), 0); // notify is mocked; persistence is covered by NotificationService integration tests.
 });

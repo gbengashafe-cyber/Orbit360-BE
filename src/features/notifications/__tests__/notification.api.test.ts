@@ -40,12 +40,16 @@ const insert = async (
     read = false,
     inAppEnabled = true,
     realtimeEnabled = false,
+    title,
+    message,
   }: {
     category?: NotificationCategory;
     createdAt?: Date;
     read?: boolean;
     inAppEnabled?: boolean;
     realtimeEnabled?: boolean;
+    title?: string;
+    message?: string;
   } = {},
 ) => {
   const row = await NotificationRepository.create({
@@ -53,8 +57,8 @@ const insert = async (
     category,
     eventType: 'TEST_EVENT',
     audience: 'DIRECT',
-    title: `${category} test`,
-    message: 'Test notification',
+    title: title ?? `${category} test`,
+    message: message ?? 'Test notification',
     dedupeKey: uniqueKey('api'),
     readAt: read ? new Date() : null,
     inAppEnabled,
@@ -302,6 +306,22 @@ describe('feed', () => {
     );
   });
 
+  it('searches the authenticated feed by title or message', async () => {
+    const titleMatch = await insert(alice, { title: 'Movement completed' });
+    const messageMatch = await insert(alice, { message: 'Payroll eligibility moved safely' });
+    await insert(alice, { title: 'Unrelated alert' });
+    await insert(bob, { title: 'Movement completed' });
+
+    assert.deepEqual(
+      (await call('GET', '?search=movement', alice)).body.data.map((n: { id: number }) => n.id),
+      [titleMatch],
+    );
+    assert.deepEqual(
+      (await call('GET', '?search=eligibility', alice)).body.data.map((n: { id: number }) => n.id),
+      [messageMatch],
+    );
+  });
+
   it('filters by read status', async () => {
     const unread = await insert(alice);
     const read = await insert(alice, { read: true });
@@ -339,6 +359,7 @@ describe('feed', () => {
     '?sort=sideways',
     '?rows=0',
     '?rows=abc',
+    `?search=${'A'.repeat(101)}`,
     '?dateFrom=2026-13-01',
     '?dateFrom=2026-02-31',
     '?dateFrom=2026-12-05&dateTo=2026-12-01',

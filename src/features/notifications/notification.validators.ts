@@ -22,6 +22,7 @@ const category = z.enum(NOTIFICATION_CATEGORIES, { message: `category must be on
 const feedQuerySchema = z
   .object({
     category: category.optional(),
+    search: z.string().trim().min(1).max(100).optional(),
     status: z.enum(['all', 'unread', 'read'], { message: 'status must be one of all, unread, read' }).default('all'),
     dateFrom: isoDate.optional(),
     dateTo: isoDate.optional(),
@@ -81,7 +82,7 @@ const pick = (query: Record<string, unknown>, keys: string[]) =>
 
 const validateFeedQuery = (req: Request, res: Response, next: NextFunction) => {
   const query = feedQuerySchema.parse(
-    pick(req.query as Record<string, unknown>, ['category', 'status', 'dateFrom', 'dateTo', 'sort', 'cursor', 'rows']),
+    pick(req.query as Record<string, unknown>, ['category', 'search', 'status', 'dateFrom', 'dateTo', 'sort', 'cursor', 'rows']),
   );
   const { cursor, rows, ...filters } = query;
   res.locals.feedQuery = {
