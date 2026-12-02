@@ -20,8 +20,9 @@ export class AuthorizationController {
     const permissions = req.user?.permissions || [];
     const userId = req.user?.id as number;
     const userEmployeeId = req.user?.employeeRecord?.id as number;
+    const isUserAdmin = req.user?.profileType === 'ADMIN' && req.user?.permissionSet === 'USER_ADMIN';
 
-    const data = await AuthorizationService.getBadgeCounts(permissions, userId, userEmployeeId);
+    const data = await AuthorizationService.getBadgeCounts(permissions, userId, userEmployeeId, isUserAdmin);
 
     return res.json(ApiResponse({ data }));
   };
@@ -32,12 +33,18 @@ export class AuthorizationController {
     const userId = req.user?.id as number;
     const userEmployeeId = req.user?.employeeRecord?.id as number;
     const canManageEmployees = !!req.user?.permissions?.includes('MANAGE_EMPLOYEES');
+    const isUserAdmin = req.user?.profileType === 'ADMIN' && req.user?.permissionSet === 'USER_ADMIN';
+    const isUserChanges = moduleName.toUpperCase() === 'USER CHANGES';
+
+    if (isUserChanges && !isUserAdmin) {
+      throw ApiError.forbidden('Only user administrators can review user change requests');
+    }
 
     if (moduleName.toUpperCase() === 'LEAVES' && !userEmployeeId && !canManageEmployees) {
       throw ApiError.forbidden('You do not have permission to access leave requests');
     }
 
-    if (!['LEAVES', 'TRAINING REQUESTS'].includes(moduleName.toLocaleUpperCase())) {
+    if (!isUserChanges && !['LEAVES', 'TRAINING REQUESTS'].includes(moduleName.toLocaleUpperCase())) {
       hasModuleApprovalPermission({ moduleName, req });
     }
 

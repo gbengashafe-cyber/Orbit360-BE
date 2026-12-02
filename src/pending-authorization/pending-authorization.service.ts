@@ -62,10 +62,16 @@ export class AuthorizationService {
     };
   };
 
-  static readonly getBadgeCounts = async (userPermissions: string[], userId: number, userEmployeeId: number) => {
+  static readonly getBadgeCounts = async (
+    userPermissions: string[],
+    userId: number,
+    userEmployeeId: number,
+    isUserAdmin = false,
+  ) => {
     const authorizedModules = userPermissions
       .filter((perm) => perm.startsWith('APPROVE_'))
       .map((perm) => perm.replace('APPROVE_', ''));
+    if (isUserAdmin) authorizedModules.push('USER_CHANGES');
 
     // If the user is a supervisor, add leaves module
     const supervisorSearch = userEmployeeId

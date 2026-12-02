@@ -1,0 +1,42 @@
+'use strict';
+
+require('ts-node/register/transpile-only');
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { Op, Sequelize } = require('sequelize');
+Object.assign(process.env, {
+  NODE_ENV: 'development', PORT: '3000', DB_NAME: 'test', DB_USER: 'test', DB_PASSWORD: 'test',
+  DB_HOST_NAME: 'localhost', DB_PORT: '3306', DB_TYPE: 'mysql', JWT_SECRET: 'test', TEST_PASSWORD: 'test',
+});
+const db = new Sequelize('mysql://test:test@localhost/test', { logging: false });
+const dbPath = require.resolve('../src/db/index.ts');
+require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: { db } };
+const { AuthorizationController } = require('../src/pending-authorization/pending-authorization.controller');
+const { AuthorizationService } = require('../src/pending-authorization/pending-authorization.service');
+const { AuthorizationRepository } = require('../src/pending-authorization/pending-authorization.repository');
+const { UserChangeRequest } = require('../src/features/users/user-change-request.model');
+
+test('only user administrators may access the user changes queue', async () => {
+  const req = { params: { moduleName: 'user changes' }, pagination: { page: 1, rows: 10 }, user: { id: 1, profileType: 'ADMIN', permissionSet: 'AUDIT', permissions: [] } };
+  await assert.rejects(AuthorizationController.getModulePending(req, { json: () => {} }), { code: 403 });
+});
+
+test('user change counts and pages exclude the current maker', async () => {
+  let countQuery;
+  let listQuery;
+  UserChangeRequest.count = async (query) => { countQuery = query; return 2; };
+  UserChangeRequest.findAndCountAll = async (query) => { listQuery = query; return { count: 2, rows: [] }; };
+  const result = await AuthorizationService.getBadgeCounts([], 7, undefined, true);
+  assert.deepEqual(result, { total: 2, breakdown: { 'user changes': 2 } });
+  assert.equal(countQuery.where.requestedBy[Op.ne], 7);
+  await AuthorizationRepository.getPendingByModule({ moduleName: 'user changes', userId: 7, page: 2, rows: 10, canManageEmployees: false });
+  assert.equal(listQuery.where.requestedBy[Op.ne], 7);
+  assert.equal(listQuery.where.requestStatus, 'PENDING_APPROVAL');
+  assert.equal(listQuery.offset, 10);
+  assert.deepEqual(listQuery.attributes.exclude, ['originalStateHash']);
+});
+
+test('non-administrators do not receive user change counts', async () => {
+  UserChangeRequest.count = async () => { throw new Error('User changes should not be queried'); };
+  assert.deepEqual(await AuthorizationService.getBadgeCounts([], 8, undefined, false), { total: 0, breakdown: {} });
+});

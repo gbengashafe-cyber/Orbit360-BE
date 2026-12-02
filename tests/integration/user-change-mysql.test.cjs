@@ -131,6 +131,16 @@ test('user changes, migrations, locking and audit events work on an empty MySQL 
         method: 'POST', headers, body: JSON.stringify({}),
       });
       const disableId = await create('INACTIVE');
+      const makerCounts = await (await send('/api/v1/pending-authorization/counts', { headers: makerHeaders })).json();
+      const checkerCounts = await (await send('/api/v1/pending-authorization/counts', { headers: checkerHeaders })).json();
+      assert.equal(makerCounts.data.breakdown['user changes'], 0);
+      assert.equal(checkerCounts.data.breakdown['user changes'], 1);
+      const checkerQueue = await send('/api/v1/pending-authorization/user%20changes?page=1&rows=10', { headers: checkerHeaders });
+      assert.equal(checkerQueue.status, 200);
+      assert.deepEqual((await checkerQueue.json()).data.map((item) => item.id), [disableId]);
+      const makerQueue = await send('/api/v1/pending-authorization/user%20changes?page=1&rows=10', { headers: makerHeaders });
+      assert.deepEqual((await makerQueue.json()).data, []);
+      assert.equal((await send('/api/v1/pending-authorization/user%20changes', { headers: oldEmployeeHeaders })).status, 403);
       assert.equal((await review(disableId, makerHeaders)).status, 403);
       assert.equal((await review(disableId, checkerHeaders)).status, 200);
       assert.equal((await send('/api/auth/me', { headers: oldEmployeeHeaders })).status, 401);
