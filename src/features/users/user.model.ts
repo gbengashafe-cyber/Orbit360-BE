@@ -22,6 +22,7 @@ export class User extends Model<InferAttributes<User>, InferCreationAttributes<U
   declare status: CreationOptional<(typeof userStatusOptions)[number]>;
   // Incremented when approved access changes invalidate existing access and refresh tokens.
   declare accessVersion: CreationOptional<number>;
+  declare failedLoginAttempts: CreationOptional<number>;
   declare lastLoginDate: CreationOptional<Date>;
   declare createdAt: CreationOptional<Date>;
   declare updatedAt: CreationOptional<Date | null>;
@@ -84,6 +85,7 @@ User.init(
       defaultValue: 'ACTIVE',
     },
     accessVersion: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, defaultValue: 0 },
+    failedLoginAttempts: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, defaultValue: 0 },
     lastLoginDate: {
       type: DataTypes.DATE,
     },

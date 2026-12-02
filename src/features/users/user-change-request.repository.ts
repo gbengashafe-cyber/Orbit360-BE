@@ -124,11 +124,13 @@ export class UserChangeRequestRepository implements IUserChangeRequestRepository
   }) => {
     const accessChanged =
       user.status !== request.status || user.profileType !== request.profileType || user.permissionSet !== request.permissionSet;
+    const reactivatingAccount = user.status !== 'ACTIVE' && request.status === 'ACTIVE';
     await user.update(
       {
         profileType: request.profileType,
         permissionSet: request.permissionSet,
         status: request.status,
+        ...(reactivatingAccount ? { failedLoginAttempts: 0 } : {}),
         ...(accessChanged ? { accessVersion: user.accessVersion + 1 } : {}),
       },
       { transaction },

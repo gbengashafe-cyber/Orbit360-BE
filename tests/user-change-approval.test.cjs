@@ -106,3 +106,15 @@ test('approved access changes invalidate existing token versions', async () => {
   await repository.approve({ user, request, checkerId: 2, comment: null, transaction: {} });
   assert.equal(calls[0].accessVersion, 5);
 });
+
+test('approved unlock resets failed attempts in the approval transaction', async () => {
+  const calls = [];
+  const transaction = {};
+  const user = { ...target, status: 'LOCKED', failedLoginAttempts: 5, accessVersion: 4, update: async (values, options) => calls.push({ values, options }) };
+  const request = { ...target, status: 'ACTIVE', update: async () => {} };
+  const repository = new UserChangeRequestRepository({}, {});
+  await repository.approve({ user, request, checkerId: 2, comment: null, transaction });
+  assert.equal(calls[0].values.failedLoginAttempts, 0);
+  assert.equal(calls[0].values.accessVersion, 5);
+  assert.equal(calls[0].options.transaction, transaction);
+});

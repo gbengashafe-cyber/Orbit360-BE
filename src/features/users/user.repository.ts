@@ -75,13 +75,6 @@ export class UserRepository implements IUserRepository {
     });
   };
 
-  readonly readByEmail = async (email: string) => {
-    return this.userModel.findOne({
-      attributes: ['id', 'email', 'status', 'profileType', 'permissionSet', 'accessVersion'],
-      where: { email },
-    });
-  };
-
   readonly readByEmployeeId = (employeeId: number, transaction?: Transaction) => {
     return this.userModel.findOne({ where: { employeeId }, transaction });
   };
