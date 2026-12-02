@@ -78,6 +78,8 @@ Implemented: backend cycle and appraisal create/update/submit/review routes. Emp
 
 ## Staff movement
 
+At the shared Notification Center checkpoint, Staff Movement has no dedicated implementation. Its dependencies include employee and position data, approver assignments and notification policy. The progress recorded below belongs to the separate Staff Movement development branch.
+
 **Status:** Phase 1 backend foundation complete and verified on local MySQL. **Priority:** Medium. See the [requirements](STAFF-MOVEMENT-REQUIREMENTS.md), [technical discovery](STAFF-MOVEMENT-TECHNICAL-DISCOVERY.md) and [implementation and migration record](STAFF-MOVEMENT-SPEC.md).
 
 - [x] Record approved D1?D9 and implement organizational configuration, effective-dated assignments and Staff Movement notification category.

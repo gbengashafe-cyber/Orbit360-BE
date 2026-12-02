@@ -10,6 +10,7 @@ import { LeaveBalanceService } from '../leave/leave-balance.service';
 import { LoanType } from '../loans/loan-types/loan-types.model';
 import { Loan } from '../loans/loan.model';
 import { LoanRepository } from '../loans/loan.repository';
+import { NotificationService } from '../notifications/notification.service';
 import { calculatePayroll } from '../payroll/payroll.utils';
 import { UserRepository } from '../users/user.repository';
 import { userSchema } from '../users/user.validation';
@@ -63,6 +64,11 @@ export class EmployeeService {
         { transaction: t },
       );
 
+      NotificationService.notifyAfterCommit(t, 'EMPLOYEE_MANAGEMENT_AUTHORIZATION', {
+        recordId: request.id,
+        employeeId: request.employeeId,
+        userId: makerId,
+      });
       return request.id;
     });
   };
@@ -124,6 +130,11 @@ export class EmployeeService {
         { transaction: t },
       );
 
+      NotificationService.notifyAfterCommit(t, 'EMPLOYEE_MANAGEMENT_AUTHORIZATION', {
+        recordId: request.id,
+        employeeId: request.employeeId,
+        userId: makerId,
+      });
       return request;
     });
   };
@@ -153,14 +164,19 @@ export class EmployeeService {
         throw ApiError.internalServerError('Unable to process the request. Kindly contact the system administrator');
       }
 
-      await request.update(
+      const [updated] = await EmployeeChangeRequest.update(
         {
           status: 'APPROVED',
           reviewedBy: checkerId,
           reviewerComment: reason || 'Approved by checker',
         },
-        { transaction: t },
+        { where: { id: requestId, status: 'PENDING_APPROVAL' }, transaction: t },
       );
+      if (updated !== 1) throw ApiError.conflict('Employee request already processed.');
+      NotificationService.notifyAfterCommit(t, 'EMPLOYEE_MANAGEMENT_APPROVED', {
+        recordId: requestId,
+        userId: request.requestedBy,
+      });
 
       employeeEmail = draft.email;
 
@@ -239,14 +255,19 @@ export class EmployeeService {
     }
 
     return await db.transaction(async (t) => {
-      await request.update(
+      const [updated] = await EmployeeChangeRequest.update(
         {
           status: 'REJECTED',
           reviewedBy: checkerId,
           reviewerComment: reason || 'Rejected by checker',
         },
-        { transaction: t },
+        { where: { id: requestId, status: 'PENDING_APPROVAL' }, transaction: t },
       );
+      if (updated !== 1) throw ApiError.conflict('Employee request already processed.');
+      NotificationService.notifyAfterCommit(t, 'EMPLOYEE_MANAGEMENT_REJECTED', {
+        recordId: requestId,
+        userId: request.requestedBy,
+      });
 
       const draft = await EmployeeDraft.findOne({ where: { requestId }, transaction: t });
 
@@ -308,6 +329,14 @@ export class EmployeeService {
         },
         { transaction },
       );
+
+      NotificationService.notifyAfterCommit(transaction, 'LOAN_APPLIED', {
+        loanId: loanRecord.id,
+        requesterEmployeeId: employeeId,
+        submittedAt: loanRecord.createdAt,
+        actorUserId: userId,
+      });
+      NotificationService.notifyAfterCommit(transaction, 'LOAN_REVIEW', { recordId: loanRecord.id, employeeId, userId });
 
       return loanRecord;
     });
@@ -442,7 +471,20 @@ export class EmployeeService {
       throw ApiError.forbidden('You are not permitted to perform this activity');
     }
 
-    return Loan.update({ status: 'CANCELLED' }, { where: { id: loanId } });
+    const [updated] = await Loan.update(
+      { status: 'CANCELLED' },
+      { where: { id: loanId, employeeId, status: ['PENDING_APPROVAL', 'PENDING_REVIEW'] } },
+    );
+    if (updated !== 1) {
+      throw ApiError.conflict('This loan cannot be cancelled.');
+    }
+
+    await NotificationService.notify('LOAN_CANCELLED', {
+      loanId: loanRecord.id,
+      requesterEmployeeId: loanRecord.employeeId,
+      submittedAt: loanRecord.createdAt,
+    });
+    return [updated];
   };
 
   static readonly getLoans = ({ employeeId, rows, page }) => {
