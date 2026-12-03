@@ -46,7 +46,7 @@ export class DepartmentRepository {
   ) => {
     const offset = (page - 1) * rows;
 
-    const where: any = {};
+    const where: any = { isActive: true };
 
     if (filters.title) where.title = filters.title;
 

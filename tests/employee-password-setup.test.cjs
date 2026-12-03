@@ -20,6 +20,7 @@ const { userRepository } = require('../src/features/users/user.repository.provid
 const { passwordSetupService } = require('../src/features/authentication/password-setup.provider');
 const { MailUtil } = require('../src/utils/mail.util');
 const { env } = require('../src/config/env');
+const { jobRoleAssignmentService } = require('../src/features/job-role/job-role-assignment.provider');
 
 const transaction = { LOCK: { UPDATE: 'UPDATE' } };
 let committed;
@@ -34,6 +35,7 @@ function setup(shouldCreateUser) {
   EmployeeDraft.findOne = async () => ({ email: 'employee@example.test', get: () => ({ email: 'employee@example.test', firstName: 'Test', lastName: 'Person' }) });
   Employee.update = async () => {};
   Employee.findByPk = async () => ({ id: 10, email: 'employee@example.test', firstName: 'Test', lastName: 'Person', shouldCreateUser });
+  jobRoleAssignmentService.assertAssignable = async () => {};
   userRepository.readByEmployeeId = async () => null;
   userRepository.create = async (value, actualTransaction) => { assert.equal(actualTransaction, transaction); created = value; return { id: 20 }; };
   passwordSetupService.issue = async (value) => { issued = value; return 'setup-token'; };

@@ -28,16 +28,20 @@ test('user changes, migrations, locking and audit events work on an empty MySQL 
   const createRequests = require('../../migrations/20261201140000-create-user-change-requests');
   const addHash = require('../../migrations/20261201150000-add-user-change-original-state-hash');
   const addVersion = require('../../migrations/20261201160000-add-user-access-version');
+  const addRoleChanges = require('../../migrations/20261203100000-add-job-role-approval');
 
   try {
     const tables = await db.getQueryInterface().showAllTables();
     assert.equal(tables.length, 0, 'The explicitly designated test schema must be empty');
     await db.query('CREATE TABLE employees (id INT PRIMARY KEY)');
+    await db.query('CREATE TABLE departments (id INT PRIMARY KEY)');
+    await db.query('CREATE TABLE job_roles (id INT PRIMARY KEY)');
     await User.sync();
     await db.getQueryInterface().removeColumn('users', 'access_version');
     await addVersion.up(db.getQueryInterface(), Sequelize);
     await createRequests.up(db.getQueryInterface(), Sequelize);
     await addHash.up(db.getQueryInterface(), Sequelize);
+    await addRoleChanges.up(db.getQueryInterface(), Sequelize);
     await AuditLog.sync();
 
     const account = (firstName, profileType, permissionSet) => ({

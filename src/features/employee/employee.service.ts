@@ -7,6 +7,7 @@ import { env } from '../../config/env';
 import { ApiError } from '../../utils/api-error';
 import { MailUtil } from '../../utils/mail.util';
 import { passwordSetupService } from '../authentication/password-setup.provider';
+import { jobRoleAssignmentService } from '../job-role/job-role-assignment.provider';
 import { LeaveBalanceService } from '../leave/leave-balance.service';
 import { LoanType } from '../loans/loan-types/loan-types.model';
 import { Loan } from '../loans/loan.model';
@@ -36,6 +37,7 @@ export class EmployeeService {
 
   static readonly initiateEmployeeCreation = async (payload: any, makerId: number) => {
     return await db.transaction(async (t) => {
+      await jobRoleAssignmentService.assertAssignable({ roleId: payload.jobRoleId, transaction: t });
       // Create employee in master table
       const employee = await EmployeeRepository.create({ ...payload, createdBy: makerId }, t);
 
@@ -91,6 +93,8 @@ export class EmployeeService {
       if (!employeeExistingData) {
         throw ApiError.notFound('Employee not found');
       }
+      const isChangingRole = payload.jobRoleId && Number(payload.jobRoleId) !== employeeExistingData.jobRoleId;
+      if (isChangingRole) await jobRoleAssignmentService.assertAssignable({ roleId: Number(payload.jobRoleId), transaction: t });
 
       const previousStatus = employeeExistingData.status;
       employeeExistingData.update({ status: 'PENDING_APPROVAL' }, { silent: true, transaction: t });
@@ -156,6 +160,11 @@ export class EmployeeService {
       if (!draft) {
         throw ApiError.internalServerError('Unable to process the request. Kindly contact the system administrator');
       }
+
+      const employeeBefore = await Employee.findByPk(request.employeeId, { transaction: t, lock: t.LOCK.UPDATE });
+      if (!employeeBefore) throw ApiError.notFound('Employee not found');
+      const assigningRole = request.actionType === 'CREATE' || employeeBefore.jobRoleId !== draft.jobRoleId;
+      if (assigningRole) await jobRoleAssignmentService.assertAssignable({ roleId: draft.jobRoleId, transaction: t });
 
       await request.update(
         {

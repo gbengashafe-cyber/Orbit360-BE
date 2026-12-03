@@ -15,6 +15,7 @@ import { JobPosting } from '../features/recruitment/job-posting.model';
 import { TrainingRequest } from '../features/training/training-request.model';
 import { User } from '../features/users/user.model';
 import { UserChangeRequest } from '../features/users/user-change-request.model';
+import { JobRoleChangeRequest } from '../features/job-role/job-role-change-request.model';
 import { PendingModuleItemsProps } from './pending-authorization.service';
 
 export class AuthorizationRepository {
@@ -75,6 +76,10 @@ export class AuthorizationRepository {
   };
   static readonly getCountsByModules = async (modules: string[], userId: number, userEmployeeId: number) => {
     const tasks: Promise<{ key: string; count: number }>[] = [];
+
+    if (modules.includes('JOB_ROLE_CHANGES')) {
+      tasks.push(JobRoleChangeRequest.count({ where: { requestStatus: 'PENDING_APPROVAL', requestedBy: { [Op.ne]: userId } } }).then((count) => ({ key: 'job role changes', count })));
+    }
 
     if (modules.includes('USER_CHANGES')) {
       tasks.push(
@@ -179,6 +184,14 @@ export class AuthorizationRepository {
     const offset = (page - 1) * rows;
 
     switch (moduleName.toUpperCase()) {
+      case 'JOB ROLE CHANGES':
+        return JobRoleChangeRequest.findAndCountAll({
+          where: { requestStatus: 'PENDING_APPROVAL', requestedBy: { [Op.ne]: userId } },
+          attributes: { exclude: ['originalStateHash'] },
+          limit: rows,
+          offset,
+          order: [['createdAt', 'DESC'], ['id', 'DESC']],
+        });
       case 'USER CHANGES':
         return UserChangeRequest.findAndCountAll({
           where: { requestStatus: 'PENDING_APPROVAL', requestedBy: { [Op.ne]: userId } },
