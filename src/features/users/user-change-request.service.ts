@@ -1,5 +1,6 @@
 import { UniqueConstraintError, type Transaction } from 'sequelize';
 import { ApiError } from '../../utils/api-error';
+import { ApprovalUtil } from '../../utils/approval.util';
 import type { IUserChangeRequestRepository } from './user-change-request.repository';
 import type { User } from './user.model';
 import { UserUtil } from './user.util';
@@ -128,7 +129,8 @@ export class UserChangeRequestService {
       if (!request) throw ApiError.notFound('User change request not found');
 
       this.assertReviewAllowed({ request, checkerId: reviewerId, decision: 'REJECTED' });
-      await this.repository.reject({ request, checkerId: reviewerId, comment: reviewerComment, transaction });
+      const rejectionNote = ApprovalUtil.requireRejectionNote(reviewerComment);
+      await this.repository.reject({ request, checkerId: reviewerId, comment: rejectionNote, transaction });
       await this.repository.recordAudit({
         actorId: reviewerId,
         userId: request.userId,

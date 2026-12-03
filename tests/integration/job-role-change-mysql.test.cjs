@@ -155,6 +155,20 @@ test('job role approval and migration operate transactionally on MySQL', { skip:
     const approved = await post(`/v1/job-roles/change-requests/${requestId}/approval`, {}, checkerSession);
     assert.equal(approved.status, 200, await approved.text());
     assert.equal((await role.reload()).isActive, true);
+    const roleToReject = await post('/v1/job-roles/change-requests', { ...input, title: 'To Reject' }, makerSession);
+    assert.equal(roleToReject.status, 201);
+    const roleToRejectId = (await roleToReject.json()).data.id;
+    assert.equal((await post(`/v1/job-roles/change-requests/${roleToRejectId}/rejection`, {}, checkerSession)).status, 400);
+    assert.equal(
+      (await post(`/v1/job-roles/change-requests/${roleToRejectId}/rejection`, { comment: '   ' }, checkerSession)).status,
+      400,
+    );
+    assert.equal(
+      (await post(`/v1/job-roles/change-requests/${roleToRejectId}/rejection`, { comment: 'Please revise' }, checkerSession))
+        .status,
+      200,
+    );
+
     const newDepartment = { name: 'Operations', description: null, companyId: company.id, isActive: true };
     const newDepartmentResponse = await post('/v1/departments/change-requests', newDepartment, makerSession);
     assert.equal(newDepartmentResponse.status, 201, await newDepartmentResponse.clone().text());
@@ -215,6 +229,21 @@ test('job role approval and migration operate transactionally on MySQL', { skip:
     const reactivateDepartmentId = (await reactivateDepartment.json()).data.id;
     assert.equal(
       (await post(`/v1/departments/change-requests/${reactivateDepartmentId}/rejection`, {}, checkerSession)).status,
+      400,
+    );
+    assert.equal(
+      (await post(`/v1/departments/change-requests/${reactivateDepartmentId}/rejection`, { comment: '  ' }, checkerSession))
+        .status,
+      400,
+    );
+    assert.equal(
+      (
+        await post(
+          `/v1/departments/change-requests/${reactivateDepartmentId}/rejection`,
+          { comment: 'Please revise' },
+          checkerSession,
+        )
+      ).status,
       200,
     );
     assert.equal((await department.reload()).isActive, false);
@@ -289,7 +318,15 @@ test('job role approval and migration operate transactionally on MySQL', { skip:
     const reopen = await post(`/v1/companies/${company.id}/change-requests`, { ...closeCompany, isActive: true }, makerSession);
     assert.equal(reopen.status, 201);
     const reopenId = (await reopen.json()).data.id;
-    assert.equal((await post(`/v1/companies/change-requests/${reopenId}/rejection`, {}, checkerSession)).status, 200);
+    assert.equal((await post(`/v1/companies/change-requests/${reopenId}/rejection`, {}, checkerSession)).status, 400);
+    assert.equal(
+      (await post(`/v1/companies/change-requests/${reopenId}/rejection`, { comment: '  ' }, checkerSession)).status,
+      400,
+    );
+    assert.equal(
+      (await post(`/v1/companies/change-requests/${reopenId}/rejection`, { comment: 'Please revise' }, checkerSession)).status,
+      200,
+    );
     assert.equal((await company.reload()).isActive, false);
     const retry = await post(`/v1/companies/${company.id}/change-requests`, { ...closeCompany, isActive: true }, makerSession);
     assert.equal(retry.status, 201);

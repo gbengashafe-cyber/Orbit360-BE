@@ -91,13 +91,13 @@ test(
       assert.equal(elevated.accessVersion, 1);
 
       const second = await service.submit({ userId: employee.id, makerId: maker.id, changes: { status: 'INACTIVE' } });
-      await service.reject({ requestId: second.id, checkerId: checker.id });
+      await service.reject({ requestId: second.id, checkerId: checker.id, comment: 'Please revise' });
       assert.equal((await User.findByPk(employee.id)).status, 'ACTIVE');
 
       const stale = await service.submit({ userId: employee.id, makerId: maker.id, changes: { status: 'INACTIVE' } });
       await User.update({ firstName: 'Updated' }, { where: { id: employee.id } });
       await assert.rejects(service.approve({ requestId: stale.id, checkerId: checker.id }), { code: 409 });
-      await service.reject({ requestId: stale.id, checkerId: checker.id });
+      await service.reject({ requestId: stale.id, checkerId: checker.id, comment: 'Please revise' });
 
       const concurrent = await Promise.allSettled([
         service.submit({ userId: employee.id, makerId: maker.id, changes: { status: 'INACTIVE' } }),
@@ -121,7 +121,7 @@ test(
       }
       assert.equal((await User.findByPk(employee.id)).status, 'ACTIVE');
       assert.equal((await UserChangeRequest.findByPk(pending.id)).requestStatus, 'PENDING_APPROVAL');
-      await service.reject({ requestId: pending.id, checkerId: reviewerId });
+      await service.reject({ requestId: pending.id, checkerId: reviewerId, comment: 'Please revise' });
 
       const lastAdminRequest = await service.submit({
         userId: maker.id,
@@ -132,7 +132,7 @@ test(
       await assert.rejects(service.approve({ requestId: lastAdminRequest.id, checkerId: maker.id }), { code: 409 });
       assert.equal((await User.findByPk(maker.id)).permissionSet, 'USER_ADMIN');
       await checker.update({ status: 'ACTIVE' });
-      await service.reject({ requestId: lastAdminRequest.id, checkerId: maker.id });
+      await service.reject({ requestId: lastAdminRequest.id, checkerId: maker.id, comment: 'Please revise' });
 
       // Exercise the mounted HTTP routes without initializing the application's SMTP connection.
       const emailPath = require.resolve('../../src/utils/email.service.ts');
@@ -252,7 +252,9 @@ test(
           body: JSON.stringify({ token: setupToken, password: 'ValidPassword123!' }),
         });
         assert.equal(reused.status, 400);
-        await db.query('UPDATE password_setup_tokens SET updated_at = DATE_SUB(NOW(), INTERVAL 2 MINUTE) WHERE user_id = ?', { replacements: [newUser.id] });
+        await db.query('UPDATE password_setup_tokens SET updated_at = DATE_SUB(NOW(), INTERVAL 2 MINUTE) WHERE user_id = ?', {
+          replacements: [newUser.id],
+        });
         setupMail = null;
         const resend = await send('/api/auth/password-setup/request', {
           method: 'POST',
@@ -277,12 +279,18 @@ test(
           body: JSON.stringify({ ...creation, email: rejectedEmail }),
         });
         const rejectedId = (await rejected.json()).data.id;
+        const emptyRejection = await send(`/api/v1/users/change-requests/${rejectedId}/rejection`, {
+          method: 'POST',
+          headers: checkerHeaders,
+          body: JSON.stringify({ comment: '  ' }),
+        });
+        assert.equal(emptyRejection.status, 400);
         assert.equal(
           (
             await send(`/api/v1/users/change-requests/${rejectedId}/rejection`, {
               method: 'POST',
               headers: checkerHeaders,
-              body: '{}',
+              body: JSON.stringify({ comment: 'Please revise' }),
             })
           ).status,
           200,

@@ -105,7 +105,8 @@ test('new reserved grants are rejected and declined changes leave the role untou
     { code: 400 },
   );
   await service.submit({ roleId: 10, makerId: 1, input: changed });
-  await service.review({ requestId: 20, checkerId: 2, decision: 'REJECTED', comment: null });
+  await assert.rejects(service.review({ requestId: 20, checkerId: 2, decision: 'REJECTED', comment: '   ' }), { code: 400 });
+  await service.review({ requestId: 20, checkerId: 2, decision: 'REJECTED', comment: 'Please revise' });
   assert.equal(role.description, null);
 });
 

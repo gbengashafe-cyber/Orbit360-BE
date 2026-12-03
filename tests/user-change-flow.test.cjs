@@ -63,7 +63,7 @@ test('a user administrator submits, another reviews and approves, and changes ar
 test('rejection preserves the live user and permits a later request', async () => {
   const { controller, users, requests, audit } = setup();
   await controller.submit({ params: { id: '3' }, user: { id: 1 }, body: { status: 'INACTIVE' } }, response());
-  await controller.reject({ params: { id: '1' }, user: { id: 2 }, body: {} }, response());
+  await controller.reject({ params: { id: '1' }, user: { id: 2 }, body: { comment: 'Please revise' } }, response());
   assert.equal(users.get(3).status, 'ACTIVE');
   assert.equal(requests.get(1).requestStatus, 'REJECTED');
   await controller.submit({ params: { id: '3' }, user: { id: 1 }, body: { status: 'INACTIVE' } }, response());

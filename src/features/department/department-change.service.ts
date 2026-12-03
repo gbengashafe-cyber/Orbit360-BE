@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { Op, type ModelStatic, type Sequelize, type Transaction } from 'sequelize';
 import { z } from 'zod';
 import { ApiError } from '../../utils/api-error';
+import { ApprovalUtil } from '../../utils/approval.util';
 import type { AuditLog } from '../../audit-log/audit-log.model';
 import type { Company } from '../company/company.model';
 import type { Employee } from '../employee/employee.model';
@@ -133,6 +134,7 @@ export class DepartmentChangeService {
       if (!request) throw ApiError.notFound('Department change request not found');
       if (request.requestStatus !== 'PENDING_APPROVAL') throw ApiError.conflict('The request has already been reviewed');
       if (request.requestedBy === checkerId) throw ApiError.forbidden('You cannot review your own department request');
+      const reviewerComment = decision === 'REJECTED' ? ApprovalUtil.requireRejectionNote(comment) : comment;
       if (decision === 'APPROVED') {
         const company = await this.companies.findByPk(request.companyId, { transaction, lock: transaction.LOCK.UPDATE });
         if (!company || !company.isActive) throw ApiError.conflict('The company is no longer active');
@@ -166,7 +168,7 @@ export class DepartmentChangeService {
         await request.update({ departmentId: department.id }, { transaction });
       }
       await request.update(
-        { requestStatus: decision, reviewedBy: checkerId, reviewerComment: comment, reviewedAt: new Date() },
+        { requestStatus: decision, reviewedBy: checkerId, reviewerComment, reviewedAt: new Date() },
         { transaction },
       );
       await this.audit(checkerId, request.id, 'UPDATE', decision === 'APPROVED' ? 'Approved' : 'Rejected', transaction);

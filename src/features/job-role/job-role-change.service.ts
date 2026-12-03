@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { Op, type ModelStatic, type Sequelize, type Transaction } from 'sequelize';
 import { z } from 'zod';
 import { ApiError } from '../../utils/api-error';
+import { ApprovalUtil } from '../../utils/approval.util';
 import type { AuditLog } from '../../audit-log/audit-log.model';
 import type { Department } from '../department/department.model';
 import type { Permission, JobRolePermissions } from '../permissions/permission.model';
@@ -154,6 +155,7 @@ export class JobRoleChangeService {
       if (!request) throw ApiError.notFound('Job role change request not found');
       if (request.requestStatus !== 'PENDING_APPROVAL') throw ApiError.conflict('The request has already been reviewed');
       if (request.requestedBy === checkerId) throw ApiError.forbidden('You cannot review your own job role request');
+      const reviewerComment = decision === 'REJECTED' ? ApprovalUtil.requireRejectionNote(comment) : comment;
       if (decision === 'APPROVED') {
         const department = await this.departments.findByPk(request.departmentId, { transaction, lock: transaction.LOCK.UPDATE });
         if (!department || !department.isActive) throw ApiError.conflict('The department is no longer active');
@@ -188,7 +190,7 @@ export class JobRoleChangeService {
         await request.update({ jobRoleId: role.id }, { transaction });
       }
       await request.update(
-        { requestStatus: decision, reviewedBy: checkerId, reviewerComment: comment, reviewedAt: new Date() },
+        { requestStatus: decision, reviewedBy: checkerId, reviewerComment, reviewedAt: new Date() },
         { transaction },
       );
       await this.audit(checkerId, request.id, 'UPDATE', decision === 'APPROVED' ? 'Approved' : 'Rejected', transaction);

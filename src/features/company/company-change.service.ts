@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { Op, UniqueConstraintError, type ModelStatic, type Sequelize, type Transaction } from 'sequelize';
 import { z } from 'zod';
 import { ApiError } from '../../utils/api-error';
+import { ApprovalUtil } from '../../utils/approval.util';
 import type { AuditLog } from '../../audit-log/audit-log.model';
 import type { Department } from '../department/department.model';
 import type { Employee } from '../employee/employee.model';
@@ -131,6 +132,7 @@ export class CompanyChangeService {
         if (!request) throw ApiError.notFound('Company change request not found');
         if (request.requestStatus !== 'PENDING_APPROVAL') throw ApiError.conflict('The request has already been reviewed');
         if (request.requestedBy === checkerId) throw ApiError.forbidden('You cannot review your own company request');
+        const reviewerComment = decision === 'REJECTED' ? ApprovalUtil.requireRejectionNote(comment) : comment;
         if (decision === 'APPROVED') {
           let company: Company | null = null;
           if (request.companyId) {
@@ -152,7 +154,7 @@ export class CompanyChangeService {
           await request.update({ companyId: company.id }, { transaction });
         }
         await request.update(
-          { requestStatus: decision, pendingName: null, reviewedBy: checkerId, reviewerComment: comment, reviewedAt: new Date() },
+          { requestStatus: decision, pendingName: null, reviewedBy: checkerId, reviewerComment, reviewedAt: new Date() },
           { transaction },
         );
         await this.audit(checkerId, request.id, 'UPDATE', decision === 'APPROVED' ? 'Approved' : 'Rejected', transaction);
