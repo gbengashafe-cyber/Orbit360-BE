@@ -26,6 +26,7 @@ test('failed logins, concurrent lockout and maker-checker unlock work against My
   const addAttempts = require('../../migrations/20261202100000-add-failed-login-attempts');
   const createChanges = require('../../migrations/20261201140000-create-user-change-requests');
   const addHash = require('../../migrations/20261201150000-add-user-change-original-state-hash');
+  const addUserCreation = require('../../migrations/20261203110000-user-creation-requests');
   let server;
   try {
     assert.equal((await db.getQueryInterface().showAllTables()).length, 0, 'Test schema must be empty');
@@ -37,6 +38,7 @@ test('failed logins, concurrent lockout and maker-checker unlock work against My
     assert.equal((await User.findOne({ where: { email: 'existing@example.test' } })).failedLoginAttempts, 0);
     await createChanges.up(db.getQueryInterface(), Sequelize);
     await addHash.up(db.getQueryInterface(), Sequelize);
+    await addUserCreation.up(db.getQueryInterface(), Sequelize);
     await RefreshToken.sync();
     await AuditLog.sync();
     const password = 'CorrectPassword123!';

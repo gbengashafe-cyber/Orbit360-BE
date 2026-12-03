@@ -46,7 +46,7 @@ export class PasswordSetupService {
   readonly request = async (email: string) => {
     const result = await this.db.transaction(async (transaction) => {
       const user = await this.users.findOne({ where: { email }, transaction, lock: transaction.LOCK.UPDATE });
-      const accountCannotSetPassword = !user || user.status !== 'ACTIVE' || !user.employeeId;
+      const accountCannotSetPassword = !user || user.status !== 'ACTIVE';
       if (accountCannotSetPassword) return null;
       const existing = await this.tokens.findOne({ where: { userId: user.id }, transaction, lock: transaction.LOCK.UPDATE });
       const recentlySent = existing && Date.now() - new Date(existing.updatedAt).getTime() < RESEND_COOLDOWN_MS;
@@ -70,7 +70,7 @@ export class PasswordSetupService {
       const user = await this.users.findByPk(candidate.userId, { transaction, lock: transaction.LOCK.UPDATE });
       const setup = await this.tokens.findOne({ where: { tokenHash }, transaction, lock: transaction.LOCK.UPDATE });
       const invalidSetup = !setup || setup.usedAt || setup.expiresAt.getTime() <= Date.now() || setup.email !== user?.email;
-      const accountCannotSetPassword = !user || user.status !== 'ACTIVE' || !user.employeeId;
+      const accountCannotSetPassword = !user || user.status !== 'ACTIVE';
       if (accountCannotSetPassword || invalidSetup) {
         throw ApiError.badRequest('The password setup link is invalid or expired');
       }

@@ -1,9 +1,15 @@
-import type { Transaction } from 'sequelize';
+import { UniqueConstraintError, type Transaction } from 'sequelize';
 import { ApiError } from '../../utils/api-error';
 import type { IUserChangeRequestRepository } from './user-change-request.repository';
 import type { User } from './user.model';
 import { UserUtil } from './user.util';
-import { userChangeRequestSchema, userChangeReviewCommentSchema, userIdSchema, userListQuerySchema } from './user.validator';
+import {
+  nonStaffUserCreationSchema,
+  userChangeRequestSchema,
+  userChangeReviewCommentSchema,
+  userIdSchema,
+  userListQuerySchema,
+} from './user.validator';
 
 interface TransactionManager {
   transaction<T>(callback: (transaction: Transaction) => Promise<T>): Promise<T>;
@@ -15,7 +21,59 @@ export class UserChangeRequestService {
   constructor(
     private readonly repository: IUserChangeRequestRepository,
     private readonly transactionManager: TransactionManager,
+    private readonly passwordSetup?: {
+      local: boolean;
+      issue(input: { userId: number; email: string; transaction: Transaction }): Promise<string>;
+      deliver(input: { email: string; token: string }): Promise<unknown>;
+    },
   ) {}
+
+  readonly submitCreation = async ({ makerId, input }: { makerId: unknown; input: unknown }) => {
+    const requestedBy = userIdSchema.parse(makerId);
+    const details = nonStaffUserCreationSchema.parse(input);
+    const email = details.email.toLowerCase();
+    const employeeHasPermissionSet = details.profileType === 'EMPLOYEE' && !!details.permissionSet;
+    const adminHasNoPermissionSet = details.profileType === 'ADMIN' && !details.permissionSet;
+    if (employeeHasPermissionSet || adminHasNoPermissionSet)
+      throw ApiError.badRequest('Choose a valid profile and permission set');
+    try {
+      return await this.transactionManager.transaction(async (transaction) => {
+        this.assertActiveUserAdministrator(await this.repository.lockUser(requestedBy, transaction));
+        if (await this.repository.findUserByEmail(email, transaction))
+          throw ApiError.conflict('An account with this email already exists');
+        const request = await this.repository.create(
+          {
+            firstName: details.firstName,
+            lastName: details.lastName,
+            email,
+            employeeId: null,
+            profileImage: null,
+            profileType: details.profileType,
+            permissionSet: details.permissionSet ?? null,
+            status: 'ACTIVE',
+            userId: null,
+            actionType: 'CREATE',
+            pendingEmail: email,
+            requestedBy,
+          },
+          transaction,
+        );
+        await this.repository.recordAudit({
+          actorId: requestedBy,
+          userId: null,
+          requestId: request.id,
+          action: 'CREATE',
+          description: 'Submitted account creation',
+          transaction,
+        });
+        return { id: request.id };
+      });
+    } catch (error) {
+      if (error instanceof UniqueConstraintError)
+        throw ApiError.conflict('An account creation request for this email is already pending');
+      throw error;
+    }
+  };
 
   readonly submit = async ({ userId, makerId, changes }: { userId: unknown; makerId: unknown; changes: unknown }) => {
     const targetId = userIdSchema.parse(userId);
@@ -88,9 +146,32 @@ export class UserChangeRequestService {
     const reviewerId = userIdSchema.parse(checkerId);
     const reviewerComment = userChangeReviewCommentSchema.parse(comment) ?? null;
 
-    return this.transactionManager.transaction(async (transaction) => {
+    const result = await this.transactionManager.transaction(async (transaction) => {
       const targetId = await this.repository.getRequestUserId(id, transaction);
-      if (!targetId) throw ApiError.notFound('User change request not found');
+      if (!targetId) {
+        const checker = await this.repository.lockUser(reviewerId, transaction);
+        this.assertActiveUserAdministrator(checker);
+        const request = await this.repository.lockRequest(id, transaction);
+        if (!request) throw ApiError.notFound('User change request not found');
+        if (request.actionType !== 'CREATE' || request.userId !== null) throw ApiError.conflict('The request target has changed');
+        this.assertReviewAllowed({ request, checkerId: reviewerId, decision: 'APPROVED' });
+        if (await this.repository.findUserByEmail(request.email, transaction))
+          throw ApiError.conflict('An account with this email already exists');
+        const user = await this.repository.createUser(request, transaction);
+        const token = this.passwordSetup?.local
+          ? await this.passwordSetup.issue({ userId: user.id, email: user.email, transaction })
+          : null;
+        await this.repository.approveCreation(request, user.id, reviewerId, reviewerComment, transaction);
+        await this.repository.recordAudit({
+          actorId: reviewerId,
+          userId: user.id,
+          requestId: id,
+          action: 'UPDATE',
+          description: 'Approved account creation',
+          transaction,
+        });
+        return { id, setup: token ? { email: user.email, token } : null };
+      }
 
       // Lock active administrators in a stable order before evaluating the last-admin rule.
       const admins = await this.repository.lockActiveUserAdmins(transaction);
@@ -133,6 +214,14 @@ export class UserChangeRequestService {
       });
       return { id };
     });
+    if ('setup' in result && result.setup && this.passwordSetup) {
+      try {
+        await this.passwordSetup.deliver(result.setup);
+      } catch {
+        /* The account is approved; the recipient can request another link. */
+      }
+    }
+    return { id: result.id };
   };
 
   readonly list = async ({ page, rows }: { page: number; rows: number }) => {
@@ -159,7 +248,7 @@ export class UserChangeRequestService {
     decision,
     currentState,
   }: {
-    request: { requestedBy: number; requestStatus: string; originalStateHash: string | null };
+    request: { requestedBy: number; requestStatus: string; originalStateHash: string | null; actionType?: 'CREATE' | 'UPDATE' };
     checkerId: number;
     decision: 'APPROVED' | 'REJECTED';
     currentState?: UserState;
@@ -175,6 +264,7 @@ export class UserChangeRequestService {
     }
     if (
       decision === 'APPROVED' &&
+      request.actionType !== 'CREATE' &&
       (!currentState || !request.originalStateHash || UserUtil.hashUserState(currentState) !== request.originalStateHash)
     ) {
       throw ApiError.conflict('The user state has changed or cannot be verified; submit a new request');

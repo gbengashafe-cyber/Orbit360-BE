@@ -21,6 +21,9 @@ export const userSchema = z.object({
 });
 
 export const createUserSchema = userSchema.extend({ password: z.string().optional() }).strict();
+export const nonStaffUserCreationSchema = userSchema
+  .pick({ firstName: true, lastName: true, email: true, profileType: true, permissionSet: true })
+  .strict();
 export const userChangeRequestSchema = userSchema
   .pick({ profileType: true, permissionSet: true })
   .partial()

@@ -5,13 +5,22 @@ import type { AuditLog } from '../../audit-log/audit-log.model';
 
 export interface IUserChangeRequestRepository {
   lockUser(userId: number, transaction: Transaction): Promise<User | null>;
+  findUserByEmail(email: string, transaction: Transaction): Promise<User | null>;
+  createUser(request: UserChangeRequest, transaction: Transaction): Promise<User>;
+  approveCreation(
+    request: UserChangeRequest,
+    userId: number,
+    checkerId: number,
+    comment: string | null,
+    transaction: Transaction,
+  ): Promise<void>;
   hasPendingRequest(userId: number, transaction: Transaction): Promise<boolean>;
   create(request: CreationAttributes<UserChangeRequest>, transaction: Transaction): Promise<UserChangeRequest>;
   list(input: { page: number; rows: number }): Promise<{ count: number; rows: UserChangeRequest[] }>;
   findById(requestId: number): Promise<UserChangeRequest | null>;
   recordAudit(input: {
     actorId: number;
-    userId: number;
+    userId: number | null;
     requestId: number;
     action: 'CREATE' | 'UPDATE';
     description: string;
@@ -45,6 +54,43 @@ export class UserChangeRequestRepository implements IUserChangeRequestRepository
   readonly lockUser = (userId: number, transaction: Transaction) =>
     this.users.findByPk(userId, { attributes: { exclude: ['password'] }, transaction, lock: transaction.LOCK.UPDATE });
 
+  readonly findUserByEmail = (email: string, transaction: Transaction) => this.users.findOne({ where: { email }, transaction });
+
+  readonly createUser = (request: UserChangeRequest, transaction: Transaction) =>
+    this.users.create(
+      {
+        firstName: request.firstName,
+        lastName: request.lastName,
+        email: request.email,
+        employeeId: null,
+        password: null,
+        profileType: request.profileType,
+        permissionSet: request.permissionSet,
+        status: 'ACTIVE',
+      },
+      { transaction },
+    );
+
+  readonly approveCreation = async (
+    request: UserChangeRequest,
+    userId: number,
+    checkerId: number,
+    comment: string | null,
+    transaction: Transaction,
+  ) => {
+    await request.update(
+      {
+        userId,
+        pendingEmail: null,
+        requestStatus: 'APPROVED',
+        reviewedBy: checkerId,
+        reviewerComment: comment,
+        reviewedAt: new Date(),
+      },
+      { transaction },
+    );
+  };
+
   readonly hasPendingRequest = async (userId: number, transaction: Transaction) =>
     (await this.requests.count({ where: { userId, requestStatus: 'PENDING_APPROVAL' }, transaction })) > 0;
 
@@ -74,7 +120,7 @@ export class UserChangeRequestRepository implements IUserChangeRequestRepository
     transaction,
   }: {
     actorId: number;
-    userId: number;
+    userId: number | null;
     requestId: number;
     action: 'CREATE' | 'UPDATE';
     description: string;
@@ -85,7 +131,7 @@ export class UserChangeRequestRepository implements IUserChangeRequestRepository
         userId: actorId,
         action,
         entity: this.users.name,
-        entityId: String(userId),
+        entityId: String(userId ?? actorId),
         description: `User change request ${requestId}: ${description}`,
       },
       { transaction },
@@ -153,7 +199,7 @@ export class UserChangeRequestRepository implements IUserChangeRequestRepository
     transaction: Transaction;
   }) => {
     await request.update(
-      { requestStatus: 'REJECTED', reviewedBy: checkerId, reviewerComment: comment, reviewedAt: new Date() },
+      { requestStatus: 'REJECTED', pendingEmail: null, reviewedBy: checkerId, reviewerComment: comment, reviewedAt: new Date() },
       { transaction },
     );
   };

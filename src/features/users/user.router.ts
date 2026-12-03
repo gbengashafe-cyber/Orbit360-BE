@@ -13,6 +13,7 @@ const router = Router();
 
 router.use([validateAuthToken, isAdmin]);
 
+router.post('/change-requests', userChangeRequestController.submitCreation);
 router.get('/change-requests', userChangeRequestController.list);
 router.get('/change-requests/:id', userChangeRequestController.getById);
 router.post('/change-requests/:id/approval', userChangeRequestController.approve);

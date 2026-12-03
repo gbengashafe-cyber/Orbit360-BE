@@ -7,7 +7,9 @@ const requestStatuses = ['PENDING_APPROVAL', 'APPROVED', 'REJECTED'] as const;
 
 export class UserChangeRequest extends Model<InferAttributes<UserChangeRequest>, InferCreationAttributes<UserChangeRequest>> {
   declare id: CreationOptional<number>;
-  declare userId: ForeignKey<User['id']>;
+  declare userId: ForeignKey<User['id']> | null;
+  declare actionType: CreationOptional<'CREATE' | 'UPDATE'>;
+  declare pendingEmail: CreationOptional<string | null>;
   declare requestedBy: ForeignKey<User['id']>;
   declare reviewedBy: CreationOptional<ForeignKey<User['id']> | null>;
   declare requestStatus: CreationOptional<(typeof requestStatuses)[number]>;
@@ -29,7 +31,9 @@ export class UserChangeRequest extends Model<InferAttributes<UserChangeRequest>,
 UserChangeRequest.init(
   {
     id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
-    userId: { type: DataTypes.INTEGER, allowNull: false, references: { model: 'users', key: 'id' } },
+    userId: { type: DataTypes.INTEGER, allowNull: true, references: { model: 'users', key: 'id' } },
+    actionType: { type: DataTypes.ENUM('CREATE', 'UPDATE'), allowNull: false, defaultValue: 'UPDATE' },
+    pendingEmail: { type: DataTypes.STRING(100), allowNull: true, unique: true },
     requestedBy: { type: DataTypes.INTEGER, allowNull: false, references: { model: 'users', key: 'id' } },
     reviewedBy: { type: DataTypes.INTEGER, allowNull: true, references: { model: 'users', key: 'id' } },
     requestStatus: { type: DataTypes.ENUM(...requestStatuses), allowNull: false, defaultValue: 'PENDING_APPROVAL' },

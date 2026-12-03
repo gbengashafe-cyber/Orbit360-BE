@@ -19,7 +19,13 @@ export class JobRoleController {
 
     const { count, rows: jobRoles } = await JobRole.findAndCountAll({
       where: includeInactive ? undefined : { isActive: true },
-      include: [{ association: 'jobRoleDepartment', attributes: ['id', 'name'] }],
+      include: [
+        {
+          association: 'jobRoleDepartment',
+          attributes: ['id', 'name'],
+          include: [{ association: 'company', attributes: ['id', 'name'] }],
+        },
+      ],
       limit: rows,
       offset,
       order: [['createdAt', 'DESC']],

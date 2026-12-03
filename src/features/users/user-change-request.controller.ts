@@ -6,6 +6,11 @@ import { userChangeReviewBodySchema } from './user.validator';
 export class UserChangeRequestController {
   constructor(private readonly userChangeService: UserChangeRequestService) {}
 
+  readonly submitCreation = async (req: Request, res: Response) => {
+    const result = await this.userChangeService.submitCreation({ makerId: req.user?.id, input: req.body });
+    return res.status(201).json(ApiResponse({ data: result, message: 'Account creation submitted for approval' }));
+  };
+
   readonly submit = async (req: Request, res: Response) => {
     const result = await this.userChangeService.submit({ userId: req.params.id, makerId: req.user?.id, changes: req.body });
     return res.status(201).json(ApiResponse({ data: result, message: 'User change request submitted for approval' }));
