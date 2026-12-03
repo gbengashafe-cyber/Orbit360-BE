@@ -38,15 +38,18 @@ test('job role approval and migration operate transactionally on MySQL', { skip:
   const { AuditLog } = require('../../src/audit-log/audit-log.model');
   const { JobRoleChangeService } = require('../../src/features/job-role/job-role-change.service');
   const migration = require('../../migrations/20261203100000-add-job-role-approval');
+  const departmentMigration = require('../../migrations/20261203120000-department-approval');
   let server;
   try {
     assert.deepEqual(await db.getQueryInterface().showAllTables(), [], 'Test schema must be empty');
-    await db.query('CREATE TABLE employees (id INT PRIMARY KEY)');
+    await db.query('CREATE TABLE employees (id INT PRIMARY KEY, department_id INT)');
     await Company.sync();
     await Department.sync();
+    await db.getQueryInterface().removeColumn('departments', 'is_active');
     await JobRole.sync();
     await db.getQueryInterface().removeColumn('job_roles', 'is_active');
     await User.sync();
+    await departmentMigration.up(db.getQueryInterface(), Sequelize);
     await Permission.sync();
     await JobRolePermissions.sync();
     await migration.up(db.getQueryInterface(), Sequelize);
@@ -146,6 +149,56 @@ test('job role approval and migration operate transactionally on MySQL', { skip:
     const approved = await post(`/v1/job-roles/change-requests/${requestId}/approval`, {}, checkerSession);
     assert.equal(approved.status, 200, await approved.text());
     assert.equal((await role.reload()).isActive, true);
+    const newDepartment = { name: 'Operations', description: null, companyId: company.id, isActive: true };
+    const newDepartmentResponse = await post('/v1/departments/change-requests', newDepartment, makerSession);
+    assert.equal(newDepartmentResponse.status, 201, await newDepartmentResponse.clone().text());
+    const departmentRequestId = (await newDepartmentResponse.json()).data.id;
+    assert.equal(await Department.findOne({ where: { name: 'Operations' } }), null);
+    assert.equal((await post(`/v1/departments/change-requests/${departmentRequestId}/approval`, {}, makerSession)).status, 403);
+    const queue = await fetch(`${base}/v1/pending-authorization/department%20changes?page=1&rows=10`, {
+      headers: checkerSession,
+    });
+    assert.equal(queue.status, 200);
+    assert((await queue.json()).data.some((item) => item.id === departmentRequestId));
+    assert.equal((await post(`/v1/departments/change-requests/${departmentRequestId}/approval`, {}, checkerSession)).status, 200);
+    const targetDepartment = await Department.findOne({ where: { name: 'Operations' } });
+    const deactivate = { name: department.name, description: department.description ?? null, companyId: company.id, isActive: false };
+    assert.equal((await post(`/v1/departments/${department.id}/change-requests`, deactivate, makerSession)).status, 409);
+    const transfer = await post(
+      `/v1/job-roles/${role.id}/change-requests`,
+      { ...inputWithLegacy, isActive: true, departmentId: targetDepartment.id },
+      makerSession,
+    );
+    assert.equal(transfer.status, 201, await transfer.clone().text());
+    const transferId = (await transfer.json()).data.id;
+    assert.equal((await post(`/v1/job-roles/change-requests/${transferId}/approval`, {}, checkerSession)).status, 200);
+    await db.query('INSERT INTO employees (id, department_id) VALUES (77, ?)', { replacements: [department.id] });
+    assert.equal((await post(`/v1/departments/${department.id}/change-requests`, deactivate, makerSession)).status, 409);
+    await db.query('UPDATE employees SET department_id = ? WHERE id = 77', { replacements: [targetDepartment.id] });
+    const deactivation = await post(`/v1/departments/${department.id}/change-requests`, deactivate, makerSession);
+    assert.equal(deactivation.status, 201, await deactivation.clone().text());
+    const deactivationId = (await deactivation.json()).data.id;
+    await db.query('UPDATE employees SET department_id = ? WHERE id = 77', { replacements: [department.id] });
+    assert.equal((await post(`/v1/departments/change-requests/${deactivationId}/approval`, {}, checkerSession)).status, 409);
+    await db.query('UPDATE employees SET department_id = ? WHERE id = 77', { replacements: [targetDepartment.id] });
+    assert.equal((await post(`/v1/departments/change-requests/${deactivationId}/approval`, {}, checkerSession)).status, 200);
+    assert.equal((await department.reload()).isActive, false);
+    const nonAdmin = await User.create({ firstName: 'Regular', lastName: 'User', email: 'regular@example.test', password: await bcrypt.hash(password, 8), profileType: 'EMPLOYEE', permissionSet: null, status: 'ACTIVE' });
+    const nonAdminSession = await signIn(nonAdmin);
+    assert.equal((await post('/v1/departments/change-requests', newDepartment, nonAdminSession)).status, 403);
+    assert.equal((await fetch(`${base}/v1/departments/manage`, { headers: nonAdminSession })).status, 403);
+    const reactivateDepartment = await post(`/v1/departments/${department.id}/change-requests`, { ...deactivate, isActive: true }, makerSession);
+    assert.equal(reactivateDepartment.status, 201);
+    const reactivateDepartmentId = (await reactivateDepartment.json()).data.id;
+    assert.equal((await post(`/v1/departments/change-requests/${reactivateDepartmentId}/rejection`, {}, checkerSession)).status, 200);
+    assert.equal((await department.reload()).isActive, false);
+
+    const { departmentAssignmentService } = require('../../src/features/department/department-assignment.provider');
+    await assert.rejects(
+      db.transaction((transaction) => departmentAssignmentService.assertAssignable({ departmentId: department.id, transaction })),
+      { code: 400 },
+    );
+    assert.equal((await post('/v1/departments', newDepartment, makerSession)).status, 404);
   } finally {
     if (server) await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
     await db.close();

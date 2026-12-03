@@ -12,6 +12,8 @@ Object.assign(process.env, {
 const db = new Sequelize('mysql://test:test@localhost/test', { logging: false });
 const dbPath = require.resolve('../src/db/index.ts');
 require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: { db } };
+const { departmentAssignmentService } = require('../src/features/department/department-assignment.provider');
+departmentAssignmentService.assertAssignable = async () => {};
 const { EmployeeService } = require('../src/features/employee/employee.service');
 const { EmployeeChangeRequest } = require('../src/features/employee/employee-change-request.model');
 const { EmployeeDraft } = require('../src/features/employee/employee-draft.model');

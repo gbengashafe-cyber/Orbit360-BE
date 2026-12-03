@@ -93,14 +93,12 @@ export class JobRoleChangeService {
     return this.db.transaction(async (transaction) => {
       await this.assertAdministrator(makerId, transaction);
       const department = await this.departments.findByPk(nextState.departmentId, { transaction, lock: transaction.LOCK.UPDATE });
-      if (!department) throw ApiError.badRequest('Department not found');
+      if (!department || !department.isActive) throw ApiError.badRequest('Choose an active department');
       let original: RoleState | null = null;
       if (roleId) {
         const role = await this.roles.findByPk(roleId, { transaction, lock: transaction.LOCK.UPDATE });
         if (!role) throw ApiError.notFound('Job role not found');
         original = await this.state(role, transaction);
-        if (original.departmentId !== nextState.departmentId)
-          throw ApiError.badRequest('The department of an existing job role cannot be changed');
         if (await this.requests.count({ where: { jobRoleId: roleId, requestStatus: 'PENDING_APPROVAL' }, transaction })) {
           throw ApiError.conflict('A job role change request is already pending');
         }
@@ -158,7 +156,7 @@ export class JobRoleChangeService {
       if (request.requestedBy === checkerId) throw ApiError.forbidden('You cannot review your own job role request');
       if (decision === 'APPROVED') {
         const department = await this.departments.findByPk(request.departmentId, { transaction, lock: transaction.LOCK.UPDATE });
-        if (!department) throw ApiError.conflict('The department no longer exists');
+        if (!department || !department.isActive) throw ApiError.conflict('The department is no longer active');
         let role: JobRole | null = null;
         let original: RoleState | null = null;
         if (request.jobRoleId) {

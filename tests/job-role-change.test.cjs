@@ -46,7 +46,7 @@ function setup() {
         ['MANAGE_USERS', 'LIST_EMPLOYEES', 'VIEW_AUDIT_LOGS'].includes(code),
       ).length,
   };
-  const departments = { findByPk: async () => ({ id: 1 }) };
+  const departments = { findByPk: async () => ({ id: 1, isActive: true }) };
   const requests = {
     count: async () => (request?.requestStatus === 'PENDING_APPROVAL' ? 1 : 0),
     findOne: async () => null,

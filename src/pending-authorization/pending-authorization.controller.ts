@@ -34,7 +34,7 @@ export class AuthorizationController {
     const userEmployeeId = req.user?.employeeRecord?.id as number;
     const canManageEmployees = !!req.user?.permissions?.includes('MANAGE_EMPLOYEES');
     const isUserAdmin = req.user?.profileType === 'ADMIN' && req.user?.permissionSet === 'USER_ADMIN';
-    const isAdminChanges = ['USER CHANGES', 'JOB ROLE CHANGES'].includes(moduleName.toUpperCase());
+    const isAdminChanges = ['USER CHANGES', 'JOB ROLE CHANGES', 'DEPARTMENT CHANGES'].includes(moduleName.toUpperCase());
 
     if (isAdminChanges && !isUserAdmin) {
       throw ApiError.forbidden('Only user administrators can review these requests');
