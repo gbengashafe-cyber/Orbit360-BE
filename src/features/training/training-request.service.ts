@@ -76,6 +76,7 @@ export class TrainingRequestService {
 
     if (approved) {
       request.status = 'PENDING_HR_REVIEW';
+      if (supervisorNote) request.supervisorNote = supervisorNote;
       request.supervisorApprovedAt = new Date();
       request.supervisorApprovedBy = supervisorId;
       await request.save();
@@ -106,13 +107,14 @@ export class TrainingRequestService {
 
     if (approved === 'APPROVE') {
       request.status = 'PENDING_HR_APPROVAL';
+      if (rejectionReason) request.hrReviewerNote = rejectionReason;
       request.hrReviewedAt = new Date();
       request.hrReviewedBy = hrOfficerId;
       await request.save();
 
       this.sendApprovalNotifications(request, 'PENDING_HR_APPROVAL');
     } else {
-      if (!rejectionReason || rejectionReason === '') {
+      if (!rejectionReason || !rejectionReason.trim()) {
         throw ApiError.badRequest('Rejection reason is required');
       }
 
@@ -136,6 +138,7 @@ export class TrainingRequestService {
 
     if (approved) {
       request.status = 'APPROVED';
+      if (rejectionReason) request.finalNote = rejectionReason;
       request.finalApprovedAt = new Date();
       request.finalApprovedBy = hrManagerId;
       await request.save();

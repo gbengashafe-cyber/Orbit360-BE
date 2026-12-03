@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error';
+import { ApprovalUtil } from '../../utils/approval.util';
 import { ApiResponse } from '../../utils/api-response';
 import { emailService } from '../../utils/email.service';
 import { logger } from '../../utils/logger';
@@ -7,6 +8,7 @@ import { Employee } from '../employee/employee.model';
 import { User } from '../users/user.model';
 import { Exit } from './exit.model';
 import { exitIdParamSchema } from './exit.validators';
+import { exitDecisionService } from './exit-decision.provider';
 
 export class ExitController {
   static async create(req: Request, res: Response, next: NextFunction) {
@@ -142,6 +144,20 @@ export class ExitController {
         throw ApiError.notFound('Exit request not found');
       }
 
+      const protectedFields = [
+        'reviewerComment',
+        'reviewerComments',
+        'reviewerId',
+        'reviewerDate',
+        'finalComments',
+        'finalApprovalStatus',
+        'finalApprovalDate',
+        'finalApprovalBy',
+      ];
+      const changesDecision = ['approved', 'rejected'].includes(String(req.body.status || '').toLowerCase());
+      const changesReviewFields = protectedFields.some((field) => Object.prototype.hasOwnProperty.call(req.body, field));
+      if (changesDecision || changesReviewFields)
+        throw ApiError.badRequest('Use the review or approval endpoints to record a decision');
       await exit.update(req.body);
       const updatedExit = await Exit.findByPk(id);
 
@@ -180,42 +196,22 @@ export class ExitController {
     }
   }
 
-  static async approveExit(req: Request, res: Response) {
+  static async approve(req: Request, res: Response) {
+    return ExitController.finalDecision(req, res, 'approved', ApprovalUtil.parseComment(req.body, 'APPROVED'));
+  }
+
+  static async reject(req: Request, res: Response) {
+    return ExitController.finalDecision(req, res, 'rejected', ApprovalUtil.parseComment(req.body, 'REJECTED'));
+  }
+
+  private static async finalDecision(
+    req: Request,
+    res: Response,
+    action: 'approved' | 'rejected',
+    comment: string | null | undefined,
+  ) {
     const { id } = req.params;
-    const { action } = req.body;
-
-    const exit = await Exit.findByPk(id);
-    if (!exit) {
-      throw ApiError.notFound('Exit request not found');
-    }
-
-    await exit.update({
-      status: action === 'approved' ? 'approved' : 'rejected',
-      finalApprovalStatus: action === 'approved' ? 'approved' : 'rejected',
-      finalApprovalDate: new Date(),
-      finalApprovalBy: String(req.user?.id || 'system'),
-    });
-
-    const updatedExit = await Exit.findByPk(id, { include: [{ model: Employee, as: 'employee' }] });
-
-    // Send notification email to employee (non-blocking)
-    setImmediate(async () => {
-      try {
-        if (updatedExit && action === 'approved' && updatedExit?.employee?.email) {
-          await emailService.sendExitApprovalEmail(
-            updatedExit?.employee?.email,
-            updatedExit?.employee?.firstName,
-            new Date(updatedExit.lastWorkingDate).toLocaleDateString(),
-          );
-          logger.info(`Exit approval email sent to ${updatedExit?.employee?.email}`);
-        } else if (action === 'rejected' && updatedExit) {
-          logger.info(`Exit rejected for employee ${updatedExit.employeeId}. Consider sending rejection email.`);
-        }
-      } catch (emailError) {
-        logger.error(`Failed to send approval email: ${emailError}`);
-        // Don't block the response if email fails
-      }
-    });
+    const updatedExit = await exitDecisionService.decide({ id, action, comment, checkerId: req.user?.id });
 
     res.json(
       ApiResponse({
@@ -225,23 +221,22 @@ export class ExitController {
     );
   }
 
-  static async reviewExit(req: Request, res: Response) {
-    const { action } = req.body;
+  static async approveReview(req: Request, res: Response) {
+    return ExitController.reviewDecision(req, res, 'approved', ApprovalUtil.parseComment(req.body, 'APPROVED'));
+  }
 
+  static async rejectReview(req: Request, res: Response) {
+    return ExitController.reviewDecision(req, res, 'rejected', ApprovalUtil.parseComment(req.body, 'REJECTED'));
+  }
+
+  private static async reviewDecision(
+    req: Request,
+    res: Response,
+    action: 'approved' | 'rejected',
+    comment: string | null | undefined,
+  ) {
     const { id } = exitIdParamSchema.parse(req.params);
-
-    const exit = await Exit.findByPk(id);
-    if (!exit) {
-      throw ApiError.notFound('Exit request not found');
-    }
-
-    await exit.update({
-      finalApprovalStatus: action === 'approved' ? 'cleared' : 'rejected',
-      reviewerDate: new Date(),
-      reviewerId: req.user?.id,
-    });
-
-    const updatedExit = await Exit.findByPk(id, { include: [{ model: Employee, as: 'employee' }] });
+    const updatedExit = await exitDecisionService.review({ id, action, comment, checkerId: req.user?.id });
 
     res.json(
       ApiResponse({

@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import { db } from '../../db';
 import { ApiError } from '../../utils/api-error';
+import { ApprovalUtil } from '../../utils/approval.util';
 import { ApiResponse } from '../../utils/api-response';
 import { Employee } from '../employee/employee.model';
 import { LeaveBalance } from './leave-balance.model';
@@ -9,6 +10,7 @@ import { Leave } from './leave.model';
 import { calculateWorkingDays, validateLeaveDates } from './leave.utils';
 import { leaveAccessService } from './leave-access.provider';
 import { leaveDocumentService } from './leave-document.provider';
+import { leaveDecisionService } from './leave-decision.provider';
 
 export class LeaveController {
   static async create(req: Request, res: Response) {
@@ -155,6 +157,7 @@ export class LeaveController {
         'emergency_contact',
         'alternative_email',
         'rejection_reason',
+        'reviewerComment',
         'supporting_documents',
         'handover_documents',
         'createdAt',
@@ -210,6 +213,7 @@ export class LeaveController {
         'emergency_contact',
         'alternative_email',
         'rejection_reason',
+        'reviewerComment',
         'supporting_documents',
         'handover_documents',
         'createdAt',
@@ -251,6 +255,7 @@ export class LeaveController {
         'emergency_contact',
         'alternative_email',
         'rejection_reason',
+        'reviewerComment',
         'supporting_documents',
         'handover_documents',
         'createdAt',
@@ -312,50 +317,22 @@ export class LeaveController {
     res.json(ApiResponse({ data: leaveTypes }));
   }
 
-  static async approveOrDecline(req: Request, res: Response) {
+  static async approve(req: Request, res: Response) {
+    return LeaveController.decide(req, res, 'approved', ApprovalUtil.parseComment(req.body, 'APPROVED'));
+  }
+
+  static async reject(req: Request, res: Response) {
+    return LeaveController.decide(req, res, 'rejected', ApprovalUtil.parseComment(req.body, 'REJECTED'));
+  }
+
+  private static async decide(req: Request, res: Response, action: string, comment: string | null | undefined) {
     const { id } = req.params;
-    const { action, rejection_reason } = req.body;
 
-    if (!['approved', 'rejected'].includes(action.toLowerCase())) {
-      throw ApiError.badRequest('Invalid action. Must be "approved" or "rejected"');
-    }
-
-    const leave = await Leave.findByPk(id);
-    if (!leave) {
-      throw ApiError.notFound('Leave request not found');
-    }
-
-    if (leave.status !== 'pending') {
-      throw ApiError.badRequest('Leave request has already been processed');
-    }
-
-    const employeeRecord = await Employee.findByPk(leave.employeeId);
-
-    if (employeeRecord?.supervisorId !== req.user?.employeeRecord?.id) {
-      throw ApiError.forbidden(
-        'You are no authorised to approve leave for this employee. Kindly contact the employee to approve.',
-      );
-    }
-    const updateData: any = { status: action };
-    if (action.toLowerCase() === 'rejected' && rejection_reason) {
-      updateData.rejection_reason = rejection_reason;
-    }
-
-    await db.transaction(async (transaction) => {
-      await leave.update(updateData, { transaction });
-      if (action.toLowerCase() === 'approved') {
-        await Employee.update({ status: 'ON_LEAVE' }, { where: { id: leave.employeeId }, transaction });
-      }
-    });
-
-    const updatedLeave = await Leave.findByPk(id, {
-      include: [
-        {
-          model: Employee,
-          as: 'employee',
-          attributes: ['id', 'firstName', 'lastName'],
-        },
-      ],
+    const updatedLeave = await leaveDecisionService.decide({
+      id,
+      action,
+      comment,
+      supervisorEmployeeId: req.user?.employeeRecord?.id,
     });
 
     res.json(ApiResponse({ data: updatedLeave, message: `Leave request ${action}` }));

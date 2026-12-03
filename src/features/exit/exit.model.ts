@@ -43,14 +43,14 @@ export class Exit extends Model<InferAttributes<Exit>, InferCreationAttributes<E
   public hrClearance!: boolean;
   declare reviewerId: ForeignKey<User['id']>;
   declare reviewerDate: CreationOptional<Date>;
-  declare reviewerComment: CreationOptional<string>;
+  declare reviewerComment: CreationOptional<string | null>;
   public itClearanceStatus!: 'pending' | 'approved' | 'cleared' | 'rejected' | 'issues';
   public itClearanceDate!: Date;
   public itComments!: string;
   public finalApprovalStatus!: 'pending' | 'approved' | 'cleared' | 'rejected' | 'issues';
   public finalApprovalDate!: Date;
   public finalApprovalBy!: string;
-  public finalComments!: string;
+  public finalComments!: string | null;
   public employeeSignatureDate!: Date;
 }
 

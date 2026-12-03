@@ -45,10 +45,6 @@ const employeeIdParamSchema = z.object({
   employeeId: z.string().min(1, 'Employee ID is required'),
 });
 
-const approveExitSchema = z.object({
-  action: z.enum(['approved', 'rejected'], { message: 'Action must be either "approved" or "rejected"' }),
-});
-
 const validate =
   (schema: z.ZodObject<any>, source: 'body' | 'params' | 'query' = 'body') =>
   (req: Request, res: Response, next: NextFunction) => {
@@ -59,6 +55,5 @@ const validate =
 const validateCreateExit = validate(createExitSchema, 'body');
 const validateExitIdParam = validate(exitIdParamSchema, 'params');
 const validateEmployeeIdParam = validate(employeeIdParamSchema, 'params');
-const validateApproveExit = validate(approveExitSchema, 'body');
 
-export { validateApproveExit, validateCreateExit, validateEmployeeIdParam, validateExitIdParam };
+export { validateCreateExit, validateEmployeeIdParam, validateExitIdParam };

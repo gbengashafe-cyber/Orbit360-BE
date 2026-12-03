@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error';
+import { ApprovalUtil } from '../../utils/approval.util';
 import { ApiResponse } from '../../utils/api-response';
 import { logger } from '../../utils/logger';
 import { JobApplication } from '../job-application/job-application.model';
@@ -17,9 +18,13 @@ export class JobPostingController {
 
       const whereClause: any = {};
       if (status) whereClause.status = status;
+      const canViewReviewNotes = req.user?.permissions?.some((permission) =>
+        ['APPROVE_JOB_POSTINGS', 'MANAGE_JOB_POSTINGS'].includes(permission),
+      );
 
       const { count, rows: postings } = await JobPosting.findAndCountAll({
         where: whereClause,
+        attributes: canViewReviewNotes ? undefined : { exclude: ['reviewerComment'] },
         limit: rows as number,
         offset,
         order: [['posted_date', 'DESC']],
@@ -41,7 +46,12 @@ export class JobPostingController {
   static async getById(req: Request, res: Response, next: NextFunction) {
     try {
       const { id } = req.params;
-      const posting = await JobPosting.findByPk(id);
+      const canViewReviewNotes = req.user?.permissions?.some((permission) =>
+        ['APPROVE_JOB_POSTINGS', 'MANAGE_JOB_POSTINGS'].includes(permission),
+      );
+      const posting = await JobPosting.findByPk(id, {
+        attributes: canViewReviewNotes ? undefined : { exclude: ['reviewerComment'] },
+      });
 
       if (!posting) throw ApiError.notFound(`Job posting with ID ${id} not found`);
       res.json(ApiResponse({ data: posting, message: '' }));
@@ -75,7 +85,7 @@ export class JobPostingController {
   static async update(req: Request, res: Response, next: NextFunction) {
     try {
       const { id } = req.params;
-      const posting = await JobPosting.findByPk(id);
+      const posting = await JobPosting.findByPk(id, { attributes: { exclude: ['reviewerComment'] } });
       if (!posting) throw ApiError.notFound(`Job posting with ID ${id} not found`);
 
       if (posting.status === 'closed') {
@@ -83,7 +93,18 @@ export class JobPostingController {
       }
 
       const oldTitle = posting.title;
-      await posting.update(req.body);
+      await posting.update(req.body, {
+        fields: [
+          'title',
+          'description',
+          'department',
+          'location',
+          'employment_type',
+          'salary_range_min',
+          'salary_range_max',
+          'requirements',
+        ],
+      });
       res.json(ApiResponse({ data: posting, message: `Job posting '${oldTitle}' updated successfully` }));
     } catch (error) {
       logger.error(`Error updating job posting: ${error}`);
@@ -108,6 +129,7 @@ export class JobPostingController {
         status: 'active',
         approved_by: req.user?.id,
         approved_date: new Date(),
+        reviewerComment: ApprovalUtil.parseComment(req.body, 'APPROVED'),
       });
 
       res.json(ApiResponse({ data: posting, message: `Job posting '${posting.title}' approved and is now active` }));
@@ -127,7 +149,8 @@ export class JobPostingController {
         throw ApiError.badRequest(`Cannot reject job posting with status '${posting.status}'`);
       }
 
-      await posting.update({ status: 'rejected' });
+      const reviewerComment = ApprovalUtil.parseComment(req.body, 'REJECTED');
+      await posting.update({ status: 'rejected', reviewerComment });
       res.json(ApiResponse({ data: posting, message: `Job posting '${posting.title}' rejected successfully` }));
     } catch (error) {
       logger.error(`Error rejecting job posting: ${error}`);
@@ -138,7 +161,7 @@ export class JobPostingController {
   static async closeRole(req: Request, res: Response, next: NextFunction) {
     try {
       const { id } = req.params;
-      const posting = await JobPosting.findByPk(id);
+      const posting = await JobPosting.findByPk(id, { attributes: { exclude: ['reviewerComment'] } });
       if (!posting) throw ApiError.notFound(`Job posting with ID ${id} not found`);
 
       if (posting.status !== 'active') {

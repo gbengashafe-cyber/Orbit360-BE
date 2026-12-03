@@ -29,6 +29,7 @@ export class Leave extends Model<InferAttributes<Leave>, InferCreationAttributes
   declare emergency_contact: CreationOptional<string | null>;
   declare alternative_email: CreationOptional<string | null>;
   declare rejection_reason: CreationOptional<string | null>;
+  declare reviewerComment: CreationOptional<string | null>;
   declare supporting_documents: CreationOptional<string | null>;
   declare handover_documents: CreationOptional<string | null>;
   declare createdAt: CreationOptional<Date>;
@@ -92,6 +93,7 @@ Leave.init(
       type: DataTypes.STRING(255),
       allowNull: true,
     },
+    reviewerComment: { type: DataTypes.TEXT, allowNull: true },
     rejection_reason: {
       type: DataTypes.TEXT,
       allowNull: true,

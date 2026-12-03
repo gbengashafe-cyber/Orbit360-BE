@@ -20,6 +20,7 @@ export class JobPosting extends Model<InferAttributes<JobPosting>, InferCreation
   declare approved_by: CreationOptional<ForeignKey<User['id']>>;
   declare approved_date: CreationOptional<Date>;
   declare closedDate: CreationOptional<Date>;
+  declare reviewerComment: CreationOptional<string | null>;
 }
 
 JobPosting.init(
@@ -84,6 +85,7 @@ JobPosting.init(
       type: DataTypes.DATE,
       allowNull: true,
     },
+    reviewerComment: { type: DataTypes.TEXT, allowNull: true },
     closedDate: {
       type: DataTypes.DATE,
       allowNull: true,

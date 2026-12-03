@@ -1,23 +1,8 @@
 import { Request, Response } from 'express';
-import z from 'zod';
 import { ApiError } from '../../utils/api-error';
+import { ApprovalUtil } from '../../utils/approval.util';
 import { ApiResponse } from '../../utils/api-response';
 import { TrainingRequestService } from './training-request.service';
-
-const trainingRequestReviewSchema = z
-  .object({
-    reviewerDecision: z.preprocess(
-      (val) => (typeof val === 'string' ? val.toUpperCase() : val),
-      z.enum(['APPROVE', 'REJECT'], 'Invalid decision was provided'),
-    ),
-    hrReviewerNote: z.string().max(300),
-  })
-  .refine(
-    ({ reviewerDecision, hrReviewerNote }) => {
-      return !(reviewerDecision.toUpperCase() === 'REJECT' && hrReviewerNote.length < 2);
-    },
-    { message: 'Note is required if recommendation is `Reject`', path: ['hrReviewerNote'] },
-  );
 
 export class TrainingRequestController {
   static async submitRequest(req: Request, res: Response) {
@@ -63,9 +48,16 @@ export class TrainingRequestController {
     );
   }
 
-  static async supervisorApprove(req: Request, res: Response) {
+  static async approveSupervisor(req: Request, res: Response) {
+    return TrainingRequestController.supervisorDecision(req, res, true, ApprovalUtil.parseComment(req.body, 'APPROVED'));
+  }
+
+  static async rejectSupervisor(req: Request, res: Response) {
+    return TrainingRequestController.supervisorDecision(req, res, false, ApprovalUtil.parseComment(req.body, 'REJECTED'));
+  }
+
+  private static async supervisorDecision(req: Request, res: Response, approved: boolean, supervisorNote: string | null) {
     const { id } = req.params;
-    const { approved, supervisorNote } = req.body;
     const supervisorId = req.user?.id;
     const supervisorEmployeeId = req.user?.employeeRecord?.id;
 
@@ -78,7 +70,7 @@ export class TrainingRequestController {
       supervisorEmployeeId,
       supervisorId,
       approved,
-      supervisorNote,
+      supervisorNote: supervisorNote ?? undefined,
     });
 
     const message = approved
@@ -93,16 +85,29 @@ export class TrainingRequestController {
     );
   }
 
-  static async hrReview(req: Request, res: Response) {
+  static async approveHr(req: Request, res: Response) {
+    return TrainingRequestController.hrDecision(req, res, 'APPROVE', ApprovalUtil.parseComment(req.body, 'APPROVED'));
+  }
+
+  static async rejectHr(req: Request, res: Response) {
+    return TrainingRequestController.hrDecision(req, res, 'REJECT', ApprovalUtil.parseComment(req.body, 'REJECTED'));
+  }
+
+  private static async hrDecision(
+    req: Request,
+    res: Response,
+    reviewerDecision: 'APPROVE' | 'REJECT',
+    hrReviewerNote: string | null,
+  ) {
     const { id } = req.params;
-    const { hrReviewerNote, reviewerDecision } = trainingRequestReviewSchema.parse(req.body);
+    if (hrReviewerNote && hrReviewerNote.length > 300) throw ApiError.badRequest('Only 300 characters are allowed for notes');
     const hrOfficerId = req.user?.id;
 
     if (!hrOfficerId) {
       throw new Error('HR Officer ID is required');
     }
 
-    const request = await TrainingRequestService.hrReview(id, hrOfficerId, reviewerDecision, hrReviewerNote);
+    const request = await TrainingRequestService.hrReview(id, hrOfficerId, reviewerDecision, hrReviewerNote ?? undefined);
 
     return res.json(
       ApiResponse({
@@ -112,16 +117,23 @@ export class TrainingRequestController {
     );
   }
 
-  static async finalApprove(req: Request, res: Response) {
+  static async approveFinal(req: Request, res: Response) {
+    return TrainingRequestController.finalDecision(req, res, true, ApprovalUtil.parseComment(req.body, 'APPROVED'));
+  }
+
+  static async rejectFinal(req: Request, res: Response) {
+    return TrainingRequestController.finalDecision(req, res, false, ApprovalUtil.parseComment(req.body, 'REJECTED'));
+  }
+
+  private static async finalDecision(req: Request, res: Response, approved: boolean, finalNote: string | null) {
     const { id } = req.params;
-    const { approved, finalNote } = req.body;
     const hrManagerId = req.user?.id;
 
     if (!hrManagerId) {
       throw new Error('HR Manager ID is required');
     }
 
-    const request = await TrainingRequestService.finalApproval(id, hrManagerId, approved, finalNote);
+    const request = await TrainingRequestService.finalApproval(id, hrManagerId, approved, finalNote ?? undefined);
 
     const message = approved
       ? 'Training request approved. Employee will be notified.'

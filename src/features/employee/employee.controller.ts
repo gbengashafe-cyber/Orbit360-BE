@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error';
+import { ApprovalUtil } from '../../utils/approval.util';
 import { ApiResponse } from '../../utils/api-response';
 import { PayrollRepository } from '../payroll/payroll.repository';
 import { TrainingRequestService } from '../training/training-request.service';
@@ -203,9 +204,9 @@ export class EmployeeController {
   static readonly approve = async (req: Request, res: Response) => {
     const { id } = req.params;
     const checkerId = req.user?.id as number;
-    const { reason } = req.body;
+    const comment = ApprovalUtil.parseComment(req.body, 'APPROVED');
 
-    await EmployeeService.approveMaintenance(Number(id), checkerId, reason);
+    await EmployeeService.approveMaintenance(Number(id), checkerId, comment ?? '');
 
     res.status(200).json(
       ApiResponse({
@@ -218,9 +219,9 @@ export class EmployeeController {
   static readonly reject = async (req: Request, res: Response) => {
     const id = req.params?.id;
     const checkerId = req.user?.id as number;
-    const { reason } = req.body;
+    const comment = ApprovalUtil.parseComment(req.body, 'REJECTED');
 
-    await EmployeeService.rejectMaintenance(Number(id), checkerId, reason);
+    await EmployeeService.rejectMaintenance(Number(id), checkerId, comment!);
 
     res.status(200).json(
       ApiResponse({

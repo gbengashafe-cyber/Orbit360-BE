@@ -5,6 +5,7 @@ import { AuditLog } from '../../audit-log/audit-log.model';
 import { db } from '../../db';
 import { env } from '../../config/env';
 import { ApiError } from '../../utils/api-error';
+import { ApprovalUtil } from '../../utils/approval.util';
 import { MailUtil } from '../../utils/mail.util';
 import { passwordSetupService } from '../authentication/password-setup.provider';
 import { companyAssignmentService } from '../company/company-assignment.provider';
@@ -276,12 +277,13 @@ export class EmployeeService {
       throw ApiError.badRequest('Maker-Checker violation: You cannot approve/reject your own request.');
     }
 
+    const rejectionNote = ApprovalUtil.requireRejectionNote(reason);
     return await db.transaction(async (t) => {
       await request.update(
         {
           status: 'REJECTED',
           reviewedBy: checkerId,
-          reviewerComment: reason || 'Rejected by checker',
+          reviewerComment: rejectionNote,
         },
         { transaction: t },
       );
