@@ -9,7 +9,7 @@ const socket = process.env.ORBIT_USERFLOW_MYSQL_SOCKET;
 const database = process.env.ORBIT_USERFLOW_MYSQL_DATABASE || 'orbit_userflow_test';
 
 test(
-  'user changes, migrations, locking and audit events work on an empty MySQL test schema',
+  'users, migrations, locking and audit events work on an empty MySQL test schema',
   { skip: !socket, timeout: 30000 },
   async () => {
     assert.match(database, /^orbit_userflow_test(?:_[a-z0-9]+)?$/, 'Only a designated test schema may be used');
@@ -188,9 +188,9 @@ test(
         const disableId = await create('INACTIVE');
         const makerCounts = await (await send('/api/v1/pending-authorization/counts', { headers: makerHeaders })).json();
         const checkerCounts = await (await send('/api/v1/pending-authorization/counts', { headers: checkerHeaders })).json();
-        assert.equal(makerCounts.data.breakdown['user changes'], 0);
-        assert.equal(checkerCounts.data.breakdown['user changes'], 1);
-        const checkerQueue = await send('/api/v1/pending-authorization/user%20changes?page=1&rows=10', {
+        assert.equal(makerCounts.data.breakdown['users'], 0);
+        assert.equal(checkerCounts.data.breakdown['users'], 1);
+        const checkerQueue = await send('/api/v1/pending-authorization/users?page=1&rows=10', {
           headers: checkerHeaders,
         });
         assert.equal(checkerQueue.status, 200);
@@ -198,9 +198,9 @@ test(
           (await checkerQueue.json()).data.map((item) => item.id),
           [disableId],
         );
-        const makerQueue = await send('/api/v1/pending-authorization/user%20changes?page=1&rows=10', { headers: makerHeaders });
+        const makerQueue = await send('/api/v1/pending-authorization/users?page=1&rows=10', { headers: makerHeaders });
         assert.deepEqual((await makerQueue.json()).data, []);
-        assert.equal((await send('/api/v1/pending-authorization/user%20changes', { headers: oldEmployeeHeaders })).status, 403);
+        assert.equal((await send('/api/v1/pending-authorization/users', { headers: oldEmployeeHeaders })).status, 403);
         assert.equal((await review(disableId, makerHeaders)).status, 403);
         assert.equal((await review(disableId, checkerHeaders)).status, 200);
         assert.equal((await send('/api/auth/me', { headers: oldEmployeeHeaders })).status, 401);
@@ -225,7 +225,7 @@ test(
         assert.equal(await User.findOne({ where: { email: creation.email } }), null);
         assert.equal((await postCreation(checkerHeaders)).status, 409);
         assert.equal((await review(creationId, makerHeaders)).status, 403);
-        const queue = await send('/api/v1/pending-authorization/user%20changes?page=1&rows=10', { headers: checkerHeaders });
+        const queue = await send('/api/v1/pending-authorization/users?page=1&rows=10', { headers: checkerHeaders });
         assert((await queue.json()).data.some((request) => request.id === creationId && request.actionType === 'CREATE'));
         assert.equal((await review(creationId, checkerHeaders)).status, 200);
         const newUser = await User.findOne({ where: { email: creation.email } });

@@ -19,9 +19,17 @@ const { CompanyChangeRequest } = require('../src/features/company/company-change
 const { DepartmentChangeRequest } = require('../src/features/department/department-change-request.model');
 const { JobRoleChangeRequest } = require('../src/features/job-role/job-role-change-request.model');
 
-test('only user administrators may access the user changes queue', async () => {
-  const req = { params: { moduleName: 'user changes' }, pagination: { page: 1, rows: 10 }, user: { id: 1, profileType: 'ADMIN', permissionSet: 'AUDIT', permissions: [] } };
+test('only user administrators may access the users queue', async () => {
+  const req = { params: { moduleName: 'users' }, pagination: { page: 1, rows: 10 }, user: { id: 1, profileType: 'ADMIN', permissionSet: 'AUDIT', permissions: [] } };
   await assert.rejects(AuthorizationController.getModulePending(req, { json: () => {} }), { code: 403 });
+});
+
+test('administrative queues remain restricted even with similarly named approval permissions', async () => {
+  for (const moduleName of ['users', 'job roles', 'departments', 'companies']) {
+    const req = { params: { moduleName }, pagination: { page: 1, rows: 10 }, user: { id: 1, profileType: 'EMPLOYEE', permissions: ['APPROVE_USERS', 'APPROVE_JOB_ROLES', 'APPROVE_DEPARTMENTS', 'APPROVE_COMPANIES'] } };
+    await assert.rejects(AuthorizationController.getModulePending(req, { json: () => {} }), { code: 403 });
+  }
+  assert.deepEqual(await AuthorizationService.getBadgeCounts(['APPROVE_USERS', 'APPROVE_JOB_ROLES', 'APPROVE_DEPARTMENTS', 'APPROVE_COMPANIES'], 8, undefined, false), { total: 0, breakdown: {} });
 });
 
 test('user change counts and pages exclude the current maker', async () => {
@@ -33,9 +41,9 @@ test('user change counts and pages exclude the current maker', async () => {
   CompanyChangeRequest.count = async () => 0;
   UserChangeRequest.findAndCountAll = async (query) => { listQuery = query; return { count: 2, rows: [] }; };
   const result = await AuthorizationService.getBadgeCounts([], 7, undefined, true);
-  assert.deepEqual(result, { total: 2, breakdown: { 'user changes': 2, 'job role changes': 0, 'department changes': 0, 'company changes': 0 } });
+  assert.deepEqual(result, { total: 2, breakdown: { 'users': 2, 'job roles': 0, 'departments': 0, 'companies': 0 } });
   assert.equal(countQuery.where.requestedBy[Op.ne], 7);
-  await AuthorizationRepository.getPendingByModule({ moduleName: 'user changes', userId: 7, page: 2, rows: 10, canManageEmployees: false });
+  await AuthorizationRepository.getPendingByModule({ moduleName: 'users', userId: 7, page: 2, rows: 10, canManageEmployees: false });
   assert.equal(listQuery.where.requestedBy[Op.ne], 7);
   assert.equal(listQuery.where.requestStatus, 'PENDING_APPROVAL');
   assert.equal(listQuery.offset, 10);

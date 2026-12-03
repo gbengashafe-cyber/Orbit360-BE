@@ -148,6 +148,9 @@ test('job role approval and migration operate transactionally on MySQL', { skip:
     );
     assert.equal(reactivation.status, 201, await reactivation.clone().text());
     const requestId = (await reactivation.json()).data.id;
+    const roleQueue = await fetch(`${base}/v1/pending-authorization/job%20roles?page=1&rows=10`, { headers: checkerSession });
+    assert.equal(roleQueue.status, 200);
+    assert((await roleQueue.json()).data.some((item) => item.id === requestId));
     assert.equal((await post(`/v1/job-roles/change-requests/${requestId}/approval`, {}, makerSession)).status, 403);
     const approved = await post(`/v1/job-roles/change-requests/${requestId}/approval`, {}, checkerSession);
     assert.equal(approved.status, 200, await approved.text());
@@ -158,7 +161,7 @@ test('job role approval and migration operate transactionally on MySQL', { skip:
     const departmentRequestId = (await newDepartmentResponse.json()).data.id;
     assert.equal(await Department.findOne({ where: { name: 'Operations' } }), null);
     assert.equal((await post(`/v1/departments/change-requests/${departmentRequestId}/approval`, {}, makerSession)).status, 403);
-    const queue = await fetch(`${base}/v1/pending-authorization/department%20changes?page=1&rows=10`, {
+    const queue = await fetch(`${base}/v1/pending-authorization/departments?page=1&rows=10`, {
       headers: checkerSession,
     });
     assert.equal(queue.status, 200);
@@ -229,7 +232,7 @@ test('job role approval and migration operate transactionally on MySQL', { skip:
     assert.equal(await Company.findOne({ where: { name: nextCompanyDetails.name } }), null);
     assert.equal((await post('/v1/companies/change-requests', nextCompanyDetails, checkerSession)).status, 409);
     assert.equal((await post(`/v1/companies/change-requests/${nextCompanyRequest}/approval`, {}, makerSession)).status, 403);
-    const companyQueue = await fetch(`${base}/v1/pending-authorization/company%20changes?page=1&rows=10`, {
+    const companyQueue = await fetch(`${base}/v1/pending-authorization/companies?page=1&rows=10`, {
       headers: checkerSession,
     });
     assert.equal(companyQueue.status, 200);

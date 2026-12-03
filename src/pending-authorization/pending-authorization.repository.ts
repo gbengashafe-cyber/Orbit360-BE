@@ -79,35 +79,35 @@ export class AuthorizationRepository {
   static readonly getCountsByModules = async (modules: string[], userId: number, userEmployeeId: number) => {
     const tasks: Promise<{ key: string; count: number }>[] = [];
 
-    if (modules.includes('COMPANY_CHANGES')) {
+    if (modules.includes('COMPANIES')) {
       tasks.push(
         CompanyChangeRequest.count({ where: { requestStatus: 'PENDING_APPROVAL', requestedBy: { [Op.ne]: userId } } }).then(
-          (count) => ({ key: 'company changes', count }),
+          (count) => ({ key: 'companies', count }),
         ),
       );
     }
 
-    if (modules.includes('DEPARTMENT_CHANGES')) {
+    if (modules.includes('DEPARTMENTS')) {
       tasks.push(
         DepartmentChangeRequest.count({ where: { requestStatus: 'PENDING_APPROVAL', requestedBy: { [Op.ne]: userId } } }).then(
-          (count) => ({ key: 'department changes', count }),
+          (count) => ({ key: 'departments', count }),
         ),
       );
     }
 
-    if (modules.includes('JOB_ROLE_CHANGES')) {
+    if (modules.includes('JOB ROLES')) {
       tasks.push(
         JobRoleChangeRequest.count({ where: { requestStatus: 'PENDING_APPROVAL', requestedBy: { [Op.ne]: userId } } }).then(
-          (count) => ({ key: 'job role changes', count }),
+          (count) => ({ key: 'job roles', count }),
         ),
       );
     }
 
-    if (modules.includes('USER_CHANGES')) {
+    if (modules.includes('USERS')) {
       tasks.push(
         UserChangeRequest.count({ where: { requestStatus: 'PENDING_APPROVAL', requestedBy: { [Op.ne]: userId } } }).then(
           (count) => ({
-            key: 'user changes',
+            key: 'users',
             count,
           }),
         ),
@@ -206,7 +206,7 @@ export class AuthorizationRepository {
     const offset = (page - 1) * rows;
 
     switch (moduleName.toUpperCase()) {
-      case 'COMPANY CHANGES':
+      case 'COMPANIES':
         return CompanyChangeRequest.findAndCountAll({
           where: { requestStatus: 'PENDING_APPROVAL', requestedBy: { [Op.ne]: userId } },
           attributes: { exclude: ['originalStateHash', 'pendingName'] },
@@ -217,7 +217,7 @@ export class AuthorizationRepository {
             ['id', 'DESC'],
           ],
         });
-      case 'DEPARTMENT CHANGES':
+      case 'DEPARTMENTS':
         return DepartmentChangeRequest.findAndCountAll({
           where: { requestStatus: 'PENDING_APPROVAL', requestedBy: { [Op.ne]: userId } },
           attributes: { exclude: ['originalStateHash'] },
@@ -228,7 +228,7 @@ export class AuthorizationRepository {
             ['id', 'DESC'],
           ],
         });
-      case 'JOB ROLE CHANGES':
+      case 'JOB ROLES':
         return JobRoleChangeRequest.findAndCountAll({
           where: { requestStatus: 'PENDING_APPROVAL', requestedBy: { [Op.ne]: userId } },
           attributes: { exclude: ['originalStateHash'] },
@@ -239,7 +239,7 @@ export class AuthorizationRepository {
             ['id', 'DESC'],
           ],
         });
-      case 'USER CHANGES':
+      case 'USERS':
         return UserChangeRequest.findAndCountAll({
           where: { requestStatus: 'PENDING_APPROVAL', requestedBy: { [Op.ne]: userId } },
           attributes: { exclude: ['originalStateHash'] },

@@ -34,11 +34,9 @@ export class AuthorizationController {
     const userEmployeeId = req.user?.employeeRecord?.id as number;
     const canManageEmployees = !!req.user?.permissions?.includes('MANAGE_EMPLOYEES');
     const isUserAdmin = req.user?.profileType === 'ADMIN' && req.user?.permissionSet === 'USER_ADMIN';
-    const isAdminChanges = ['USER CHANGES', 'JOB ROLE CHANGES', 'DEPARTMENT CHANGES', 'COMPANY CHANGES'].includes(
-      moduleName.toUpperCase(),
-    );
+    const isAdminModule = ['USERS', 'JOB ROLES', 'DEPARTMENTS', 'COMPANIES'].includes(moduleName.toUpperCase());
 
-    if (isAdminChanges && !isUserAdmin) {
+    if (isAdminModule && !isUserAdmin) {
       throw ApiError.forbidden('Only user administrators can review these requests');
     }
 
@@ -46,7 +44,7 @@ export class AuthorizationController {
       throw ApiError.forbidden('You do not have permission to access leave requests');
     }
 
-    if (!isAdminChanges && !['LEAVES', 'TRAINING REQUESTS'].includes(moduleName.toLocaleUpperCase())) {
+    if (!isAdminModule && !['LEAVES', 'TRAINING REQUESTS'].includes(moduleName.toLocaleUpperCase())) {
       hasModuleApprovalPermission({ moduleName, req });
     }
 
