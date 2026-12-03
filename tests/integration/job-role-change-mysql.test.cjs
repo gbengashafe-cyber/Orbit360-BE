@@ -39,16 +39,19 @@ test('job role approval and migration operate transactionally on MySQL', { skip:
   const { JobRoleChangeService } = require('../../src/features/job-role/job-role-change.service');
   const migration = require('../../migrations/20261203100000-add-job-role-approval');
   const departmentMigration = require('../../migrations/20261203120000-department-approval');
+  const companyMigration = require('../../migrations/20261203130000-company-approval');
   let server;
   try {
     assert.deepEqual(await db.getQueryInterface().showAllTables(), [], 'Test schema must be empty');
-    await db.query('CREATE TABLE employees (id INT PRIMARY KEY, department_id INT)');
+    await db.query('CREATE TABLE employees (id INT PRIMARY KEY, department_id INT, company_id INT)');
     await Company.sync();
+    await db.getQueryInterface().removeColumn('companies', 'is_active');
     await Department.sync();
     await db.getQueryInterface().removeColumn('departments', 'is_active');
     await JobRole.sync();
     await db.getQueryInterface().removeColumn('job_roles', 'is_active');
     await User.sync();
+    await companyMigration.up(db.getQueryInterface(), Sequelize);
     await departmentMigration.up(db.getQueryInterface(), Sequelize);
     await Permission.sync();
     await JobRolePermissions.sync();
@@ -162,7 +165,12 @@ test('job role approval and migration operate transactionally on MySQL', { skip:
     assert((await queue.json()).data.some((item) => item.id === departmentRequestId));
     assert.equal((await post(`/v1/departments/change-requests/${departmentRequestId}/approval`, {}, checkerSession)).status, 200);
     const targetDepartment = await Department.findOne({ where: { name: 'Operations' } });
-    const deactivate = { name: department.name, description: department.description ?? null, companyId: company.id, isActive: false };
+    const deactivate = {
+      name: department.name,
+      description: department.description ?? null,
+      companyId: company.id,
+      isActive: false,
+    };
     assert.equal((await post(`/v1/departments/${department.id}/change-requests`, deactivate, makerSession)).status, 409);
     const transfer = await post(
       `/v1/job-roles/${role.id}/change-requests`,
@@ -183,14 +191,29 @@ test('job role approval and migration operate transactionally on MySQL', { skip:
     await db.query('UPDATE employees SET department_id = ? WHERE id = 77', { replacements: [targetDepartment.id] });
     assert.equal((await post(`/v1/departments/change-requests/${deactivationId}/approval`, {}, checkerSession)).status, 200);
     assert.equal((await department.reload()).isActive, false);
-    const nonAdmin = await User.create({ firstName: 'Regular', lastName: 'User', email: 'regular@example.test', password: await bcrypt.hash(password, 8), profileType: 'EMPLOYEE', permissionSet: null, status: 'ACTIVE' });
+    const nonAdmin = await User.create({
+      firstName: 'Regular',
+      lastName: 'User',
+      email: 'regular@example.test',
+      password: await bcrypt.hash(password, 8),
+      profileType: 'EMPLOYEE',
+      permissionSet: null,
+      status: 'ACTIVE',
+    });
     const nonAdminSession = await signIn(nonAdmin);
     assert.equal((await post('/v1/departments/change-requests', newDepartment, nonAdminSession)).status, 403);
     assert.equal((await fetch(`${base}/v1/departments/manage`, { headers: nonAdminSession })).status, 403);
-    const reactivateDepartment = await post(`/v1/departments/${department.id}/change-requests`, { ...deactivate, isActive: true }, makerSession);
+    const reactivateDepartment = await post(
+      `/v1/departments/${department.id}/change-requests`,
+      { ...deactivate, isActive: true },
+      makerSession,
+    );
     assert.equal(reactivateDepartment.status, 201);
     const reactivateDepartmentId = (await reactivateDepartment.json()).data.id;
-    assert.equal((await post(`/v1/departments/change-requests/${reactivateDepartmentId}/rejection`, {}, checkerSession)).status, 200);
+    assert.equal(
+      (await post(`/v1/departments/change-requests/${reactivateDepartmentId}/rejection`, {}, checkerSession)).status,
+      200,
+    );
     assert.equal((await department.reload()).isActive, false);
 
     const { departmentAssignmentService } = require('../../src/features/department/department-assignment.provider');
@@ -199,6 +222,78 @@ test('job role approval and migration operate transactionally on MySQL', { skip:
       { code: 400 },
     );
     assert.equal((await post('/v1/departments', newDepartment, makerSession)).status, 404);
+    const nextCompanyDetails = { name: 'OTHER COMPANY', description: null, isActive: true };
+    const nextCompanyResponse = await post('/v1/companies/change-requests', nextCompanyDetails, makerSession);
+    assert.equal(nextCompanyResponse.status, 201, await nextCompanyResponse.clone().text());
+    const nextCompanyRequest = (await nextCompanyResponse.json()).data.id;
+    assert.equal(await Company.findOne({ where: { name: nextCompanyDetails.name } }), null);
+    assert.equal((await post('/v1/companies/change-requests', nextCompanyDetails, checkerSession)).status, 409);
+    assert.equal((await post(`/v1/companies/change-requests/${nextCompanyRequest}/approval`, {}, makerSession)).status, 403);
+    const companyQueue = await fetch(`${base}/v1/pending-authorization/company%20changes?page=1&rows=10`, {
+      headers: checkerSession,
+    });
+    assert.equal(companyQueue.status, 200);
+    assert((await companyQueue.json()).data.some((item) => item.id === nextCompanyRequest));
+    assert.equal((await post(`/v1/companies/change-requests/${nextCompanyRequest}/approval`, {}, checkerSession)).status, 200);
+    const nextCompany = await Company.findOne({ where: { name: nextCompanyDetails.name } });
+    await db.query(
+      'CREATE TABLE payrolls (id INT PRIMARY KEY, company_id INT NOT NULL, FOREIGN KEY (company_id) REFERENCES companies(id))',
+    );
+    await db.query(
+      'CREATE TABLE loan_payments (id INT PRIMARY KEY, company_id INT NOT NULL, FOREIGN KEY (company_id) REFERENCES companies(id))',
+    );
+    await db.query('INSERT INTO payrolls VALUES (1, ?)', { replacements: [company.id] });
+    await db.query('INSERT INTO loan_payments VALUES (1, ?)', { replacements: [company.id] });
+    const closeCompany = { name: company.name, description: company.description ?? null, isActive: false };
+    assert.equal((await post(`/v1/companies/${company.id}/change-requests`, closeCompany, makerSession)).status, 409);
+    for (const moved of [department, targetDepartment]) {
+      const transferDepartment = await post(
+        `/v1/departments/${moved.id}/change-requests`,
+        { name: moved.name, description: moved.description ?? null, companyId: nextCompany.id, isActive: moved.isActive },
+        makerSession,
+      );
+      assert.equal(transferDepartment.status, 201, await transferDepartment.clone().text());
+      const transferDepartmentId = (await transferDepartment.json()).data.id;
+      assert.equal(
+        (await post(`/v1/departments/change-requests/${transferDepartmentId}/approval`, {}, checkerSession)).status,
+        200,
+      );
+    }
+    await db.query('UPDATE employees SET company_id = ? WHERE id = 77', { replacements: [company.id] });
+    assert.equal((await post(`/v1/companies/${company.id}/change-requests`, closeCompany, makerSession)).status, 409);
+    await db.query('UPDATE employees SET company_id = ? WHERE id = 77', { replacements: [nextCompany.id] });
+    const closeResponse = await post(`/v1/companies/${company.id}/change-requests`, closeCompany, makerSession);
+    assert.equal(closeResponse.status, 201, await closeResponse.clone().text());
+    const closeId = (await closeResponse.json()).data.id;
+    await db.query('UPDATE employees SET company_id = ? WHERE id = 77', { replacements: [company.id] });
+    assert.equal((await post(`/v1/companies/change-requests/${closeId}/approval`, {}, checkerSession)).status, 409);
+    await db.query('UPDATE employees SET company_id = ? WHERE id = 77', { replacements: [nextCompany.id] });
+    assert.equal((await post(`/v1/companies/change-requests/${closeId}/approval`, {}, checkerSession)).status, 200);
+    assert.equal((await company.reload()).isActive, false);
+    const [payrollHistory] = await db.query('SELECT company_id FROM payrolls WHERE id = 1');
+    const [loanHistory] = await db.query('SELECT company_id FROM loan_payments WHERE id = 1');
+    assert.equal(payrollHistory[0].company_id, company.id);
+    assert.equal(loanHistory[0].company_id, company.id);
+    const { companyAssignmentService } = require('../../src/features/company/company-assignment.provider');
+    await assert.rejects(
+      db.transaction((transaction) => companyAssignmentService.assertAssignable({ companyId: company.id, transaction })),
+      { code: 400 },
+    );
+    assert.equal(
+      (await post('/v1/companies/change-requests', { ...nextCompanyDetails, name: 'FORBIDDEN' }, nonAdminSession)).status,
+      403,
+    );
+    const reopen = await post(`/v1/companies/${company.id}/change-requests`, { ...closeCompany, isActive: true }, makerSession);
+    assert.equal(reopen.status, 201);
+    const reopenId = (await reopen.json()).data.id;
+    assert.equal((await post(`/v1/companies/change-requests/${reopenId}/rejection`, {}, checkerSession)).status, 200);
+    assert.equal((await company.reload()).isActive, false);
+    const retry = await post(`/v1/companies/${company.id}/change-requests`, { ...closeCompany, isActive: true }, makerSession);
+    assert.equal(retry.status, 201);
+    const retryId = (await retry.json()).data.id;
+    assert.equal((await post(`/v1/companies/change-requests/${retryId}/approval`, {}, checkerSession)).status, 200);
+    assert.equal((await company.reload()).isActive, true);
+    assert.equal((await post('/v1/companies', nextCompanyDetails, makerSession)).status, 404);
   } finally {
     if (server) await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
     await db.close();

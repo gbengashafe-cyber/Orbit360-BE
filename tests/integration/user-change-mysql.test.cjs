@@ -43,6 +43,7 @@ test(
     const addVersion = require('../../migrations/20261201160000-add-user-access-version');
     const addRoleChanges = require('../../migrations/20261203100000-add-job-role-approval');
     const addDepartmentChanges = require('../../migrations/20261203120000-department-approval');
+    const addCompanyChanges = require('../../migrations/20261203130000-company-approval');
     const addUserCreation = require('../../migrations/20261203110000-user-creation-requests');
 
     try {
@@ -60,6 +61,7 @@ test(
       await addUserCreation.up(db.getQueryInterface(), Sequelize);
       await addRoleChanges.up(db.getQueryInterface(), Sequelize);
       await addDepartmentChanges.up(db.getQueryInterface(), Sequelize);
+      await addCompanyChanges.up(db.getQueryInterface(), Sequelize);
       await AuditLog.sync();
 
       const account = (firstName, profileType, permissionSet) => ({

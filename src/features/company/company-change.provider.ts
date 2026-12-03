@@ -1,0 +1,11 @@
+import { db } from '../../db';
+import { AuditLog } from '../../audit-log/audit-log.model';
+import { Department } from '../department/department.model';
+import { Employee } from '../employee/employee.model';
+import { User } from '../users/user.model';
+import { Company } from './company.model';
+import { CompanyChangeRequest } from './company-change-request.model';
+import { CompanyChangeService } from './company-change.service';
+import { CompanyChangeController } from './company-change.controller';
+const service = new CompanyChangeService(db, Company, Department, Employee, CompanyChangeRequest, User, AuditLog);
+export const companyChangeController = new CompanyChangeController(service);

@@ -71,7 +71,7 @@ export class AuthorizationService {
     const authorizedModules = userPermissions
       .filter((perm) => perm.startsWith('APPROVE_'))
       .map((perm) => perm.replace('APPROVE_', ''));
-    if (isUserAdmin) authorizedModules.push('USER_CHANGES', 'JOB_ROLE_CHANGES', 'DEPARTMENT_CHANGES');
+    if (isUserAdmin) authorizedModules.push('USER_CHANGES', 'JOB_ROLE_CHANGES', 'DEPARTMENT_CHANGES', 'COMPANY_CHANGES');
 
     // If the user is a supervisor, add leaves module
     const supervisorSearch = userEmployeeId

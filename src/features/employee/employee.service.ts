@@ -7,6 +7,7 @@ import { env } from '../../config/env';
 import { ApiError } from '../../utils/api-error';
 import { MailUtil } from '../../utils/mail.util';
 import { passwordSetupService } from '../authentication/password-setup.provider';
+import { companyAssignmentService } from '../company/company-assignment.provider';
 import { departmentAssignmentService } from '../department/department-assignment.provider';
 import { jobRoleAssignmentService } from '../job-role/job-role-assignment.provider';
 import { LeaveBalanceService } from '../leave/leave-balance.service';
@@ -38,6 +39,7 @@ export class EmployeeService {
 
   static readonly initiateEmployeeCreation = async (payload: any, makerId: number) => {
     return await db.transaction(async (t) => {
+      await companyAssignmentService.assertAssignable({ companyId: payload.companyId, transaction: t });
       await departmentAssignmentService.assertAssignable({ departmentId: payload.departmentId, transaction: t });
       await jobRoleAssignmentService.assertAssignable({ roleId: payload.jobRoleId, transaction: t });
       // Create employee in master table
@@ -95,6 +97,9 @@ export class EmployeeService {
       if (!employeeExistingData) {
         throw ApiError.notFound('Employee not found');
       }
+      const isChangingCompany = payload.companyId && Number(payload.companyId) !== employeeExistingData.companyId;
+      if (isChangingCompany)
+        await companyAssignmentService.assertAssignable({ companyId: Number(payload.companyId), transaction: t });
       const isChangingDepartment = payload.departmentId && Number(payload.departmentId) !== employeeExistingData.departmentId;
       if (isChangingDepartment)
         await departmentAssignmentService.assertAssignable({ departmentId: Number(payload.departmentId), transaction: t });
@@ -168,6 +173,8 @@ export class EmployeeService {
 
       const employeeBefore = await Employee.findByPk(request.employeeId, { transaction: t, lock: t.LOCK.UPDATE });
       if (!employeeBefore) throw ApiError.notFound('Employee not found');
+      const assigningCompany = request.actionType === 'CREATE' || employeeBefore.companyId !== draft.companyId;
+      if (assigningCompany) await companyAssignmentService.assertAssignable({ companyId: draft.companyId, transaction: t });
       const assigningDepartment = request.actionType === 'CREATE' || employeeBefore.departmentId !== draft.departmentId;
       if (assigningDepartment)
         await departmentAssignmentService.assertAssignable({ departmentId: draft.departmentId, transaction: t });

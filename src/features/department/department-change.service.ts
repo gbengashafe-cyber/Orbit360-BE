@@ -78,14 +78,13 @@ export class DepartmentChangeService {
     const next = schema.parse(input);
     return this.db.transaction(async (transaction) => {
       await this.assertAdmin(makerId, transaction);
-      if (!(await this.companies.findByPk(next.companyId, { transaction, lock: transaction.LOCK.UPDATE })))
-        throw ApiError.badRequest('Company not found');
+      const company = await this.companies.findByPk(next.companyId, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!company || !company.isActive) throw ApiError.badRequest('Choose an active company');
       let original: DepartmentState | null = null;
       if (departmentId) {
         const department = await this.departments.findByPk(departmentId, { transaction, lock: transaction.LOCK.UPDATE });
         if (!department) throw ApiError.notFound('Department not found');
         original = this.state(department);
-        if (original.companyId !== next.companyId) throw ApiError.badRequest('The company of a department cannot be changed');
         if (await this.requests.count({ where: { departmentId, requestStatus: 'PENDING_APPROVAL' }, transaction }))
           throw ApiError.conflict('A department change request is already pending');
         if (this.hash(original) === this.hash(next)) throw ApiError.badRequest('Choose a change to submit');
@@ -135,8 +134,8 @@ export class DepartmentChangeService {
       if (request.requestStatus !== 'PENDING_APPROVAL') throw ApiError.conflict('The request has already been reviewed');
       if (request.requestedBy === checkerId) throw ApiError.forbidden('You cannot review your own department request');
       if (decision === 'APPROVED') {
-        if (!(await this.companies.findByPk(request.companyId, { transaction, lock: transaction.LOCK.UPDATE })))
-          throw ApiError.conflict('The company no longer exists');
+        const company = await this.companies.findByPk(request.companyId, { transaction, lock: transaction.LOCK.UPDATE });
+        if (!company || !company.isActive) throw ApiError.conflict('The company is no longer active');
         let department: Department | null = null;
         if (request.departmentId) {
           department = await this.departments.findByPk(request.departmentId, { transaction, lock: transaction.LOCK.UPDATE });

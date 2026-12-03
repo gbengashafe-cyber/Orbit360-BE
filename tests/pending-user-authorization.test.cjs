@@ -15,6 +15,7 @@ const { AuthorizationController } = require('../src/pending-authorization/pendin
 const { AuthorizationService } = require('../src/pending-authorization/pending-authorization.service');
 const { AuthorizationRepository } = require('../src/pending-authorization/pending-authorization.repository');
 const { UserChangeRequest } = require('../src/features/users/user-change-request.model');
+const { CompanyChangeRequest } = require('../src/features/company/company-change-request.model');
 const { DepartmentChangeRequest } = require('../src/features/department/department-change-request.model');
 const { JobRoleChangeRequest } = require('../src/features/job-role/job-role-change-request.model');
 
@@ -29,9 +30,10 @@ test('user change counts and pages exclude the current maker', async () => {
   UserChangeRequest.count = async (query) => { countQuery = query; return 2; };
   JobRoleChangeRequest.count = async () => 0;
   DepartmentChangeRequest.count = async () => 0;
+  CompanyChangeRequest.count = async () => 0;
   UserChangeRequest.findAndCountAll = async (query) => { listQuery = query; return { count: 2, rows: [] }; };
   const result = await AuthorizationService.getBadgeCounts([], 7, undefined, true);
-  assert.deepEqual(result, { total: 2, breakdown: { 'user changes': 2, 'job role changes': 0, 'department changes': 0 } });
+  assert.deepEqual(result, { total: 2, breakdown: { 'user changes': 2, 'job role changes': 0, 'department changes': 0, 'company changes': 0 } });
   assert.equal(countQuery.where.requestedBy[Op.ne], 7);
   await AuthorizationRepository.getPendingByModule({ moduleName: 'user changes', userId: 7, page: 2, rows: 10, canManageEmployees: false });
   assert.equal(listQuery.where.requestedBy[Op.ne], 7);
