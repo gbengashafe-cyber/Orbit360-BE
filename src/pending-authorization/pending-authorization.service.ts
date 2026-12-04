@@ -9,6 +9,10 @@ export type PendingModuleItemsProps = {
   userId: number;
   userEmployeeId: number;
   canManageEmployees: boolean;
+  isUserAdmin: boolean;
+  userIsSupervisor: boolean;
+  isHr: boolean;
+  usersPermissions: string[];
 };
 
 export class AuthorizationService {
@@ -85,14 +89,19 @@ export class AuthorizationService {
 
     if (supervisorSearch?.count) {
       authorizedModules.push('LEAVES');
-      authorizedModules.push('TRAINING REQUESTS');
+      authorizedModules.push('TRAINING_REQUESTS');
     }
 
     if (authorizedModules.length === 0) {
       return { total: 0, breakdown: {} };
     }
 
-    const results = await AuthorizationRepository.getCountsByModules(authorizedModules, userId, userEmployeeId);
+    const results = await AuthorizationRepository.getCountsByModules(
+      authorizedModules,
+      userId,
+      userEmployeeId,
+      userPermissions.includes('APPROVE_TRAINING_REQUESTS'),
+    );
 
     const breakdown: Record<string, number> = {};
     let total = 0;
@@ -132,7 +141,31 @@ export class AuthorizationService {
     userId,
     userEmployeeId,
     canManageEmployees,
+    isUserAdmin,
+    usersPermissions,
+    userIsSupervisor,
+    isHr,
   }: PendingModuleItemsProps) => {
+    const isAdminModule = ['USERS', 'JOB ROLES', 'DEPARTMENTS', 'COMPANIES'].includes(moduleName.toUpperCase());
+    if (isAdminModule && !isUserAdmin) {
+      throw ApiError.forbidden('Only user administrators can review these requests');
+    }
+
+    const isNotAdminModuleAndNotAnEmployee = !isAdminModule && !userEmployeeId;
+
+    if (isNotAdminModuleAndNotAnEmployee) {
+      throw ApiError.forbidden('Only employees can review these requests');
+    }
+
+    if (['TRAINING REQUESTS', 'LEAVES'].includes(moduleName) && userIsSupervisor) {
+      usersPermissions.push('APPROVE_TRAINING_REQUESTS');
+      usersPermissions.push('APPROVE_LEAVES');
+    }
+
+    if (!isAdminModule) {
+      this.hasModuleApprovalPermission({ moduleName, usersPermissions });
+    }
+
     const result = await AuthorizationRepository.getPendingByModule({
       moduleName,
       page,
@@ -140,6 +173,7 @@ export class AuthorizationService {
       userEmployeeId,
       canManageEmployees,
       userId,
+      isHr,
     });
 
     if (!result) {
@@ -155,5 +189,21 @@ export class AuthorizationService {
         pages: Math.ceil(result.count / rows),
       },
     };
+  };
+
+  static readonly hasModuleApprovalPermission = ({
+    moduleName,
+    usersPermissions,
+  }: {
+    moduleName: string;
+    usersPermissions: string[];
+  }) => {
+    const requiredPermission = `APPROVE_${moduleName.split(' ').join('_').toUpperCase()}`;
+
+    const hasPermission = usersPermissions.includes(requiredPermission);
+
+    if (!hasPermission) {
+      throw ApiError.forbidden(`You do not have permission to approve ${moduleName}.`);
+    }
   };
 }

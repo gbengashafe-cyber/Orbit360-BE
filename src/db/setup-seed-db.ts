@@ -203,7 +203,7 @@ const setupSystemConfiguration = async () => {
         { permission: 'APPROVE_EMPLOYEES', jobRoleId: roles.hrManager.id },
         { permission: 'APPROVE_DOCUMENT_DELETION', jobRoleId: roles.hrManager.id },
         { permission: 'APPROVE_EXITS', jobRoleId: roles.hrManager.id },
-        { permission: 'APPROVE_RECRUITMENT', jobRoleId: roles.hrManager.id },
+        { permission: 'APPROVE_RECRUITMENTS', jobRoleId: roles.hrManager.id },
         { permission: 'APPROVE_JOB_POSTINGS', jobRoleId: roles.hrManager.id },
         { permission: 'APPROVE_TRAINING_REQUESTS', jobRoleId: roles.hrManager.id },
         { permission: 'LIST_LOANS', jobRoleId: roles.hrManager.id },

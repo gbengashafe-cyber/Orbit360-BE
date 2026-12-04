@@ -7,7 +7,7 @@ const PERMISSIONS = [
   ['APPROVE_PAYROLL_OVERRIDE', 'Approve payroll overrides'],
   ['APPROVE_PAYROLLS', 'Approve payrolls'],
   ['APPROVE_EXITS', 'Approve employee exits'],
-  ['APPROVE_RECRUITMENT', 'Approve recruitment actions'],
+  ['APPROVE_RECRUITMENTS', 'Approve recruitment actions'],
   ['APPROVE_TRAINING_REQUESTS', 'Approve training requests'],
   ['APPROVE_LOANS', 'Approve loan requests'],
   ['LIST_LOANS', 'View loan records'],

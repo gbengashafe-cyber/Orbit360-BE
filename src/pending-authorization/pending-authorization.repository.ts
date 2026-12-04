@@ -1,10 +1,13 @@
 import { Op } from 'sequelize';
+import { CompanyChangeRequest } from '../features/company/company-change-request.model';
 import { Company } from '../features/company/company.model';
+import { DepartmentChangeRequest } from '../features/department/department-change-request.model';
 import { Department } from '../features/department/department.model';
 import { EmployeeChangeRequest } from '../features/employee/employee-change-request.model';
 import { EmployeeDraft } from '../features/employee/employee-draft.model';
 import { Employee } from '../features/employee/employee.model';
 import { Exit } from '../features/exit/exit.model';
+import { JobRoleChangeRequest } from '../features/job-role/job-role-change-request.model';
 import { JobRole } from '../features/job-role/job-role.model';
 import { Leave } from '../features/leave/leave.model';
 import { LoanType } from '../features/loans/loan-types/loan-types.model';
@@ -13,12 +16,19 @@ import { PayrollBatch } from '../features/payroll/payroll-batch.model';
 import { JobApplication } from '../features/recruitment/job-application.model';
 import { JobPosting } from '../features/recruitment/job-posting.model';
 import { TrainingRequest } from '../features/training/training-request.model';
-import { User } from '../features/users/user.model';
 import { UserChangeRequest } from '../features/users/user-change-request.model';
-import { CompanyChangeRequest } from '../features/company/company-change-request.model';
-import { DepartmentChangeRequest } from '../features/department/department-change-request.model';
-import { JobRoleChangeRequest } from '../features/job-role/job-role-change-request.model';
+import { User } from '../features/users/user.model';
 import { PendingModuleItemsProps } from './pending-authorization.service';
+
+class TrainingAuthorizationScope {
+  static where(userEmployeeId: number, isHr: boolean) {
+    const supervisorRequests = userEmployeeId
+      ? [{ status: 'PENDING_SUPERVISOR_APPROVAL', '$employee.supervisor_id$': userEmployeeId }]
+      : [];
+    const finalApprovals = isHr ? [{ status: 'PENDING_HR_APPROVAL' }] : [];
+    return { [Op.or]: [...supervisorRequests, ...finalApprovals] };
+  }
+}
 
 export class AuthorizationRepository {
   static readonly getPendingLoans = async (limit: number) => {
@@ -76,7 +86,12 @@ export class AuthorizationRepository {
 
     return { loans };
   };
-  static readonly getCountsByModules = async (modules: string[], userId: number, userEmployeeId: number) => {
+  static readonly getCountsByModules = async (
+    modules: string[],
+    userId: number,
+    userEmployeeId: number,
+    canApproveTraining = false,
+  ) => {
     const tasks: Promise<{ key: string; count: number }>[] = [];
 
     if (modules.includes('COMPANIES')) {
@@ -173,18 +188,17 @@ export class AuthorizationRepository {
     }
     if (modules.includes('JOB_POSTINGS')) {
       tasks.push(
-        JobPosting.count({ where: { status: 'pending_approval' } }).then((c) => ({
+        JobPosting.count({ where: { status: 'PENDING_APPROVAL' } }).then((c) => ({
           key: 'job postings',
           count: c,
         })),
       );
     }
-    if (modules.includes('TRAINING REQUESTS')) {
+    if (modules.includes('TRAINING_REQUESTS')) {
       tasks.push(
         TrainingRequest.count({
-          where: {
-            status: ['PENDING_HR_APPROVAL', 'PENDING_SUPERVISOR_APPROVAL'],
-          },
+          where: TrainingAuthorizationScope.where(userEmployeeId, canApproveTraining),
+          include: [{ model: Employee, as: 'employee', attributes: [] }],
         }).then((c) => ({
           key: 'training requests',
           count: c,
@@ -202,7 +216,8 @@ export class AuthorizationRepository {
     canManageEmployees,
     userEmployeeId,
     userId,
-  }: PendingModuleItemsProps) => {
+    isHr,
+  }: Omit<PendingModuleItemsProps, 'usersPermissions' | 'userIsSupervisor' | 'isUserAdmin'> & { isHr: boolean }) => {
     const offset = (page - 1) * rows;
 
     switch (moduleName.toUpperCase()) {
@@ -280,9 +295,7 @@ export class AuthorizationRepository {
         });
       case 'TRAINING REQUESTS':
         return TrainingRequest.findAndCountAll({
-          where: {
-            status: ['PENDING_HR_APPROVAL', 'PENDING_SUPERVISOR_APPROVAL'],
-          },
+          where: TrainingAuthorizationScope.where(userEmployeeId, isHr),
           limit: rows,
           offset: offset,
           include: [

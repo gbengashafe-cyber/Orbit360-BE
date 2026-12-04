@@ -1,7 +1,6 @@
 import { Request, Response } from 'express';
 import { ApiResponse } from '../utils/api-response';
 import { AuthorizationService } from './pending-authorization.service';
-import { ApiError } from '../utils/api-error';
 
 export class AuthorizationController {
   static readonly getDashboard = async (req: Request, res: Response) => {
@@ -33,20 +32,6 @@ export class AuthorizationController {
     const userId = req.user?.id as number;
     const userEmployeeId = req.user?.employeeRecord?.id as number;
     const canManageEmployees = !!req.user?.permissions?.includes('MANAGE_EMPLOYEES');
-    const isUserAdmin = req.user?.profileType === 'ADMIN' && req.user?.permissionSet === 'USER_ADMIN';
-    const isAdminModule = ['USERS', 'JOB ROLES', 'DEPARTMENTS', 'COMPANIES'].includes(moduleName.toUpperCase());
-
-    if (isAdminModule && !isUserAdmin) {
-      throw ApiError.forbidden('Only user administrators can review these requests');
-    }
-
-    if (moduleName.toUpperCase() === 'LEAVES' && !userEmployeeId && !canManageEmployees) {
-      throw ApiError.forbidden('You do not have permission to access leave requests');
-    }
-
-    if (!isAdminModule && !['LEAVES', 'TRAINING REQUESTS'].includes(moduleName.toLocaleUpperCase())) {
-      hasModuleApprovalPermission({ moduleName, req });
-    }
 
     const result = await AuthorizationService.getPendingModuleItems({
       moduleName,
@@ -55,6 +40,10 @@ export class AuthorizationController {
       userId,
       userEmployeeId,
       canManageEmployees,
+      userIsSupervisor: req.user?.isSupervisor || false,
+      isUserAdmin: req.user?.isUserAdmin || false,
+      usersPermissions: req.user?.permissions || [],
+      isHr: req.user?.isHr || false,
     });
 
     return res.json(
@@ -65,13 +54,3 @@ export class AuthorizationController {
     );
   };
 }
-
-const hasModuleApprovalPermission = ({ moduleName, req }) => {
-  const requiredPermission = `APPROVE_${moduleName.split(' ').join('_').toUpperCase()}`;
-
-  const hasPermission = req.user?.permissions?.includes(requiredPermission);
-
-  if (!hasPermission) {
-    throw ApiError.forbidden(`You do not have permission to approve ${moduleName}.`);
-  }
-};

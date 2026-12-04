@@ -19,6 +19,9 @@ declare module 'express-serve-static-core' {
         departmentId: number;
         [key: string]: any;
       };
+      isSupervisor: boolean;
+      isUserAdmin: boolean;
+      isHr: boolean;
     };
     pagination: { page: number; rows: number };
     parsedQuery: ParsedQs;

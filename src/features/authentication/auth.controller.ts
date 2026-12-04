@@ -138,9 +138,7 @@ export class AuthController {
         ...user,
         isHR,
         employeeData: userEmployeeRecord ?? {},
-        isSupervisor:
-          !!isSupervisorSearchResult?.rows?.[0] ||
-          (user.profileType === 'ADMIN' && user.permissionSet && user.permissionSet === 'USER_ADMIN'),
+        isSupervisor: !!isSupervisorSearchResult?.rows?.[0],
         permissions: req.user?.permissions || [],
       };
       res.json(ApiResponse({ data: userData, message: 'Fetched current user successfully' }));

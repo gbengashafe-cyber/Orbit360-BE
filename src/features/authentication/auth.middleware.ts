@@ -53,16 +53,27 @@ const validateAuthToken = async (req: Request, res: Response, next: NextFunction
     throw ApiError.unauthenticated('Authentication failed');
   }
 
-  const employeeRecord = user.employeeId ? await EmployeeRepository.readMiniById(user.employeeId) : null;
-  const jobRolePermissions = employeeRecord?.jobRoleId
-    ? await JobRoleRepository.getJobRolePermissions(employeeRecord.jobRoleId)
+  const userEmployeeRecord = user.employeeId ? await EmployeeRepository.readMiniById(user.employeeId) : null;
+  const isSupervisorSearchResult = userEmployeeRecord?.id
+    ? await EmployeeRepository.readWithNoCompany({
+        filters: { supervisorId: userEmployeeRecord.id },
+        rows: 1,
+        page: 1,
+      })
+    : null;
+  const jobRolePermissions = userEmployeeRecord?.jobRoleId
+    ? await JobRoleRepository.getJobRolePermissions(userEmployeeRecord.jobRoleId)
     : [];
   const elevatedPermissions = getElevatedPermissions(user.profileType, user.permissionSet);
   const permissions = [...new Set([...jobRolePermissions, ...elevatedPermissions])];
 
-  req.user = { ...user, permissions };
-  if (employeeRecord) {
-    req.user.employeeRecord = employeeRecord;
+  const isUserAdmin = req.user?.profileType === 'ADMIN' && req.user?.permissionSet === 'USER_ADMIN';
+  const isHr = req.user?.permissions.includes('MANAGE_EMPLOYEES') || false;
+
+  req.user = { ...user, permissions, isSupervisor: !!isSupervisorSearchResult?.rows[0], isUserAdmin: !!isUserAdmin, isHr };
+
+  if (userEmployeeRecord) {
+    req.user.employeeRecord = userEmployeeRecord;
   }
   next();
 };
