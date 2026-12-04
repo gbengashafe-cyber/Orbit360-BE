@@ -211,7 +211,13 @@ export class ExitController {
     comment: string | null | undefined,
   ) {
     const { id } = req.params;
-    const updatedExit = await exitDecisionService.decide({ id, action, comment, checkerId: req.user?.id });
+    const updatedExit = await exitDecisionService.decide({
+      id,
+      action,
+      comment,
+      checkerId: req.user?.id,
+      checkerEmployeeId: req.user?.employeeRecord?.id,
+    });
 
     res.json(
       ApiResponse({

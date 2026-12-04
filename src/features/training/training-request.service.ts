@@ -129,8 +129,18 @@ export class TrainingRequestService {
     return request;
   }
 
-  static async finalApproval(requestId: string, hrManagerId: number, approved: boolean, rejectionReason?: string) {
+  static async finalApproval(
+    requestId: string,
+    hrManagerId: number,
+    hrManagerEmployeeId: number | undefined,
+    approved: boolean,
+    rejectionReason?: string,
+  ) {
     const request = await this.getRequestById(requestId);
+
+    if (hrManagerEmployeeId !== undefined && request.employeeId === hrManagerEmployeeId) {
+      throw ApiError.forbidden('You cannot approve or reject your own training request');
+    }
 
     if (request.status !== 'PENDING_HR_APPROVAL') {
       throw ApiError.badRequest(`Request cannot be finalized from ${request.status} status`);

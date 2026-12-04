@@ -83,7 +83,7 @@ test('decision routes use separate operations and deliver consistent notes', { t
   const { EmployeeRepository } = require('../../src/features/employee/employee.repository');
   EmployeeRepository.readById = async () => ({ supervisorId: 19 });
   TrainingRequestService.getRequestById = async (id) => ({
-    employeeId: 22,
+    employeeId: id === '4' ? 19 : 22,
     status: id === '1' ? 'PENDING_SUPERVISOR_APPROVAL' : id === '2' ? 'PENDING_HR_REVIEW' : 'PENDING_HR_APPROVAL',
     async save() {
       const labels = {
@@ -123,7 +123,9 @@ test('decision routes use separate operations and deliver consistent notes', { t
   Employee.update = async () => [1];
   db.transaction = async (callback) => callback({});
   const { Exit } = require('../../src/features/exit/exit.model');
-  Exit.findByPk = async () => ({
+  const selfExitId = 'e4e6f991-3200-43a8-88c4-5c0ba4ef8c63';
+  Exit.findByPk = async (id) => ({
+    employeeId: id === selfExitId ? 19 : 22,
     employee: null,
     update: async (value) => {
       events.push({
@@ -189,6 +191,14 @@ test('decision routes use separate operations and deliver consistent notes', { t
     }
     EmployeeRepository.readById = async () => ({ supervisorId: 30 });
     assert.equal((await send('/training/1/supervisor/rejection', 'Reason')).status, 403);
+    const eventCountBeforeSelfDecisions = events.length;
+    for (const path of ['/training/4/final/approval', '/training/4/final/rejection']) {
+      assert.equal((await send(path, 'Reason')).status, 403, `${path} must prevent self-decision`);
+    }
+    for (const path of [`/exits/${selfExitId}/approval`, `/exits/${selfExitId}/rejection`]) {
+      assert.equal((await send(path, 'Reason')).status, 403, `${path} must prevent self-decision`);
+    }
+    assert.equal(events.length, eventCountBeforeSelfDecisions, 'self-decisions must not update records');
     const directUpdate = await fetch(`${base}/exits/${exitId}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', 'x-permitted': 'yes' },

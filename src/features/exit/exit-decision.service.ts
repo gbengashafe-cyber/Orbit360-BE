@@ -10,6 +10,7 @@ type ExitDecision = {
   action: 'approved' | 'rejected';
   comment: string | null | undefined;
   checkerId: number | undefined;
+  checkerEmployeeId?: number;
 };
 
 export class ExitDecisionService {
@@ -20,12 +21,15 @@ export class ExitDecisionService {
     private readonly logger: typeof defaultLogger,
   ) {}
 
-  async decide({ id, action, comment, checkerId }: ExitDecision) {
+  async decide({ id, action, comment, checkerId, checkerEmployeeId }: ExitDecision) {
     const reviewComment = action === 'rejected' ? ApprovalUtil.requireRejectionNote(comment) : (comment ?? null);
 
     const exit = await this.exitModel.findByPk(id);
     if (!exit) {
       throw ApiError.notFound('Exit request not found');
+    }
+    if (checkerEmployeeId !== undefined && exit.employeeId === checkerEmployeeId) {
+      throw ApiError.forbidden('You cannot approve or reject your own exit request');
     }
 
     await exit.update({

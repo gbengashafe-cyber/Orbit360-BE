@@ -133,7 +133,13 @@ export class TrainingRequestController {
       throw new Error('HR Manager ID is required');
     }
 
-    const request = await TrainingRequestService.finalApproval(id, hrManagerId, approved, finalNote ?? undefined);
+    const request = await TrainingRequestService.finalApproval(
+      id,
+      hrManagerId,
+      req.user?.employeeRecord?.id,
+      approved,
+      finalNote ?? undefined,
+    );
 
     const message = approved
       ? 'Training request approved. Employee will be notified.'
