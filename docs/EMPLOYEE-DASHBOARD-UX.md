@@ -1,6 +1,6 @@
 # Employee dashboard implementation specification
 
-Status: implemented; focused verification passed, browser acceptance outstanding. The existing `/api/v1/dashboard` contains organization-wide analytics and is not used as a personal summary.
+Status reviewed 4 Dec 2026: implemented; focused verification passed, browser/responsive acceptance outstanding. The existing `/api/v1/dashboard` contains organization-wide analytics and is not used as a personal summary. This review reconciled existing evidence only and did not perform new browser acceptance.
 
 ## Sections and data
 

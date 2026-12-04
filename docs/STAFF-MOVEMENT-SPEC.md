@@ -1,8 +1,8 @@
 # Staff Movement technical specification
 
-Status: Phase 1 foundation complete and verified on local MySQL. Phase 2 submission and authorization are implemented in the backend. See the [Phase 2 API and verification record](STAFF-MOVEMENT-PHASE-2.md).
+Status: Revisions 1–6 are implemented, development-verified and accepted by the product owner on 4 Dec 2026. Production-readiness prerequisites remain separate. See the [revision plan](STAFF-MOVEMENT-REVISION-PLAN.md) and [Revision 6](STAFF-MOVEMENT-REVISION-6.md).
 
-> **Requirements revised (29 Nov 2026).** Staff Movement is not complete. The workflow below is the original Phases 1–3 design and is kept as the historical record. Where it conflicts with the revised requirements, the revised requirements apply. See the [revision plan](STAFF-MOVEMENT-REVISION-PLAN.md) for the audit, state machine, decisions and phases.
+> **Final approved workflow (accepted 4 Dec 2026).** Current supervisor initiation for an existing direct report → HR Officer authorization → HR Manager authorization → receiving-supervisor acceptance → receiving-supervisor resumption confirmation → atomic reassignment and completion notifications. The original Phases 1–3 design remains historical where it conflicts with the revised decisions. Final acceptance reused the existing verification record and did not repeat every scenario.
 
 ## Confirmed revised requirements (supersede conflicting sections)
 

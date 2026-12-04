@@ -2,6 +2,8 @@
 
 **Revision 5 completion (1 Dec 2026):** Notification Center completion and Staff Movement delivery are implemented and live-verified. See [STAFF-MOVEMENT-REVISION-5.md](STAFF-MOVEMENT-REVISION-5.md) for the recipient matrix, module audit, A–H evidence and limitations. The feed supports recipient-scoped title/message search (maximum 100 characters) and both read/unread actions. Acceptance used the actual frontend, backend and MySQL with isolated Edge profiles; no mocked response or personal browser session was used.
 
+**Backlog review (4 Dec 2026):** the approved in-app Notification Center scope remains completed. Revision 5 A–H is the representative cross-role live evidence; this documentation closeout did not rerun it. Remaining work is limited to non-local migration/configuration verification and separately approved reliability, external-channel or new-event enhancements.
+
 **Role-based expansion status:** the approved reviewer expansion is implemented. Workflow task notifications now address the requester’s persisted supervisor when there is one, otherwise active employee-linked accounts with the existing required permission. Missing, inactive, suspended, ambiguous, out-of-scope, and maker/checker-ineligible recipients are skipped. The system uses best-effort after-commit delivery where the workflow has a transaction. See [role-based plan](ROLE-BASED-NOTIFICATIONS-PLAN.md) for the coverage and remaining verification limits.
 
 Performance and appraisal notifications remain deferred. A focused local check found no global or route-level authentication before the performance router, and an unauthenticated request reached a mocked goal lookup. See the plan for the verification limitation and separate remediation item.

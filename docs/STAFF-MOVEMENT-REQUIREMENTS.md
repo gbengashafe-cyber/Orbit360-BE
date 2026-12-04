@@ -1,5 +1,7 @@
 # Orbit360 HRIS – Staff Movement Module
 
+> **Final approved workflow (accepted 4 Dec 2026):** the employee's current supervisor selects an existing direct report and initiates; HR Officer and HR Manager authorize sequentially; the receiving supervisor accepts and later confirms actual resumption; the system atomically completes reassignment and notifications. This fixed Revision 6 workflow supersedes the multi-path initiation and configurable approval proposals below wherever they conflict. See [the revision plan](STAFF-MOVEMENT-REVISION-PLAN.md). Final acceptance was a product review and did not independently repeat every recorded verification scenario.
+
 ## Product Requirements Document (PRD)
 
 The Staff Movement Module should manage the entire lifecycle of employee transfers from one department, unit, branch, business location or subsidiary to another, from initiation and approval to documentation and automatic updating of employee records.

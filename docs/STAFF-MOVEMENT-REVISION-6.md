@@ -1,6 +1,8 @@
 # Staff Movement Revision 6: final UX refinement and acceptance
 
-**Status:** implemented and verified on 2 Dec 2026 on `amelia/phase-2`; awaiting final product-owner acceptance. No migration, shared-permission change, staging, commit or push was performed.
+**Status:** implemented and verified on `amelia/phase-2`; accepted by the product owner on 4 Dec 2026. No migration, shared-permission change, staging, commit or push was performed during closeout.
+
+**Final acceptance (4 Dec 2026):** the product owner reviewed the restored workflow and user experience and confirmed satisfaction. The restored Revision 6 sequence is final: current supervisor initiates for a direct report, HR Officer authorizes, HR Manager authorizes, receiving supervisor accepts, receiving supervisor confirms resumption, then the system completes reassignment and notifications. This acceptance relies on the development, automated and live evidence below; it does not claim every scenario was independently rerun during final review. Documented production limitations remain open.
 
 **Recovery verification (3 Dec 2026):** the temporary Business Workflow Correction was reversed to this exact Revision 6 baseline. The current supervisor again selects a direct report and destination, HR Officer and HR Manager authorize sequentially, the receiving supervisor accepts, and the receiving supervisor confirms resumption. Revision 6 audit, CTA, navigation and resumption-date UX remained intact. Receiving acceptance and on-time resumption now show no generic optional comment field; mandatory decline, cancellation and late-resumption reasons remain. Focused backend tests passed 17/17, TypeScript and frontend build/tests/lint passed, and isolated-Edge live acceptance completed request `1819` against the actual services/MySQL before exact cleanup. Completion rows were verified for HR Officer, HR Manager, previous supervisor and employee. Manual request `ORB/SM/2026/1511` remains available.
 

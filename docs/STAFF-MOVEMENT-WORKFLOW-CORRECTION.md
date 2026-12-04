@@ -1,6 +1,6 @@
 # Staff Movement business workflow correction — superseded
 
-**Proposed and implemented:** 3 Dec 2026. **Superseded:** 3 Dec 2026. **Status:** not authoritative and removed from the application.
+**Proposed and implemented:** 3 Dec 2026. **Superseded:** 3 Dec 2026. **Final canonical workflow accepted:** 4 Dec 2026. **Status:** not authoritative and removed from the application.
 
 This proposal changed initiation to the destination supervisor, added a current-supervisor release stage, removed receiving-supervisor acceptance and used exact staff-ID lookup. It was based on a misunderstanding of the established business process and must not be used as a requirement, implementation guide or acceptance baseline.
 

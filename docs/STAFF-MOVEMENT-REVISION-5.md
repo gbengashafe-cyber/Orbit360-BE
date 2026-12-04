@@ -1,6 +1,6 @@
 # Staff Movement Revision 5: Notification Center completion
 
-**Status:** implemented and live-verified on 1 Dec 2026 on `amelia/phase-2`. Revision 6 has not started. Codex owns Revisions 5 and 6; the developer owns all staging, commits and pushes.
+**Status:** implemented and live-verified on 1 Dec 2026 on `amelia/phase-2`. This is the preserved Revision 5 evidence record; Revision 6 was subsequently completed and received product-owner acceptance on 4 Dec 2026. The developer owns all staging, commits and pushes.
 
 ## Implemented
 
@@ -76,7 +76,7 @@ Screenshot directories and browser profiles are ignored/temporary; the reusable 
 
 ## Remaining limitations
 
-- Revision 6 release regression and product-owner acceptance remain; Staff Movement is not fully complete.
+- Revision 6 is complete and product-owner acceptance is recorded. Its final workflow and limitations are documented separately; this Revision 5 evidence remains unchanged.
 - Delivery is best-effort after commit, not a durable outbox/retry queue. Background push, SMS, scheduled reminders and new external channels remain out of scope.
 - Employee completion is the approved mandatory final notice. Ordinary employees do not receive the internal Staff Movement preference because they cannot access that category; making the final notice optional needs product approval.
 - No approved payslip-availability event was invented.

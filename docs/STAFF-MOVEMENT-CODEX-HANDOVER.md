@@ -1,8 +1,8 @@
 # Staff Movement: Codex handover (after Revision 6)
 
-**Updated:** 2 Dec 2026. **Branch:** `amelia/phase-2` in both repositories.
+**Updated:** 4 Dec 2026. **Branch:** `amelia/phase-2` in both repositories.
 
-**Status:** Revisions 2–6 are implemented and development-verified against the actual local frontend, backend and MySQL. Revision 6 UX corrections and targeted live acceptance passed on 2 Dec 2026. Staff Movement and Notification Center await final product-owner acceptance; production-readiness considerations remain separate. The developer handles all staging, commits and pushes. See [Revision 6](STAFF-MOVEMENT-REVISION-6.md).
+**Status:** Revisions 2–6 are implemented and development-verified against the actual local frontend, backend and MySQL. The restored Revision 6 workflow and user experience received final product-owner acceptance on 4 Dec 2026. Existing verification evidence remains authoritative; final acceptance did not rerun every scenario. Production-readiness considerations remain separate. The developer handles all staging, commits and pushes. See [Revision 6](STAFF-MOVEMENT-REVISION-6.md).
 
 **3 Dec recovery:** the same-day destination-supervisor correction is superseded and removed. The authoritative workflow is current-supervisor initiation → HR Officer → HR Manager → receiving-supervisor acceptance → receiving-supervisor resumption confirmation. Focused automated and isolated-Edge live verification passed; `ORB/SM/2026/1511` remains the manual acceptance movement. Do not recreate the superseded path or exact staff-ID intake.
 
