@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { Op } from 'sequelize';
 import { db } from '../../db';
 import { ApiError } from '../../utils/api-error';
 import { ApiResponse } from '../../utils/api-response';
@@ -8,6 +9,21 @@ import { LeaveType } from './leave-type.model';
 import { Leave } from './leave.model';
 import { NotificationService } from '../notifications/notification.service';
 import { calculateWorkingDays, validateLeaveDates } from './leave.utils';
+
+const authenticatedEmployeeId = (req: Request): number => {
+  if (!req.user?.id) throw ApiError.unauthenticated('User not authenticated');
+  if (!req.user.employeeRecord?.id) throw ApiError.forbidden('Employee record not found for authenticated user');
+  return req.user.employeeRecord.id;
+};
+
+const authorizeLeaveRead = async (req: Request, subjectEmployeeId: number): Promise<number> => {
+  const actorEmployeeId = authenticatedEmployeeId(req);
+  if (actorEmployeeId === subjectEmployeeId) return actorEmployeeId;
+
+  const subject = await Employee.findByPk(subjectEmployeeId, { attributes: ['supervisorId'] });
+  if (subject?.supervisorId !== actorEmployeeId) throw ApiError.notFound('Leave request not found');
+  return actorEmployeeId;
+};
 
 export class LeaveController {
   static async create(req: Request, res: Response) {
@@ -122,6 +138,8 @@ export class LeaveController {
   static async calculateLeaveDays(req: Request, res: Response) {
     const { employeeId, startDate, endDate, type } = req.body;
 
+    await authorizeLeaveRead(req, Number(employeeId));
+
     // Validate leave dates
     const dateError = validateLeaveDates(startDate, endDate);
     if (dateError) {
@@ -155,8 +173,15 @@ export class LeaveController {
   static async getAll(req: Request, res: Response) {
     const { page, rows } = req.pagination;
     const offset = (page - 1) * rows;
+    const actorEmployeeId = authenticatedEmployeeId(req);
+    const directReports = await Employee.findAll({
+      where: { supervisorId: actorEmployeeId },
+      attributes: ['id'],
+    });
+    const authorizedEmployeeIds = [actorEmployeeId, ...directReports.map((employee) => employee.id)];
 
     const { count, rows: leaves } = await Leave.findAndCountAll({
+      where: { employeeId: { [Op.in]: authorizedEmployeeIds } },
       attributes: [
         'id',
         'employeeId',
@@ -206,6 +231,8 @@ export class LeaveController {
     const { employeeId } = req.params;
     const { page, rows } = req.pagination;
     const offset = (page - 1) * rows;
+
+    await authorizeLeaveRead(req, Number(employeeId));
 
     const { count, rows: leaves } = await Leave.findAndCountAll({
       where: { employeeId },
@@ -290,6 +317,8 @@ export class LeaveController {
   static async getLeaveBalance(req: Request, res: Response) {
     const { employeeId } = req.params;
     const year = req.query.year ? Number(req.query.year) : new Date().getFullYear();
+
+    await authorizeLeaveRead(req, Number(employeeId));
 
     const balances = await LeaveBalance.findAll({
       where: { employeeId, year },
@@ -391,22 +420,38 @@ export class LeaveController {
   static async cancel(req: Request, res: Response) {
     const { id } = req.params;
 
+    if (!req.user?.id) {
+      throw ApiError.unauthenticated('User not authenticated');
+    }
+
     const leave = await Leave.findByPk(id);
     if (!leave) {
       throw ApiError.notFound('Leave request not found');
+    }
+
+    const requesterEmployeeId = req.user.employeeRecord?.id;
+    if (!requesterEmployeeId || leave.employeeId !== requesterEmployeeId) {
+      throw ApiError.forbidden('You can only cancel your own leave request');
     }
 
     if (leave.status === 'approved') {
       throw ApiError.badRequest('Cannot cancel an approved leave request');
     }
 
-    await leave.destroy();
+    const deleted = await Leave.destroy({
+      where: {
+        id: leave.id,
+        employeeId: requesterEmployeeId,
+        status: { [Op.ne]: 'approved' },
+      },
+    });
+    if (deleted !== 1) throw ApiError.conflict('Leave request is no longer eligible for cancellation');
 
     await NotificationService.notify('LEAVE_CANCELLED', {
       leaveId: leave.id,
       requesterEmployeeId: leave.employeeId,
       submittedAt: leave.createdAt,
-      actorUserId: req.user?.id,
+      actorUserId: req.user.id,
     });
 
     res.json(ApiResponse({ data: {}, message: 'Leave request cancelled successfully' }));

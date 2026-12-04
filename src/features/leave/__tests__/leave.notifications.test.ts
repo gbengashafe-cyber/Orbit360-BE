@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, afterEach, describe, it, mock } from 'node:test';
+import { Op } from 'sequelize';
 import { db } from '../../../db';
 import { Employee } from '../../employee/employee.model';
 import { NotificationService } from '../../notifications/notification.service';
@@ -197,9 +198,9 @@ describe('leave notification integration', () => {
     const leave = leaveRecord({ covering_employee_id: null });
     let deleted = false;
     mock.method(Leave, 'findByPk', async () => leave as any);
-    mock.method(leave, 'destroy', async () => {
+    mock.method(Leave, 'destroy', async () => {
       deleted = true;
-      return leave as any;
+      return 1;
     });
     mock.method(NotificationService, 'notify', async (eventType: string, payload: any) => {
       assert.equal(deleted, true);
@@ -208,6 +209,127 @@ describe('leave notification integration', () => {
       return { eventType, status: 'delivered', deliveries: [] } as any;
     });
 
-    await LeaveController.cancel({ params: { id: '501' }, user: { id: 91 } } as any, response());
+    await LeaveController.cancel({ params: { id: '501' }, user: { id: 91, employeeRecord: { id: 21 } } } as any, response());
+  });
+
+  it('rejects cancellation without authenticated user context before reading the request', async () => {
+    let lookedUp = false;
+    mock.method(Leave, 'findByPk', async () => {
+      lookedUp = true;
+      return null;
+    });
+
+    await assert.rejects(LeaveController.cancel({ params: { id: '501' } } as any, response()), {
+      code: 401,
+      message: 'User not authenticated',
+    });
+    assert.equal(lookedUp, false);
+  });
+
+  it('prevents an employee from cancelling another employee request', async () => {
+    const leave = leaveRecord();
+    let deleted = false;
+    mock.method(Leave, 'findByPk', async () => leave as any);
+    mock.method(Leave, 'destroy', async () => {
+      deleted = true;
+      return 1;
+    });
+
+    await assert.rejects(
+      LeaveController.cancel({ params: { id: '501' }, user: { id: 92, employeeRecord: { id: 22 } } } as any, response()),
+      { code: 403, message: 'You can only cancel your own leave request' },
+    );
+    assert.equal(deleted, false);
+  });
+
+  it('does not treat supervisor or HR permissions as leave cancellation authority', async () => {
+    const leave = leaveRecord();
+    let deleted = false;
+    mock.method(Leave, 'findByPk', async () => leave as any);
+    mock.method(Leave, 'destroy', async () => {
+      deleted = true;
+      return 1;
+    });
+
+    for (const user of [
+      { id: 93, employeeRecord: { id: 8 }, permissions: ['LEAVE_APPROVE'] },
+      { id: 94, employeeRecord: { id: 9 }, permissions: ['HR_ADMIN'] },
+    ]) {
+      await assert.rejects(LeaveController.cancel({ params: { id: '501' }, user } as any, response()), {
+        code: 403,
+      });
+    }
+    assert.equal(deleted, false);
+  });
+
+  it('preserves the approved-status restriction for an owned request', async () => {
+    const leave = leaveRecord({ status: 'approved' });
+    let deleted = false;
+    mock.method(Leave, 'findByPk', async () => leave as any);
+    mock.method(Leave, 'destroy', async () => {
+      deleted = true;
+      return 1;
+    });
+
+    await assert.rejects(
+      LeaveController.cancel({ params: { id: '501' }, user: { id: 91, employeeRecord: { id: 21 } } } as any, response()),
+      { code: 400, message: 'Cannot cancel an approved leave request' },
+    );
+    assert.equal(deleted, false);
+  });
+
+  it('does not delete or notify when the request becomes ineligible concurrently', async () => {
+    const leave = leaveRecord();
+    let notified = false;
+    mock.method(Leave, 'findByPk', async () => leave as any);
+    mock.method(Leave, 'destroy', async () => 0);
+    mock.method(NotificationService, 'notify', async () => {
+      notified = true;
+      return {} as any;
+    });
+
+    await assert.rejects(
+      LeaveController.cancel({ params: { id: '501' }, user: { id: 91, employeeRecord: { id: 21 } } } as any, response()),
+      { code: 409, message: 'Leave request is no longer eligible for cancellation' },
+    );
+    assert.equal(notified, false);
+  });
+
+  it('scopes the leave list to the employee and their direct reports', async () => {
+    let where: any;
+    mock.method(Employee, 'findAll', async () => [{ id: 31 }, { id: 32 }] as any);
+    mock.method(Leave, 'findAndCountAll', async (options: any) => {
+      where = options.where;
+      return { count: 0, rows: [] } as any;
+    });
+
+    await LeaveController.getAll(
+      { pagination: { page: 1, rows: 10 }, user: { id: 91, employeeRecord: { id: 21 } } } as any,
+      response(),
+    );
+
+    assert.deepEqual(where.employeeId[Op.in], [21, 31, 32]);
+  });
+
+  it('prevents cross-employee leave history reads outside the reporting line', async () => {
+    let leaveQueryRan = false;
+    mock.method(Employee, 'findByPk', async () => ({ supervisorId: 8 }) as any);
+    mock.method(Leave, 'findAndCountAll', async () => {
+      leaveQueryRan = true;
+      return { count: 0, rows: [] } as any;
+    });
+
+    await assert.rejects(
+      LeaveController.getByEmployee(
+        {
+          params: { employeeId: '21' },
+          pagination: { page: 1, rows: 10 },
+          user: { id: 92, employeeRecord: { id: 22 } },
+        } as any,
+        response(),
+      ),
+      { code: 404 },
+    );
+    assert.equal(leaveQueryRan, false);
   });
 });
