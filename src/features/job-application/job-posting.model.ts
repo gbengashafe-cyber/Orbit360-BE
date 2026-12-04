@@ -13,7 +13,7 @@ export interface JobPostingAttributes {
   salary_range_max?: number;
   requirements?: string;
   posted_date: Date;
-  status: 'draft' | 'pending_approval' | 'active' | 'closed' | 'on_hold' | 'rejected';
+  status: 'DRAFT' | 'PENDING_APPROVAL' | 'ACTIVE' | 'CLOSED' | 'ON_HOLD' | 'REJECTED';
   created_by: string;
   approved_by?: string;
   approved_date?: Date;
@@ -31,7 +31,7 @@ export class JobPosting extends Model<JobPostingAttributes> implements JobPostin
   public salary_range_max!: number;
   public requirements!: string;
   public posted_date!: Date;
-  public status!: 'draft' | 'pending_approval' | 'active' | 'closed' | 'on_hold' | 'rejected';
+  public status!: 'DRAFT' | 'PENDING_APPROVAL' | 'ACTIVE' | 'CLOSED' | 'ON_HOLD' | 'REJECTED';
   public created_by!: string;
   public approved_by!: string;
   public approved_date!: Date;
@@ -84,8 +84,8 @@ JobPosting.init(
       defaultValue: DataTypes.NOW,
     },
     status: {
-      type: DataTypes.ENUM('draft', 'pending_approval', 'active', 'closed', 'on_hold', 'rejected'),
-      defaultValue: 'draft',
+      type: DataTypes.ENUM('DRAFT', 'PENDING_APPROVAL', 'ACTIVE', 'CLOSED', 'ON_HOLD', 'REJECTED'),
+      defaultValue: 'DRAFT',
     },
     created_by: {
       type: DataTypes.STRING(255),

@@ -83,7 +83,7 @@ export class JobPostingController {
         salary_range_max,
         requirements,
         posted_date: new Date(),
-        status: 'pending_approval',
+        status: 'PENDING_APPROVAL',
         created_by,
       });
 
@@ -140,7 +140,7 @@ export class JobPostingController {
       }
 
       await posting.update({
-        status: 'active',
+        status: 'ACTIVE',
         approved_by,
         approved_date: new Date(),
       });
@@ -164,7 +164,7 @@ export class JobPostingController {
         throw ApiError.notFound('Job posting not found');
       }
 
-      await posting.update({ status: 'rejected' });
+      await posting.update({ status: 'REJECTED' });
 
       res.json({
         data: posting,
@@ -186,7 +186,7 @@ export class JobPostingController {
       }
 
       await posting.update({
-        status: 'closed',
+        status: 'CLOSED',
         closedDate: new Date(),
       });
 
