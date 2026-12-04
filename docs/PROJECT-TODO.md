@@ -1,6 +1,6 @@
 # ORBIT 360 project backlog
 
-**Revision 5 update (1 Dec 2026):** Notification Center completion and Staff Movement notification delivery are implemented. Isolated-Edge live scenarios A–H passed against the real frontend, backend and MySQL; focused real-MySQL tests, TypeScript, production build, targeted lint/tests and whitespace checks passed. Revision 6 remains pending and Staff Movement is not marked complete. Evidence: [STAFF-MOVEMENT-REVISION-5.md](STAFF-MOVEMENT-REVISION-5.md).
+**Revision 6 update (2 Dec 2026):** final Staff Movement UX corrections are implemented and development-verified. Targeted isolated-Edge acceptance passed navigation, authorization interactions, actor timeline/audit, resumption validation, persistence, notification delivery and mobile behavior; 214 backend tests and all final automated checks passed. Staff Movement and Notification Center await final product-owner acceptance. Evidence: [STAFF-MOVEMENT-REVISION-6.md](STAFF-MOVEMENT-REVISION-6.md).
 
 Canonical backlog for both repositories. Evidence is a source-code/documentation review, not proof of end-to-end operation. Update status, tasks, dependencies, blockers, decisions and verification as work proceeds. Do not mark a feature complete without appropriate verification. Read the relevant feature specification before planning; where none exists, identify the missing specification and obtain decisions before implementing.
 
@@ -80,7 +80,7 @@ Implemented: backend cycle and appraisal create/update/submit/review routes. Emp
 
 ## Staff movement
 
-**Status:** Phase 1 foundation verified. Phase 2 request submission and authorization implemented on local MySQL. **Requirements revised 29 Nov 2026:** the original workflow below is superseded where it conflicts; see the revision section and [revision plan](STAFF-MOVEMENT-REVISION-PLAN.md). Not complete. **Priority:** Medium. See the [requirements](STAFF-MOVEMENT-REQUIREMENTS.md), [technical discovery](STAFF-MOVEMENT-TECHNICAL-DISCOVERY.md) and [implementation and migration record](STAFF-MOVEMENT-SPEC.md).
+**Status:** Revisions 1–6 implemented and development-verified on local MySQL; awaiting final product-owner acceptance. **Requirements revised 29 Nov 2026:** the original workflow below is superseded where it conflicts; see the revision section and [revision plan](STAFF-MOVEMENT-REVISION-PLAN.md). Production readiness remains separate. **Priority:** Medium. See the [requirements](STAFF-MOVEMENT-REQUIREMENTS.md), [technical discovery](STAFF-MOVEMENT-TECHNICAL-DISCOVERY.md), [Revision 6 record](STAFF-MOVEMENT-REVISION-6.md) and [implementation and migration record](STAFF-MOVEMENT-SPEC.md).
 
 - [x] Record approved D1?D9 and implement organizational configuration, effective-dated assignments and Staff Movement notification category.
 - [x] Register company-scoped configuration APIs, implement principal and delegate checks for all six authority roles, append transactional audit, enforce persisted state guards and protect historical workflow versions and stages.
@@ -95,9 +95,9 @@ Implemented: backend cycle and appraisal create/update/submit/review routes. Emp
 
 **Approved:** D1–D9, including explicit scoped assignments, protected letters, separate consent, effective-date processing and Recruitment ownership of new-staff requisitions. Remaining external inputs include authoritative organization data, approver assignments, approved letter templates and consent policy. KPI, Performance and Appraisal integrations remain deferred; existing regression and security release blockers remain unchanged.
 
-### Staff Movement requirements revision (paused, pending product review)
+### Staff Movement requirements revision (implemented, awaiting final product-owner acceptance)
 
-**Status:** Revisions 1–4 (plan, backend workflow/payroll safety and revised frontend) are implemented and verified on local MySQL; Revision 5 notification dispatch and Revision 6 product-owner acceptance remain. Handover: [STAFF-MOVEMENT-CODEX-HANDOVER.md](STAFF-MOVEMENT-CODEX-HANDOVER.md). Revision 4 record: [STAFF-MOVEMENT-REVISION-4.md](STAFF-MOVEMENT-REVISION-4.md). Staff Movement is **not complete**. Revised workflow: current supervisor initiates → HR Officer authorizes → HR Manager authorizes → receiving supervisor accepts → awaiting resumption → receiving supervisor confirms resumption → system updates the employee record → HR and the employee are notified. Ordinary employees cannot initiate. Plan: [STAFF-MOVEMENT-REVISION-PLAN.md](STAFF-MOVEMENT-REVISION-PLAN.md).
+**Status:** Revisions 1–6 are implemented and development-verified on local MySQL. Final product-owner acceptance remains. Canonical workflow: current supervisor initiates for an existing direct report -> HR Officer authorizes -> HR Manager authorizes -> receiving supervisor accepts -> Awaiting Resumption -> receiving supervisor confirms -> atomic reassignment and completion notifications.
 
 - [x] Revision 1: audit existing implementation, reuse and remediation matrix, permission matrix, state machine, database and cross-module impact, phased plan (29 Nov 2026). No code, migration or data changes.
 - [x] Product approval of the plan and the 20 decisions D1–D20 (29 Nov 2026; revision plan §12). Cross-SBU movement is approved (D10).
@@ -107,13 +107,14 @@ Implemented: backend cycle and appraisal create/update/submit/review routes. Emp
 - [x] Revision 3 closeout (30 Nov 2026): payroll generation, cross-SBU completion and Employee Management SBU changes serialize on the SBU rows (`lockPayrollCompanies`); verified in both operation orders on MySQL. Local test-role grants applied with `npm run seed:staff-movement:test-access` (approved); synthetic fixtures via `npm run seed:staff-movement:fixtures`.
 - [ ] Other environments: apply the seed grants (`REVIEW_STAFF_MOVEMENT`, `APPROVE_STAFF_MOVEMENT`, `SUPERVISE_EMPLOYEES`) and explicit HR scope grants through the configuration API after approval.
 - [x] Revision 4 frontend ownership — Codex. Implemented and live-verified 1 Dec 2026 with isolated Playwright/Edge against the real frontend, backend and `orbit360_dev`; A–G passed and desktop/mobile screenshots were inspected.
-- [ ] Ownership: Revision 5 (notifications, with Notification Center completion) — Claude Code; Revision 6 (product-owner acceptance and release regression) — Codex.
+- [x] Revisions 5 and 6 implemented and development-verified; final product-owner acceptance is pending. The developer retains all staging, commit and push ownership.
 - [ ] Confirm SBU legal-employer and statutory reporting requirements (PAYE remittance, pension employer codes, registration) before production cross-SBU payroll transfers (D23); not modelled.
 - [x] Revised frontend replaces the legacy form, paths and actions and is compatible with the revised API. `/staff-movement` passed supervisor, HR, receiver and negative-access live acceptance.
 - [ ] Staff Movement code complexity: refactor `staff-movement.requests.ts` (`applyCommand`, `access`), `completion.ts`, `intake.ts` and `events.ts` into smaller handlers; several functions exceed the lint complexity threshold.
 - [x] Rev 4: supervisor and HR views, fixed movement wizard, action dialogs, HR scope configuration, Authorization Center inline list, role navigation, isolated Playwright automation and live A–G verification. Full frontend lint was run but remains red on the unrelated repository baseline (123 errors, 22 warnings); focused changed-file lint, build, focused tests and mocked browser pass.
-- [ ] Rev 5: notification events (resumption due, completion) and removal of employee stage notices.
-- [ ] Rev 6: product-owner acceptance with representative organization data and release approval. Revision 4 exercised representative dashboard, leave and training routes, but this does not replace product-owner acceptance.
+- [x] Rev 5: notification events (resumption due, completion), approved recipient matrix and employee-final-only delivery. See [Revision 5](STAFF-MOVEMENT-REVISION-5.md).
+- [x] Rev 6 development: navigation, actor audit/timeline, action-specific confirmations, resumption validation, targeted regression and manual fixture preparation. See [Revision 6](STAFF-MOVEMENT-REVISION-6.md).
+- [ ] Final product-owner acceptance: confirm original-workflow request `ORB/SM/2026/1511` as the receiving supervisor, then verify the employee completion notification/profile. Do not remove the manual fixture before acceptance.
 - [ ] Dispose of the two local legacy `EMPLOYEE_VOLUNTARY` drafts (ids 874 and 875) through the audited HR withdrawal when explicitly authorized (D14). They are read-only and still hold their employees' active slots.
 
 ### Employee maintenance enhancement (separate from Staff Movement)

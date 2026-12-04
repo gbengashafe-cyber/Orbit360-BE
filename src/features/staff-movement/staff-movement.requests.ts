@@ -5,6 +5,7 @@ import { ApiError } from '../../utils/api-error';
 import { Company } from '../company/company.model';
 import { Department } from '../department/department.model';
 import { Employee } from '../employee/employee.model';
+import { User } from '../users/user.model';
 import { MovementState, STATUS_LABELS, SUPERVISOR_TRANSFER, TERMINAL_STATES } from './staff-movement.foundation';
 import {
   MovementApprovalDecision,
@@ -575,27 +576,6 @@ async function summarize(c: Case, a: Awaited<ReturnType<typeof access>>, cache: 
 async function detailView(c: Case, a: Awaited<ReturnType<typeof access>>) {
   const summary = await summarize(c, a, names());
   const decisions = await decisionsOf(c);
-  const confidential = a.hr; // decision notes are HR-only
-  const decisionRows = decisions.map((d) => ({
-    stage: d.get('stageCode') ?? null,
-    decision: d.get('decision'),
-    cycle: d.get('approvalCycle') ?? null,
-    requestRevision: d.get('requestRevision') ?? null,
-    createdAt: d.get('createdAt'),
-    ...(confidential
-      ? { actorUserId: d.get('actorUserId'), notes: d.get('notes') ?? null, evidence: d.get('evidence') ?? null }
-      : {}),
-  }));
-  const lastReturn =
-    a.maker && c.state === 'RETURNED' ? [...decisions].reverse().find((d) => d.get('decision') === 'RETURN') : undefined;
-  const snapshots =
-    a.hr || a.maker
-      ? await MovementAssignmentSnapshot.findAll({
-          where: { requestId: c.id, kind: { [Op.in]: ['CURRENT', 'PROPOSED'] } },
-          attributes: ['kind', 'assignment'],
-          transaction: c.tx,
-        })
-      : [];
   const history = a.hr
     ? await MovementAudit.findAll({
         where: { resource: 'sm_requests', recordId: c.id },
@@ -604,6 +584,45 @@ async function detailView(c: Case, a: Awaited<ReturnType<typeof access>>) {
         transaction: c.tx,
       })
     : undefined;
+  const actorIds = [
+    ...decisions.map((decision) => Number(decision.get('actorUserId'))),
+    ...(history?.map((entry) => Number(entry.get('actorUserId'))) ?? []),
+  ].filter(Boolean);
+  const actors = actorIds.length
+    ? await User.findAll({
+        where: { id: { [Op.in]: [...new Set(actorIds)] } },
+        attributes: ['id', 'firstName', 'lastName'],
+        paranoid: false,
+        transaction: c.tx,
+      })
+    : [];
+  const actorNames = new Map(
+    actors.map((actor) => [actor.id, `${actor.firstName ?? ''} ${actor.lastName ?? ''}`.trim() || null]),
+  );
+  const confidential = a.hr; // decision notes are HR-only
+  const decisionRows = decisions.map((d) => ({
+    stage: d.get('stageCode') ?? null,
+    decision: d.get('decision'),
+    cycle: d.get('approvalCycle') ?? null,
+    requestRevision: d.get('requestRevision') ?? null,
+    createdAt: d.get('createdAt'),
+    actorName: actorNames.get(Number(d.get('actorUserId'))) ?? null,
+    ...(confidential
+      ? { actorUserId: d.get('actorUserId'), notes: d.get('notes') ?? null, evidence: d.get('evidence') ?? null }
+      : {}),
+  }));
+  const lastReturn =
+    a.maker && c.state === 'RETURNED'
+      ? [...decisions].reverse().find((d) => ['RETURN', 'DECLINE'].includes(String(d.get('decision'))))
+      : undefined;
+  const snapshots =
+    a.hr || a.maker
+      ? await MovementAssignmentSnapshot.findAll({
+          where: { requestId: c.id, kind: { [Op.in]: ['CURRENT', 'PROPOSED'] } },
+          attributes: ['kind', 'assignment'],
+          transaction: c.tx,
+        })
+      : [];
   const resumption = await MovementResumption.findByPk(c.id, {
     attributes: ['expectedDate', 'actualDate', 'confirmedAt', ...(a.hr ? ['lateReason', 'payrollPeriod'] : [])],
     transaction: c.tx,
@@ -623,7 +642,12 @@ async function detailView(c: Case, a: Awaited<ReturnType<typeof access>>) {
     returnReason: lastReturn ? { reason: lastReturn.get('notes'), at: lastReturn.get('createdAt') } : undefined,
     decisions: decisionRows,
     snapshots,
-    history,
+    history: history?.map((entry) => ({
+      actorName: actorNames.get(Number(entry.get('actorUserId'))) ?? null,
+      action: entry.get('action'),
+      changes: entry.get('changes'),
+      createdAt: entry.get('createdAt'),
+    })),
   };
 }
 

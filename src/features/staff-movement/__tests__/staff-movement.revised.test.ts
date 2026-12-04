@@ -213,7 +213,7 @@ test('only the current supervisor can initiate; drafts persist without legacy wo
   await assert.rejects(readRequest(p.s1.user, first.id), { code: 404 }); // subject (D9)
   await assert.rejects(readRequest(p.officer.user, first.id), { code: 404 }); // drafts are not in HR queues
   assert.equal((await listRequests(p.supervisor.user, { view: 'drafts' })).total, 1);
-  assert.equal((await listRequests(p.officer.user, { view: 'assigned' })).total, 0);
+  assert.ok(!(await listRequests(p.officer.user, { view: 'assigned' })).rows.some((row) => row.id === first.id));
   await assert.rejects(act('supervisor', saved, 'SUBMIT'), /destination SBU, department and receiving supervisor/);
   await act('supervisor', saved, 'WITHDRAW');
   assert.equal(await status(first.id), 'WITHDRAWN');
@@ -299,10 +299,21 @@ test('fixed sequence, separation of duties, concurrency and no employee changes'
     ],
   );
   assert.deepEqual(await Employee.findByPk(p.s3.employee, { raw: true }), before);
-  const receiver = (await readRequest(p.receiverA.user, r.id)) as { decisions: object[]; form?: unknown; history?: unknown };
+  const receiver = (await readRequest(p.receiverA.user, r.id)) as {
+    decisions: { actorName?: string; notes?: unknown }[];
+    form?: unknown;
+    history?: unknown;
+  };
   assert.equal(receiver.form, undefined);
   assert.equal(receiver.history, undefined);
   assert.ok(receiver.decisions.every((d) => !('notes' in d)));
+  assert.ok(receiver.decisions.every((d) => d.actorName));
+  const hrView = (await readRequest(p.officer.user, r.id)) as {
+    history: { actorName?: string }[];
+    decisions: { actorName?: string }[];
+  };
+  assert.ok(hrView.decisions.every((d) => d.actorName));
+  assert.ok(hrView.history.every((entry) => entry.actorName));
   // HTTP: subject and ordinary employees see nothing; the assigned HR queue is scoped.
   const server = await startServer();
   try {

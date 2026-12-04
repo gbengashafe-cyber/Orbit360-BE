@@ -34,6 +34,7 @@ These instructions apply to the entire backend repository.
 
 ## Development execution principles
 
+- When a proposed requirement contradicts an established and verified business decision, explicitly identify the contradiction, explain the implications, challenge the assumption and obtain clarification before implementing a fundamental workflow change. Do not blindly agree with contradictory requirements.
 - Maintain concise Markdown documentation alongside implementation; update existing canonical records instead of creating redundant documents.
 - Avoid repeated discovery and unnecessary approval checkpoints. Ask only for an unapproved product/technical decision, destructive action or authority the task does not already grant.
 - Live browser testing against the actual frontend, backend and database remains mandatory for user-facing workflows. Mocked tests are separate evidence, not a substitute.
@@ -106,7 +107,7 @@ node tests/staff-movement.live.mjs
 node tests/staff-movement.browser.mjs
 ```
 
-Always clean up, including after a failed test:
+For disposable automated fixture runs, clean up after the run, including after a failure. Before using the global fixture removal command, verify that the fixture set does not contain product-owner manual acceptance records:
 
 ```powershell
 cd Orbit360-BE
@@ -114,3 +115,12 @@ npm.cmd run seed:staff-movement:fixtures -- --remove
 ```
 
 The tests use `mkdtemp()` profiles under the OS temporary directory (`orbit-live-browser-rev4-*` and `orbit-movement-rev4-ui-*`) and remove them in `finally`. Frontend `test-results/`, Playwright reports and blob reports are ignored; the reusable `tests/*.mjs`, `package.json` and `package-lock.json` remain tracked. The live test uses the actual frontend on 5173, backend on 3000 and `orbit360_dev`; do not intercept or mock its requests.
+
+## Test-data integrity and cleanup
+
+- Automated tests may delete only records they explicitly created or uniquely own, preferably by tracked primary key.
+- Never use broad notification dedupe-key patterns for fixture cleanup; delete exact owned notification IDs or exact owned entity type/id pairs.
+- Never delete unrelated local-development records or alter product-owner manual acceptance history.
+- Preserve product-owner manual acceptance fixtures unless the product owner explicitly requests their removal.
+- Cleanup must be targeted, repeatable and safe after both successful and interrupted runs.
+- Report any unintended data change immediately; do not reconstruct missing history without reliable evidence and explicit authorization.

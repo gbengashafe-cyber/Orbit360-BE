@@ -1,8 +1,10 @@
-# Staff Movement: Codex handover (after Revision 5)
+# Staff Movement: Codex handover (after Revision 6)
 
-**Updated:** 1 Dec 2026. **Branch:** `amelia/phase-2` in both repositories.
+**Updated:** 2 Dec 2026. **Branch:** `amelia/phase-2` in both repositories.
 
-**Status:** Revisions 2–5 are implemented and verified against the actual local frontend, backend and MySQL. Revision 5 Notification Center and Staff Movement scenarios A–H passed on 1 Dec 2026. **Staff Movement is not complete** because Revision 6 release regression and product-owner acceptance remain. Codex owns Revision 6; the developer handles all staging, commits and pushes. See [Revision 5](STAFF-MOVEMENT-REVISION-5.md).
+**Status:** Revisions 2–6 are implemented and development-verified against the actual local frontend, backend and MySQL. Revision 6 UX corrections and targeted live acceptance passed on 2 Dec 2026. Staff Movement and Notification Center await final product-owner acceptance; production-readiness considerations remain separate. The developer handles all staging, commits and pushes. See [Revision 6](STAFF-MOVEMENT-REVISION-6.md).
+
+**3 Dec recovery:** the same-day destination-supervisor correction is superseded and removed. The authoritative workflow is current-supervisor initiation → HR Officer → HR Manager → receiving-supervisor acceptance → receiving-supervisor resumption confirmation. Focused automated and isolated-Edge live verification passed; `ORB/SM/2026/1511` remains the manual acceptance movement. Do not recreate the superseded path or exact staff-ID intake.
 
 Do not recreate approved implementation plans or repeat browser-tool discovery. Reuse the tracked Playwright Core scripts and installed-Edge isolated-profile workflow below.
 
@@ -11,6 +13,8 @@ Do not recreate approved implementation plans or repeat browser-tool discovery. 
 - [Revision 2](STAFF-MOVEMENT-REVISION-2.md)
 - [Revision 3](STAFF-MOVEMENT-REVISION-3.md)
 - [Revision 4](STAFF-MOVEMENT-REVISION-4.md)
+- [Revision 5](STAFF-MOVEMENT-REVISION-5.md)
+- [Revision 6](STAFF-MOVEMENT-REVISION-6.md)
 - [specification](STAFF-MOVEMENT-SPEC.md)
 - [NOTIFICATIONS.md](NOTIFICATIONS.md)
 - frontend `DESIGN.md`, `AGENTS.md` and `CLAUDE.md`
@@ -271,7 +275,7 @@ All fixture accounts sign in with `TEST_PASSWORD` from `.env`:
 | `sm.fixture.hr.officer`, `sm.fixture.hr.manager` | HR scoped to both SBUs |
 | `sm.fixture.hr.narrow` | HR Officer scoped to SBU A only |
 
-Re-run with `--remove` first if the fixtures already exist. Remove them after live testing.
+Use `--remove` only for a disposable automated fixture set after verifying it contains no product-owner manual acceptance record. `ORB/SM/2026/1511` and its `sm.r6.manual.subject@example.invalid` employee are currently preserved for final acceptance.
 
 **Run:**
 - Backend: `npm run dev` (port 3000).
@@ -311,7 +315,13 @@ The tests create `orbit-live-browser-rev4-*` and `orbit-movement-rev4-ui-*` prof
 11. The HR Manager cancels in Awaiting Resumption.
 12. Check desktop and mobile layouts, and confirm there are no console errors or failed requests.
 
-## 12. Known limitations and open items
+## 12. Revision 6 closeout
+
+Revision 6 corrected movement-only fixture HR navigation, returned persisted actor names, replaced technical decision/audit rows, added action-specific direct confirmation dialogs and improved Africa/Lagos resumption-date guidance. Targeted Edge acceptance and the 214-test backend regression passed. Exact evidence, screenshots and the preserved manual record are in [Revision 6](STAFF-MOVEMENT-REVISION-6.md).
+
+Final manual action: sign in as `sm.fixture.receiver.same@example.invalid`, open `ORB/SM/2026/1511`, and confirm resumption. Then sign in as `sm.r6.manual.subject@example.invalid` to verify the completion notification and updated profile. Both use local `TEST_PASSWORD` (`password`). Do not remove these records before product-owner acceptance.
+
+## 13. Known limitations and open items
 
 | Item | Detail |
 |---|---|

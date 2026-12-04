@@ -1044,7 +1044,7 @@ paths:
       - { in: path, name: id, required: true, schema: { type: integer } }
     get:
       summary: Movement detail with role-scoped decisions and permitted actions
-      description: "HR in scope sees decision notes and history. The initiator sees the latest return reason. The receiving supervisor sees no notes or form."
+      description: "Every authorized reader sees the persisted decision actor name and stage role. HR in scope additionally sees authorized comments and actor-identified audit history. The initiator sees the latest decline/return reason. Missing historical users return a null actor name rather than an inferred identity."
       responses:
         '200': { description: Authorized detail }
         '403': { description: Initiator no longer supervises the employee (draft can only be discarded) }
