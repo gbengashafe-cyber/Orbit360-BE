@@ -105,7 +105,7 @@ Company.hasMany(EmployeeDraft, { foreignKey: 'companyId' });
 EmployeeDraft.belongsTo(EmployeeChangeRequest, { foreignKey: 'requestId', as: 'request' });
 EmployeeChangeRequest.hasOne(EmployeeDraft, { foreignKey: 'requestId', as: 'employeeDraft' });
 
-EmployeeChangeRequest.belongsTo(Employee, { foreignKey: 'employeeId' });
+EmployeeChangeRequest.belongsTo(Employee, { foreignKey: 'employeeId', as: 'employee' });
 Employee.hasMany(EmployeeChangeRequest, { foreignKey: 'employeeId', as: 'changeRequests' });
 
 EmployeeChangeRequest.belongsTo(User, { foreignKey: 'requestedBy', as: 'initiator' });
