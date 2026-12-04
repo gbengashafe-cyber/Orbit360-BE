@@ -3,7 +3,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.down = exports.up = void 0;
 const sequelize_1 = require("sequelize");
 async function up(queryInterface) {
-    await queryInterface.createTable('hr_document_deletion_requests', {
+    const exists = await queryInterface.tableExists('hr_document_deletion_requests');
+    if (!exists) await queryInterface.createTable('hr_document_deletion_requests', {
         id: {
             type: sequelize_1.DataTypes.INTEGER,
             autoIncrement: true,
@@ -72,11 +73,16 @@ async function up(queryInterface) {
         },
     });
     // Add indexes
-    await queryInterface.addIndex('hr_document_deletion_requests', ['document_or_folder_id']);
-    await queryInterface.addIndex('hr_document_deletion_requests', ['requested_by']);
-    await queryInterface.addIndex('hr_document_deletion_requests', ['reviewed_by']);
-    await queryInterface.addIndex('hr_document_deletion_requests', ['status']);
-    await queryInterface.addIndex('hr_document_deletion_requests', ['deletion_type']);
+    const indexes = await queryInterface.showIndex('hr_document_deletion_requests');
+    const addIndex = async (fields) => {
+        if (!indexes.some((index) => index.fields?.map((field) => field.attribute).join(',') === fields.join(',')))
+            await queryInterface.addIndex('hr_document_deletion_requests', fields);
+    };
+    await addIndex(['document_or_folder_id']);
+    await addIndex(['requested_by']);
+    await addIndex(['reviewed_by']);
+    await addIndex(['status']);
+    await addIndex(['deletion_type']);
 }
 exports.up = up;
 async function down(queryInterface) {

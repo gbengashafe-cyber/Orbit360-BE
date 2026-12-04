@@ -15,6 +15,8 @@ export type RecipientRef = WorkflowRecipient | { kind: 'user'; userId: number } 
 export type WorkflowRecipient = {
   kind: 'workflow';
   permission?: Permission;
+  companyId?: number;
+  departmentId?: number;
   supervisorOf?: number;
   assignedEmployeeId?: number;
   assignedUserId?: number;
@@ -29,8 +31,11 @@ export type UnresolvedRecipient = { ref: RecipientRef; reason: UnresolvedReason 
 export type ResolvedRecipients = { userIds: number[]; unresolved: UnresolvedRecipient[] };
 
 // Logs carry ids only, never names or email addresses.
-const describe = (ref: RecipientRef) =>
-  ref.kind === 'user' ? `user ${ref.userId}` : ref.kind === 'employee' ? `employee ${ref.employeeId}` : 'workflow reviewer';
+const describe = (ref: RecipientRef) => {
+  if (ref.kind === 'user') return `user ${ref.userId}`;
+  if (ref.kind === 'employee') return `employee ${ref.employeeId}`;
+  return 'workflow reviewer';
+};
 
 const normaliseEmail = (email: string | null | undefined) => email?.trim().toLowerCase() || null;
 
@@ -111,19 +116,8 @@ export class NotificationRecipients {
 
   private static async resolveWorkflow(ref: WorkflowRecipient): Promise<number[]> {
     if (!ref.permission && !ref.supervisorOf && !ref.assignedUserId && !ref.assignedEmployeeId) return [];
-    let email: string | undefined;
-    if (ref.assignedEmployeeId) {
-      const assigned = await Employee.findByPk(ref.assignedEmployeeId, { attributes: ['email'], logging: false });
-      if (!assigned?.email) return [];
-      email = assigned.email;
-    }
-    if (ref.supervisorOf) {
-      const owner = await Employee.findByPk(ref.supervisorOf, { attributes: ['supervisorId'], logging: false });
-      if (!owner?.supervisorId || owner.supervisorId === ref.supervisorOf) return [];
-      const supervisor = await Employee.findByPk(owner.supervisorId, { attributes: ['email'], logging: false });
-      if (!supervisor?.email) return [];
-      email = supervisor.email;
-    }
+    const email = await this.assignedEmail(ref);
+    if (email === null) return [];
     const roles = ref.permission
       ? await JobRolePermissions.findAll({
           where: { permission: ref.permission },
@@ -135,6 +129,7 @@ export class NotificationRecipients {
       where: {
         status: 'ACTIVE',
         ...(email && { email }),
+        ...(ref.departmentId && { departmentId: ref.departmentId }),
         ...(ref.assignedUserId && { id: ref.assignedUserId }),
         ...(ref.permission && { jobRoleId: roles.map((role) => role.jobRoleId) }),
       },
@@ -143,7 +138,7 @@ export class NotificationRecipients {
     });
     if (!candidates.length || (email && candidates.length !== 1)) return [];
     const employees = await Employee.findAll({
-      where: { email: candidates.map((user) => user.email) },
+      where: { email: candidates.map((user) => user.email), ...(ref.companyId && { companyId: ref.companyId }) },
       attributes: ['id', 'email', 'status'],
       logging: false,
     });
@@ -156,6 +151,23 @@ export class NotificationRecipients {
         return ['ACTIVE', 'ON_LEAVE'].includes(employee.status) && employee.id !== ref.excludeEmployeeId;
       })
       .map((user) => user.id);
+  }
+
+  private static async assignedEmail(ref: WorkflowRecipient) {
+    let email: string | undefined;
+    if (ref.assignedEmployeeId) {
+      const assigned = await Employee.findByPk(ref.assignedEmployeeId, { attributes: ['email'], logging: false });
+      if (!assigned?.email) return null;
+      email = assigned.email;
+    }
+    if (ref.supervisorOf) {
+      const owner = await Employee.findByPk(ref.supervisorOf, { attributes: ['supervisorId'], logging: false });
+      if (!owner?.supervisorId || owner.supervisorId === ref.supervisorOf) return null;
+      const supervisor = await Employee.findByPk(owner.supervisorId, { attributes: ['email'], logging: false });
+      if (!supervisor?.email) return null;
+      email = supervisor.email;
+    }
+    return email;
   }
 
   private static lookup(

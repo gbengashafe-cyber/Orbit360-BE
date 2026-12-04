@@ -11,7 +11,7 @@
  */
 
 const TABLE = 'notifications';
-const CATEGORIES = ['LEAVE', 'LOAN', 'TRAINING', 'RELIEVER', 'COMPLAINT', 'GENERAL'];
+const CATEGORIES = ['LEAVE', 'LOAN', 'TRAINING', 'RELIEVER', 'COMPLAINT', 'GENERAL', 'DISCIPLINARY'];
 
 const RECIPIENT_FK = 'notifications_recipient_user_id_fk';
 const ACTOR_FK = 'notifications_actor_user_id_fk';

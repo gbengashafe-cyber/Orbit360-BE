@@ -254,3 +254,5 @@ The existing root backend `AGENTS.md` makes notification assessment mandatory fo
 - **D7:** use minimal stale/competing decision safeguards; no broad concurrency redesign without approval.
 
 The exact permitted supervisors, HR recipients, authorizers, message content and any complaint exception require event-by-event review. There is no approval here for broad recipient fan-out or modifying existing recipients.
+
+Disciplinary report submissions and resubmissions resolve reviewers using approval permission, case company and department. The assigned officer receives the review result. Report-version IDs distinguish repeat submission and return cycles. Verify recipient delivery and destination access with fictional role grants before release.

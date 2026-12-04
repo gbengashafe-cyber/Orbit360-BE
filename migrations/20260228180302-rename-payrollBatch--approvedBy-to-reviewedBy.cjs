@@ -9,6 +9,9 @@ const { QueryTypes } = require('sequelize');
 module.exports = {
   up: async (queryInterface) => {
     const tableName = 'payroll_batches';
+    const columns = await queryInterface.describeTable(tableName);
+    if (!columns.approved_by && columns.reviewed_by) return;
+    if (!columns.approved_by || columns.reviewed_by) throw new Error('Unexpected payroll reviewer columns. Inspect payroll_batches before migrating.');
     const oldColumn = 'approved_by';
     const newColumn = 'reviewed_by';
     const databaseName = queryInterface.sequelize.config.database;

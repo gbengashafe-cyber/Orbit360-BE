@@ -23,6 +23,7 @@ export const NOTIFICATION_CATEGORIES = [
   'PAYROLL',
   'DOCUMENTS',
   'ONBOARDING',
+  'DISCIPLINARY',
 ] as const;
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 
@@ -49,6 +50,7 @@ export const NOTIFICATION_ENTITY_TYPES = [
   'payroll_batch',
   'deletion_request',
   'onboarding',
+  'disciplinary_case',
 ] as const;
 export type NotificationEntityType = (typeof NOTIFICATION_ENTITY_TYPES)[number];
 

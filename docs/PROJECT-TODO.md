@@ -40,9 +40,7 @@ Implemented: personal dashboard summary endpoint, owner-scoped request counts an
 
 ## KPI management
 
-**Status:** Pending. **Priority:** Medium. **Dependencies:** approved KPI specification, ownership/permissions and performance model. **Documentation:** `src/features/performance`, frontend `src/components/performance`.
-
-Implemented: no dedicated KPI library or assignment workflow was identified in the inspected feature inventory; goals exist, but are not evidence of a KPI product.
+**Status:** Frontend development in progress. The recovered KPI library, templates, assignment, approval and amendment screens use shared frontend performance records. Backend persistence, reporting scope and authenticated acceptance remain outstanding.
 
 - [ ] Define KPI library, creation, management, assignment, tracking and reporting.
 - [ ] Establish the data model and integration with goals/appraisals; verify any existing reusable capability.
@@ -51,6 +49,8 @@ Implemented: no dedicated KPI library or assignment workflow was identified in t
 **Product decisions:** ownership, measures, targets, scoring, review periods, access and approval rules.
 
 ## Performance management
+
+The recovery includes employee scorecards, achievement submission, validation and continuous feedback frontend work. Verify these flows against live APIs before treating mock results as official records.
 
 **Status:** Partially implemented. **Priority:** Medium. **Dependencies:** security review and KPI/appraisal decisions. **Documentation:** `src/features/performance/performance.routes.ts`, frontend `src/components/performance`, [workflow map](NOTIFICATION-WORKFLOW-MAP.md).
 
@@ -65,6 +65,8 @@ Implemented: backend goal CRUD/progress and dashboard routes; frontend goal and 
 **Product decisions:** goal/OKR ownership, visibility, feedback privacy, review and reporting audiences.
 
 ## Appraisal management
+
+Recovered appraisal navigation and shared frontend contracts are available. Complete integration of validated achievements and verify final appraisal snapshots before release.
 
 **Status:** Partially implemented. **Priority:** Medium. **Dependencies:** performance security, manager identity mapping and approved cycle policy. **Documentation:** `src/features/performance/performance.routes.ts`, `appraisal.model.ts`, [workflow map](NOTIFICATION-WORKFLOW-MAP.md).
 
@@ -94,9 +96,9 @@ At the shared Notification Center checkpoint, Staff Movement has no dedicated im
 
 ## Disciplinary action
 
-**Status:** Pending. **Priority:** Medium. **Dependencies:** approved policy, confidentiality and access-control design. **Documentation:** [workflow map](NOTIFICATION-WORKFLOW-MAP.md) (inventory).
+**Status:** Frontend and backend implementation restored for development, including case workflow, notification recipients, audit integration, evidence handling and eight applied migrations. Some frontend workflows remain mock-backed. Authenticated role acceptance, end-to-end report and evidence checks and scanner verification remain outstanding.
 
-Implemented: no dedicated disciplinary feature was found in the inspected inventory.
+Before deployment, rehearse a fresh installation and an existing-baseline upgrade, including payroll rename compatibility, duplicate HR document deletion migrations, notification enums and the eight disciplinary migrations. Disposable MySQL initialization previously crashed. Review the four recovered historical migration edits separately before deployment and verify a restorable backup.
 
 - [ ] Specify case creation, investigation, review, verdicts and case history.
 - [ ] Define retention, audit, access and notification requirements; implement and verify after approval.

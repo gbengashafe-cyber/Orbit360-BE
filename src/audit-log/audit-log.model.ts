@@ -3,7 +3,7 @@ import { db } from '../db';
 import { User } from '../features/users/user.model';
 
 export const AuditAction = ['CREATE', 'UPDATE', 'DELETE', 'LOGIN', 'LOGOUT'] as const;
-const models = [...Object.keys(db.models)] as const;
+const models = [...Object.keys(db.models), 'DisciplinaryCase', 'DisciplinaryEvidence', 'DisciplinarySLA'] as const;
 
 export class AuditLog extends Model<InferAttributes<AuditLog>, InferCreationAttributes<AuditLog>> {
   declare id: CreationOptional<number>;

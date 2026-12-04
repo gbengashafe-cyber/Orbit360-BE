@@ -274,7 +274,138 @@ function workflowEvent(
   });
 }
 
+const disciplinaryPayload = z.strictObject({
+  companyId: id,
+  departmentId: id.nullable().optional(),
+  occurrence: id.optional(),
+  recordId: id,
+  caseReference: z.string().trim().min(1).max(40),
+  assignedUserId: id.nullable().optional(),
+  initiatorUserId: id.nullable().optional(),
+  actorUserId: optionalActor,
+  occurredAt: timestamp,
+});
+
+function disciplinaryEvent(eventType: string, title: string, message: string, policy: string) {
+  return defineEvent({
+    category: 'DISCIPLINARY',
+    audience: policy === 'assigned' || policy === 'initiator' ? 'REQUESTER' : 'ACTOR_QUEUE',
+    schema: disciplinaryPayload,
+    maxRecipients: policy === 'assigned' || policy === 'initiator' ? 1 : 100,
+    recipients: (p) => {
+      if (policy === 'assigned')
+        return p.assignedUserId
+          ? [
+              {
+                kind: 'workflow',
+                companyId: p.companyId,
+                assignedUserId: p.assignedUserId,
+                permission: 'MANAGE_DISCIPLINARY' as Permission,
+              },
+            ]
+          : [];
+      if (policy === 'initiator')
+        return p.initiatorUserId ? [{ kind: 'workflow', companyId: p.companyId, assignedUserId: p.initiatorUserId }] : [];
+      if (policy === 'APPROVE_DISCIPLINARY' && !p.departmentId) return [];
+      return [
+        {
+          kind: 'workflow',
+          companyId: p.companyId,
+          departmentId: policy === 'APPROVE_DISCIPLINARY' ? (p.departmentId ?? undefined) : undefined,
+          assignedUserId: policy === 'MANAGE_DISCIPLINARY' ? (p.assignedUserId ?? undefined) : undefined,
+          permission: policy as Permission,
+          excludeUserId: p.actorUserId ?? undefined,
+        },
+      ];
+    },
+    title: () => title,
+    message: (p) => `${message} Case ${p.caseReference}.`,
+    entity: (p) => ({ type: 'disciplinary_case', id: String(p.recordId) }),
+    actorUserId: (p) => p.actorUserId ?? null,
+    metadata: (p) => ({ caseReference: p.caseReference, occurredAt: iso(p.occurredAt) }),
+    dedupeKey: (p) => keyFor(eventType, 'disciplinary_case', p.occurrence ? `${p.recordId}-${p.occurrence}` : p.recordId),
+  });
+}
+
 export const NOTIFICATION_EVENTS = {
+  DISCIPLINARY_CASE_SUBMITTED: disciplinaryEvent(
+    'DISCIPLINARY_CASE_SUBMITTED',
+    'Case submitted',
+    'A disciplinary case was submitted for HR review.',
+    'MANAGE_DISCIPLINARY',
+  ),
+  DISCIPLINARY_CASE_ASSIGNED: disciplinaryEvent(
+    'DISCIPLINARY_CASE_ASSIGNED',
+    'Case assigned',
+    'A disciplinary case was assigned to you.',
+    'assigned',
+  ),
+  DISCIPLINARY_INFORMATION_REQUESTED: disciplinaryEvent(
+    'DISCIPLINARY_INFORMATION_REQUESTED',
+    'Information requested',
+    'Additional information is required for a disciplinary case.',
+    'initiator',
+  ),
+  DISCIPLINARY_HEARING_SCHEDULED: disciplinaryEvent(
+    'DISCIPLINARY_HEARING_SCHEDULED',
+    'DC hearing scheduled',
+    'A disciplinary committee hearing was scheduled.',
+    'MANAGE_DISCIPLINARY',
+  ),
+  DISCIPLINARY_HEARING_RESCHEDULED: disciplinaryEvent(
+    'DISCIPLINARY_HEARING_RESCHEDULED',
+    'DC hearing rescheduled',
+    'A disciplinary committee hearing was rescheduled.',
+    'MANAGE_DISCIPLINARY',
+  ),
+  DISCIPLINARY_REPORT_SUBMITTED: disciplinaryEvent(
+    'DISCIPLINARY_REPORT_SUBMITTED',
+    'Report submitted',
+    'A disciplinary report is awaiting HR Manager review.',
+    'APPROVE_DISCIPLINARY',
+  ),
+  DISCIPLINARY_REPORT_APPROVED: disciplinaryEvent(
+    'DISCIPLINARY_REPORT_APPROVED',
+    'Report approved',
+    'A disciplinary report you submitted was approved.',
+    'assigned',
+  ),
+  DISCIPLINARY_REPORT_DECLINED: disciplinaryEvent(
+    'DISCIPLINARY_REPORT_DECLINED',
+    'Report declined',
+    'A disciplinary report requires attention after HR Manager review.',
+    'assigned',
+  ),
+  DISCIPLINARY_REPORT_RETURNED: disciplinaryEvent(
+    'DISCIPLINARY_REPORT_RETURNED',
+    'Report returned for edit',
+    'A disciplinary report was returned with correction instructions.',
+    'assigned',
+  ),
+  DISCIPLINARY_REPORT_RESUBMITTED: disciplinaryEvent(
+    'DISCIPLINARY_REPORT_RESUBMITTED',
+    'Report resubmitted',
+    'A disciplinary report was resubmitted for approval.',
+    'APPROVE_DISCIPLINARY',
+  ),
+  DISCIPLINARY_CASE_OVERDUE: disciplinaryEvent(
+    'DISCIPLINARY_CASE_OVERDUE',
+    'Case overdue',
+    'A disciplinary case requires overdue action.',
+    'MANAGE_DISCIPLINARY',
+  ),
+  DISCIPLINARY_IMPLEMENTATION_DUE: disciplinaryEvent(
+    'DISCIPLINARY_IMPLEMENTATION_DUE',
+    'Sanction implementation due',
+    'A disciplinary implementation action is due.',
+    'MANAGE_DISCIPLINARY',
+  ),
+  DISCIPLINARY_CASE_CLOSED: disciplinaryEvent(
+    'DISCIPLINARY_CASE_CLOSED',
+    'Case closed',
+    'A disciplinary case was closed.',
+    'MANAGE_DISCIPLINARY',
+  ),
   TRAINING_SUPERVISOR_REVIEW: workflowEvent(
     'TRAINING_SUPERVISOR_REVIEW',
     'TRAINING',
