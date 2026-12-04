@@ -24,7 +24,7 @@ export class TrainingRequestService {
       order: [['createdAt', 'DESC']],
       limit: rows,
       offset: (page - 1) * rows,
-      include: [{ model: Employee, attributes: DEFAULT_EMPLOYEE_INCLUDE_FIELDS }],
+      include: [{ model: Employee, as: 'employee', attributes: DEFAULT_EMPLOYEE_INCLUDE_FIELDS }],
     });
 
     return requests;

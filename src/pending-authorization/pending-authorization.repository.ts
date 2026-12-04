@@ -286,7 +286,7 @@ export class AuthorizationRepository {
           limit: rows,
           offset: offset,
           include: [
-            { model: Employee, attributes: ['id', 'firstName', 'lastName', 'staffId'] },
+            { model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName', 'staffId'] },
             { model: User, as: 'supervisorApprover', attributes: ['id', 'firstName', 'lastName'] },
             { model: User, as: 'hrReviewer', attributes: ['id', 'firstName', 'lastName'] },
             { model: User, as: 'hrApprover', attributes: ['id', 'firstName', 'lastName'] },
