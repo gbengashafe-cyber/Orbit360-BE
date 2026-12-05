@@ -14,7 +14,6 @@ export const userSchema = z.object({
     .max(50, 'Last name must be at most 50 characters'),
   email: z.email().max(100, 'Only 100 characters are allowed for user email address'),
   profileImage: z.string().nullable().optional(),
-  googleId: z.string().nullable().optional(),
   employeeId: z.union([z.coerce.number().int().positive(), z.null()]).optional(),
   profileType: z.enum(profileTypeOptions),
   permissionSet: z.enum(permissionSetOptions).nullable().optional(),

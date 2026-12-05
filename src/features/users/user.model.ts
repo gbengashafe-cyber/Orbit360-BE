@@ -15,7 +15,6 @@ export class User extends Model<InferAttributes<User>, InferCreationAttributes<U
   declare email: string;
   declare password: string | null;
   declare profileImage: CreationOptional<string | null>;
-  declare googleId: CreationOptional<string | null>;
   declare profileType: CreationOptional<(typeof profileTypeOptions)[number]>;
   declare permissionSet: CreationOptional<(typeof permissionSetOptions)[number] | null>;
   declare employeeId: CreationOptional<ForeignKey<Employee['id']> | null>;
@@ -55,11 +54,6 @@ User.init(
     profileImage: {
       type: DataTypes.STRING,
       allowNull: true,
-    },
-    googleId: {
-      type: DataTypes.STRING,
-      allowNull: true,
-      unique: 'googleId',
     },
     profileType: {
       type: DataTypes.ENUM,
