@@ -21,7 +21,6 @@ declare module 'express-serve-static-core' {
       };
       isSupervisor: boolean;
       isUserAdmin: boolean;
-      isHr: boolean;
     };
     pagination: { page: number; rows: number };
     parsedQuery: ParsedQs;

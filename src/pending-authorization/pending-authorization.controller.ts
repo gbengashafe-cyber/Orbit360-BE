@@ -29,21 +29,16 @@ export class AuthorizationController {
   static readonly getModulePending = async (req: Request, res: Response) => {
     const { moduleName } = req.params;
     const { page, rows } = req.pagination;
-    const userId = req.user?.id as number;
-    const userEmployeeId = req.user?.employeeRecord?.id as number;
-    const canManageEmployees = !!req.user?.permissions?.includes('MANAGE_EMPLOYEES');
 
     const result = await AuthorizationService.getPendingModuleItems({
       moduleName,
       page,
       rows,
-      userId,
-      userEmployeeId,
-      canManageEmployees,
+      userId: req.user?.id as number,
+      userEmployeeId: req.user?.employeeRecord?.id as number,
       userIsSupervisor: req.user?.isSupervisor || false,
       isUserAdmin: req.user?.isUserAdmin || false,
       usersPermissions: req.user?.permissions || [],
-      isHr: req.user?.isHr || false,
     });
 
     return res.json(

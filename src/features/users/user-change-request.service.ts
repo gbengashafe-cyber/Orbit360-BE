@@ -18,6 +18,9 @@ interface TransactionManager {
 
 type UserState = Parameters<typeof UserUtil.hashUserState>[0];
 
+export const userAdminModules = ['USERS', 'JOB ROLES', 'DEPARTMENTS', 'COMPANIES'];
+export type UserAdminModules = keyof typeof userAdminModules;
+
 export class UserChangeRequestService {
   constructor(
     private readonly repository: IUserChangeRequestRepository,
