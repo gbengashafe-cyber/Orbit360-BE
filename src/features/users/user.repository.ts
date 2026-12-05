@@ -71,7 +71,7 @@ export class UserRepository implements IUserRepository {
   readonly readById = (id: string | number) => {
     return this.userModel.findByPk(id, {
       raw: true,
-      attributes: { exclude: ['password'] },
+      attributes: { exclude: ['password', 'createdAt', 'updatedAt', 'deletedAt'] },
     });
   };
 

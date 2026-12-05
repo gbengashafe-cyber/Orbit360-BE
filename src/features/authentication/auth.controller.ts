@@ -137,6 +137,7 @@ export class AuthController {
       const userData = {
         ...user,
         isHR,
+        isAdmin: req.user?.isUserAdmin,
         employeeData: userEmployeeRecord ?? {},
         isSupervisor: !!isSupervisorSearchResult?.rows?.[0],
         permissions: req.user?.permissions || [],
