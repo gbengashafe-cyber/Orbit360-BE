@@ -240,7 +240,12 @@ export class EmployeeRepository {
 
     return Employee.findAndCountAll({
       where,
-      include: [...this.includes, { association: 'supervisor', attributes: ['id', 'firstName', 'lastName', 'email'] }],
+      attributes: ['id', 'firstName', 'lastName', 'email', 'status', 'hireDate'],
+      include: [
+        { model: Company, as: 'company', attributes: ['name'] },
+        { model: Department, as: 'department', attributes: ['name'] },
+        { model: JobRole, as: 'jobRole', attributes: ['title'] },
+      ],
       limit: rows,
       offset: (page - 1) * rows,
       order: [[orderBy, orderDirection]],
