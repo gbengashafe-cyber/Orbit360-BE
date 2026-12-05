@@ -1,17 +1,16 @@
 import { EmployeeRepository } from '../features/employee/employee.repository';
+import { userAdminModules } from '../features/users/user-change-request.service';
+import { BaseRepositoryParams } from '../types/repository-params.type';
 import { ApiError } from '../utils/api-error';
 import { AuthorizationRepository } from './pending-authorization.repository';
 
 export type PendingModuleItemsProps = {
   moduleName: string;
-  page: number;
-  rows: number;
   userId: number;
   userEmployeeId: number;
-  canManageEmployees: boolean;
   isUserAdmin: boolean;
   userIsSupervisor: boolean;
-  isHr: boolean;
+  exemptHrItems: boolean;
   usersPermissions: string[];
 };
 
@@ -75,8 +74,8 @@ export class AuthorizationService {
     const authorizedModules = userPermissions
       .filter((perm) => perm.startsWith('APPROVE_'))
       .map((perm) => perm.replace('APPROVE_', ''))
-      .filter((module) => !['USERS', 'JOB_ROLES', 'DEPARTMENTS', 'COMPANIES'].includes(module));
-    if (isUserAdmin) authorizedModules.push('USERS', 'JOB ROLES', 'DEPARTMENTS', 'COMPANIES');
+      .filter((module) => !userAdminModules.includes(module));
+    if (isUserAdmin) authorizedModules.push(...userAdminModules);
 
     // If the user is a supervisor, add leaves module
     const supervisorSearch = userEmployeeId
@@ -96,12 +95,12 @@ export class AuthorizationService {
       return { total: 0, breakdown: {} };
     }
 
-    const results = await AuthorizationRepository.getCountsByModules(
-      authorizedModules,
-      userId,
-      userEmployeeId,
-      userPermissions.includes('APPROVE_TRAINING_REQUESTS'),
-    );
+    const trainingScope = {
+      supervisorEmployeeId: supervisorSearch?.count ? userEmployeeId : undefined,
+      includeHrApprovals: userPermissions.includes('APPROVE_TRAINING_REQUESTS'),
+    };
+
+    const results = await AuthorizationRepository.getCountsByModules(authorizedModules, userId, userEmployeeId, trainingScope);
 
     const breakdown: Record<string, number> = {};
     let total = 0;
@@ -156,13 +155,28 @@ export class AuthorizationService {
       throw ApiError.forbidden('Only employees can review these requests');
     }
 
-    if (['TRAINING REQUESTS', 'LEAVES'].includes(moduleName) && userIsSupervisor) {
+    let exemptHrItems = true;
+    if (moduleName === 'LEAVES') {
+      exemptHrItems = !usersPermissions?.includes('APPROVE_EMPLOYEES');
+    }
+
+    if (moduleName === 'TRAINING REQUESTS') {
+      exemptHrItems = !usersPermissions?.includes('APPROVE_TRAINING_REQUESTS');
+    }
+
+    const trainingScope = {
+      supervisorEmployeeId: userIsSupervisor ? userEmployeeId : undefined,
+      includeHrApprovals: usersPermissions.includes('APPROVE_TRAINING_REQUESTS'),
+    };
+
+    const supervisorsCanAccess = ['TRAINING REQUESTS', 'LEAVES'].includes(moduleName);
+    if (supervisorsCanAccess && userIsSupervisor) {
       usersPermissions.push('APPROVE_TRAINING_REQUESTS');
       usersPermissions.push('APPROVE_LEAVES');
     }
 
-    if (!isAdminModule) {
-      this.hasModuleApprovalPermission({ moduleName, usersPermissions });
+    if (!isAdminModule && !this.hasModuleApprovalPermission({ moduleName, usersPermissions })) {
+      throw ApiError.forbidden(`You do not have permission to approve ${moduleName}.`);
     }
 
     const result = await AuthorizationRepository.getPendingByModule({
@@ -170,9 +184,9 @@ export class AuthorizationService {
       page,
       rows,
       userEmployeeId,
-      canManageEmployees,
       userId,
-      isHr,
+      exemptHrItems,
+      trainingScope,
     });
 
     if (!result) {
@@ -196,13 +210,11 @@ export class AuthorizationService {
   }: {
     moduleName: string;
     usersPermissions: string[];
-  }) => {
+  }): boolean => {
     const requiredPermission = `APPROVE_${moduleName.split(' ').join('_').toUpperCase()}`;
 
     const hasPermission = usersPermissions.includes(requiredPermission);
 
-    if (!hasPermission) {
-      throw ApiError.forbidden(`You do not have permission to approve ${moduleName}.`);
-    }
+    return hasPermission;
   };
 }

@@ -19,16 +19,20 @@ import { TrainingRequest } from '../features/training/training-request.model';
 import { UserChangeRequest } from '../features/users/user-change-request.model';
 import { User } from '../features/users/user.model';
 import { PendingModuleItemsProps } from './pending-authorization.service';
+import { BaseRepositoryParams } from '../types/repository-params.type';
 
-class TrainingAuthorizationScope {
-  static where(userEmployeeId: number, isHr: boolean) {
-    const supervisorRequests = userEmployeeId
-      ? [{ status: 'PENDING_SUPERVISOR_APPROVAL', '$employee.supervisor_id$': userEmployeeId }]
-      : [];
-    const finalApprovals = isHr ? [{ status: 'PENDING_HR_APPROVAL' }] : [];
-    return { [Op.or]: [...supervisorRequests, ...finalApprovals] };
-  }
-}
+type TrainingAuthorizationScope = {
+  supervisorEmployeeId?: number;
+  includeHrApprovals: boolean;
+};
+
+const authorizationScope = ({ supervisorEmployeeId, includeHrApprovals }: TrainingAuthorizationScope) => {
+  const supervisorPendingItems = supervisorEmployeeId
+    ? [{ status: 'PENDING_SUPERVISOR_APPROVAL', '$employee.supervisor_id$': supervisorEmployeeId }]
+    : [];
+  const hrPendingItems = includeHrApprovals ? [{ status: 'PENDING_HR_APPROVAL' }] : [];
+  return { [Op.or]: [...supervisorPendingItems, ...hrPendingItems] };
+};
 
 export class AuthorizationRepository {
   static readonly getPendingLoans = async (limit: number) => {
@@ -90,7 +94,7 @@ export class AuthorizationRepository {
     modules: string[],
     userId: number,
     userEmployeeId: number,
-    canApproveTraining = false,
+    trainingScope: TrainingAuthorizationScope = { includeHrApprovals: false },
   ) => {
     const tasks: Promise<{ key: string; count: number }>[] = [];
 
@@ -197,7 +201,7 @@ export class AuthorizationRepository {
     if (modules.includes('TRAINING_REQUESTS')) {
       tasks.push(
         TrainingRequest.count({
-          where: TrainingAuthorizationScope.where(userEmployeeId, canApproveTraining),
+          where: authorizationScope(trainingScope),
           include: [{ model: Employee, as: 'employee', attributes: [] }],
         }).then((c) => ({
           key: 'training requests',
@@ -213,11 +217,15 @@ export class AuthorizationRepository {
     moduleName,
     page,
     rows,
-    canManageEmployees,
     userEmployeeId,
     userId,
-    isHr,
-  }: Omit<PendingModuleItemsProps, 'usersPermissions' | 'userIsSupervisor' | 'isUserAdmin'> & { isHr: boolean }) => {
+    exemptHrItems,
+    trainingScope = { includeHrApprovals: false },
+  }: BaseRepositoryParams &
+    Omit<PendingModuleItemsProps, 'usersPermissions' | 'userIsSupervisor' | 'isUserAdmin'> & {
+      exemptHrItems: boolean;
+      trainingScope?: TrainingAuthorizationScope;
+    }) => {
     const offset = (page - 1) * rows;
 
     switch (moduleName.toUpperCase()) {
@@ -295,7 +303,7 @@ export class AuthorizationRepository {
         });
       case 'TRAINING REQUESTS':
         return TrainingRequest.findAndCountAll({
-          where: TrainingAuthorizationScope.where(userEmployeeId, isHr),
+          where: authorizationScope(trainingScope),
           limit: rows,
           offset: offset,
           include: [
@@ -334,7 +342,7 @@ export class AuthorizationRepository {
               model: Employee,
               as: 'employee',
               attributes: ['id', 'firstName', 'lastName'],
-              where: canManageEmployees ? undefined : { supervisorId: userEmployeeId },
+              where: exemptHrItems ? { supervisorId: userEmployeeId } : undefined,
               required: true,
             },
           ],
