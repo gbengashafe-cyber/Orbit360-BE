@@ -35,6 +35,17 @@ const authorizationScope = ({ supervisorEmployeeId, includeHrApprovals }: Traini
 };
 
 export class AuthorizationRepository {
+  private static pendingPayrollScope(userId: number) {
+    return { status: 'PENDING_APPROVAL', createdBy: { [Op.ne]: userId } };
+  }
+
+  private static pendingExitScope(userEmployeeId?: number) {
+    return {
+      finalApprovalStatus: 'cleared',
+      ...(userEmployeeId ? { employeeId: { [Op.ne]: userEmployeeId } } : {}),
+    };
+  }
+
   static readonly getPendingLoans = async (limit: number) => {
     return Loan.findAll({
       where: { status: 'PENDING_APPROVAL' },
@@ -143,7 +154,7 @@ export class AuthorizationRepository {
     }
     if (modules.includes('PAYROLLS')) {
       tasks.push(
-        PayrollBatch.count({ where: { status: 'PENDING_APPROVAL', createdBy: { [Op.ne]: userId } } }).then((c) => ({
+        PayrollBatch.count({ where: AuthorizationRepository.pendingPayrollScope(userId) }).then((c) => ({
           key: 'payrolls',
           count: c,
         })),
@@ -162,7 +173,7 @@ export class AuthorizationRepository {
     }
     if (modules.includes('EXITS')) {
       tasks.push(
-        Exit.count({ where: { finalApprovalStatus: 'cleared', employeeId: { [Op.ne]: userEmployeeId } } }).then((c) => ({
+        Exit.count({ where: AuthorizationRepository.pendingExitScope(userEmployeeId) }).then((c) => ({
           key: 'exits',
           count: c,
         })),
@@ -287,7 +298,7 @@ export class AuthorizationRepository {
         });
       case 'PAYROLLS':
         return PayrollBatch.findAndCountAll({
-          where: { status: 'PENDING_APPROVAL' },
+          where: AuthorizationRepository.pendingPayrollScope(userId),
           limit: rows,
           offset: offset,
           include: [{ model: User, as: 'initiator', attributes: ['id', 'firstName', 'lastName'] }],
@@ -316,7 +327,7 @@ export class AuthorizationRepository {
         });
       case 'EXITS':
         return Exit.findAndCountAll({
-          where: { finalApprovalStatus: 'cleared' },
+          where: AuthorizationRepository.pendingExitScope(userEmployeeId),
           limit: rows,
           offset: offset,
           include: [
