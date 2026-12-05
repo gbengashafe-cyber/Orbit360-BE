@@ -67,7 +67,7 @@ const validateAuthToken = async (req: Request, res: Response, next: NextFunction
   const elevatedPermissions = getElevatedPermissions(user.profileType, user.permissionSet);
   const permissions = [...new Set([...jobRolePermissions, ...elevatedPermissions])];
 
-  const isUserAdmin = req.user?.profileType === 'ADMIN' && req.user?.permissionSet === 'USER_ADMIN';
+  const isUserAdmin = user.profileType === 'ADMIN' && String(user.permissionSet) === 'USER_ADMIN';
 
   req.user = { ...user, permissions, isSupervisor: !!isSupervisorSearchResult?.rows[0], isUserAdmin: !!isUserAdmin };
 

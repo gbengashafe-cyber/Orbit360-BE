@@ -44,3 +44,21 @@ test('a refresh token from an earlier access version is rejected', async () => {
   TokenUtil.decodeToken = () => ({ sub: '3', ctx: AuthUtil.hashUserContext(fingerprint), rid: 'token-id', ver: 1 });
   await assert.rejects(AuthController.refreshToken(req, {}), { code: 401 });
 });
+
+
+test('user administrator access is determined from the authenticated account', async () => {
+  const fingerprint = 'test-fingerprint';
+  TokenUtil.decodeToken = () => ({ sub: '3', ctx: AuthUtil.hashUserContext(fingerprint), ver: 2 });
+  for (const [profileType, permissionSet, expected] of [
+    ['ADMIN', 'USER_ADMIN', true],
+    ['ADMIN', 'AUDIT', false],
+    ['EMPLOYEE', null, false],
+  ]) {
+    userRepository.readById = async () => ({ id: 3, status: 'ACTIVE', accessVersion: 2, employeeId: null, profileType, permissionSet });
+    const req = { headers: { authorization: 'Bearer token' }, cookies: { [TOKEN_FINGERPRINT_COOKIE_NAME]: fingerprint } };
+    let called = false;
+    await validateAuthToken(req, {}, () => { called = true; });
+    assert.equal(called, true);
+    assert.equal(req.user.isUserAdmin, expected, `${profileType}/${permissionSet}`);
+  }
+});
