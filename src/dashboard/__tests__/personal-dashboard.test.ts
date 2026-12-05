@@ -19,6 +19,16 @@ describe('personal dashboard', () => {
   it('returns no profile when the account has no exact employee match', async () => {
     mock.method(Employee, 'findOne', async (options: any) => {
       assert.deepEqual(options.where, { email: 'missing@example.invalid' });
+      assert.deepEqual(options.attributes, ['id', 'firstName', 'lastName', 'staffId', 'status']);
+      assert.deepEqual(
+        options.include.map((include: any) => [include.as, include.attributes]),
+        [
+          ['jobRole', ['title']],
+          ['department', ['name']],
+          ['company', ['name']],
+          ['supervisor', ['firstName', 'lastName', 'staffId']],
+        ],
+      );
       return null;
     });
     assert.deepEqual(await getPersonalDashboard('missing@example.invalid'), { employee: null });

@@ -26,6 +26,7 @@ export async function getPersonalDashboard(email: string) {
       { model: JobRole, as: 'jobRole', attributes: ['title'] },
       { model: Department, as: 'department', attributes: ['name'] },
       { model: Company, as: 'company', attributes: ['name'] },
+      { model: Employee, as: 'supervisor', attributes: ['firstName', 'lastName', 'staffId'] },
     ],
     logging: false,
   });

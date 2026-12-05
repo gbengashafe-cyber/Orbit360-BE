@@ -1,5 +1,7 @@
 # ORBIT 360 project backlog
 
+**Employee Dashboard closeout (5 Dec 2026):** development is complete for the approved scope, and Amelia has accepted the existing implementation following her visual and product-owner review. Existing automated and live verification remains authoritative; this acceptance does not claim that Amelia independently repeated every recorded scenario. Evidence: [employee dashboard specification](EMPLOYEE-DASHBOARD-UX.md).
+
 **Staff Movement closeout (4 Dec 2026):** the product owner has accepted the restored Revision 6 workflow and user experience. Staff Movement development is complete for the approved scope. Existing automated and live evidence remains authoritative; final acceptance was a product review, not a repeat of every recorded scenario. Production deployment, organization data, statutory decisions and the documented limitations below remain separate. Evidence: [Revision 6](STAFF-MOVEMENT-REVISION-6.md), [revision plan](STAFF-MOVEMENT-REVISION-PLAN.md) and [handover](STAFF-MOVEMENT-CODEX-HANDOVER.md).
 
 Canonical backlog for both repositories. Evidence is a source-code/documentation review, not proof of end-to-end operation. Update status, tasks, dependencies, blockers, decisions and verification as work proceeds. Do not mark a feature complete without appropriate verification. Read the relevant feature specification before planning; where none exists, identify the missing specification and obtain decisions before implementing.
@@ -12,7 +14,7 @@ Full regression is tracked in [FULL-REGRESSION-TEST-PLAN.md](FULL-REGRESSION-TES
 
 Both repositories remain on `amelia/phase-2`; this ownership reconciliation does not rename or create branches. There is no separate Phase 2 feature-development assignment for Amelia.
 
-**Amelia:** Staff Movement (completed and product-owner accepted), Notification Center (completed for approved scope), Design System foundation (completed), Employee Dashboard final acceptance, existing functional bug fixes, cross-module UI/UX consistency, navigation and responsive improvements, and product acceptance/integration oversight.
+**Amelia:** Staff Movement (completed and product-owner accepted), Notification Center (completed for approved scope), Design System foundation (completed), Employee Dashboard (development-complete and product-owner accepted), HR Analytics Dashboard enhancement (next task), existing functional bug fixes, cross-module UI/UX consistency, navigation and responsive improvements, and product acceptance/integration oversight.
 
 **Gbenga:** Disciplinary Action, KPI Management, Performance Management and Appraisals. The urgent Performance authentication and record-level authorization findings remain assigned to Gbenga and must not be remediated through Amelia's implementation scope.
 
@@ -31,7 +33,8 @@ Both repositories remain on `amelia/phase-2`; this ownership reconciliation does
 ### UI/UX improvements
 
 - [ ] Amelia: complete cross-module consistency, navigation and responsive improvements using the approved Design System.
-- [ ] Complete Employee Dashboard browser, responsive and accessibility acceptance; implementation itself remains complete.
+- [x] Complete Employee Dashboard development and product-owner acceptance; Amelia's visual/product review relies on the recorded technical evidence and did not independently repeat every automated or live scenario.
+- [ ] Amelia: enhance the HR Analytics Dashboard as the next task, preserving its organization-wide purpose and obtaining any new product decisions before expanding scope.
 
 ### Parallel developer completion
 
@@ -69,15 +72,15 @@ Implemented: central registry, service and recipient resolution; owner-facing le
 
 ## Employee dashboard
 
-**Status:** Implemented; browser/responsive acceptance remains. **Owner:** Amelia. **Priority:** High verification follow-up. **Dependencies:** deployed owner-scoped APIs and notification feed. **Documentation:** frontend `src/pages/employee-portal/dashboard/PersonalDashboard.jsx`, `DESIGN.md`; [employee dashboard specification](EMPLOYEE-DASHBOARD-UX.md); [NOTIFICATIONS.md](NOTIFICATIONS.md).
+**Status:** Completed for the approved scope on 5 Dec 2026; development-complete and product-owner accepted. **Owner:** Amelia. **Priority:** Closeout. **Dependencies:** deployed owner-scoped APIs and notification feed. **Documentation:** frontend `src/pages/employee-portal/dashboard/PersonalDashboard.jsx`, `tests/employee-dashboard.live.mjs`, `DESIGN.md`; [employee dashboard specification](EMPLOYEE-DASHBOARD-UX.md); [NOTIFICATIONS.md](NOTIFICATIONS.md).
 
-Implemented: personal dashboard summary endpoint, owner-scoped request counts and recent requests, annual leave balance, active loans, latest approved payslip, personal profile, quick actions and existing notification feed. Focused tests, local database query and full backend rerun passed; browser and responsive acceptance remain outstanding. An earlier backend run had a non-reproduced dashboard test-file process failure. See [employee dashboard specification](EMPLOYEE-DASHBOARD-UX.md).
+Implemented: personal dashboard summary endpoint, owner-scoped request counts and recent requests, annual leave balance, active loans, latest approved payslip, personal profile, designation, department, SBU, reporting manager, quick actions and existing notification feed. Final verification passed the real UI/API/MySQL role and isolation matrix, live status refresh, all quick actions, 1440/1024/768/390/320 layouts, keyboard focus and separately identified error/retry fault injection. Backend passed 221/221 tests and TypeScript; frontend build and targeted dashboard/live-script lint passed. Desktop and mobile evidence and retained manual accounts are recorded in the [employee dashboard specification](EMPLOYEE-DASHBOARD-UX.md).
 
 - [x] Define and implement owner-only activity summaries and consolidated My Requests using the authenticated personal-dashboard endpoint.
 - [x] Add approved quick actions, recent notifications and relevant personal employment information.
-- [ ] Verify loading, empty, error, access control and responsive states; exclude company-wide HR analytics and other employees' private information.
+- [x] Verify loading, empty, error/retry, access control, account switching and responsive states; company-wide HR analytics and other employees' private information remain excluded.
 
-**Product decisions:** which activities, request statuses, counts, actions, personal fields and notification limits provide value; no inferred policy.
+**Product-owner acceptance:** Amelia accepted the existing implementation after completing her visual and product-owner review on 5 Dec 2026. The acceptance relies on the recorded technical evidence and does not represent an independent repetition of all automated or live scenarios. No outstanding Employee Dashboard product decision was inferred or introduced during development acceptance.
 
 ## KPI management
 
@@ -243,7 +246,7 @@ Implemented: tokens, shared patterns and documented designer sign-off. Sign-off 
 
 1. Gbenga: remediate the Performance route authentication and record-authorization exposure before release. Leave authorization remediation is complete.
 2. Verify required migrations, role grants, HR scopes and onboarding permission deployment in each non-local environment.
-3. Complete Employee Dashboard browser/responsive/accessibility acceptance and the specific loan follow-up browser checks.
+3. Amelia: enhance the HR Analytics Dashboard as the next task; verify the specific loan follow-up browser checks separately.
 4. Resolve Staff Movement production data, legal/statutory and confidential-document prerequisites without reopening the accepted workflow.
 5. Other developers: continue Recruitment and User Management completion as their policy decisions are resolved.
 6. Gbenga: continue KPI, Performance/Appraisal and Disciplinary Action only after their specifications and security dependencies are approved.
