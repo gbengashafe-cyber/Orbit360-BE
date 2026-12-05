@@ -35,6 +35,7 @@ test('leave decisions use the real sign-in, access token and supervisor checks',
   const { User } = require('../../src/features/users/user.model');
   const { RefreshToken } = require('../../src/features/authentication/refresh-token.model');
   const { Leave } = require('../../src/features/leave/leave.model');
+  const { Employee } = require('../../src/features/employee/employee.model');
   const { AuditLog } = require('../../src/audit-log/audit-log.model');
   let server;
   try {
@@ -52,6 +53,14 @@ test('leave decisions use the real sign-in, access token and supervisor checks',
     await db.query(
       "INSERT INTO employees VALUES (1,'Sam','Supervisor','S1','supervisor@example.test',NULL,1,1,1,'ACTIVE',NULL),(2,'Ada','Employee','S2','ada@example.test',1,1,1,1,'ACTIVE',NULL),(3,'Other','Employee','S3','other@example.test',NULL,1,1,1,'ACTIVE',NULL)",
     );
+    // The sign-in middleware loads employee attributes when checking whether the user supervises anyone.
+    const employeeColumns = await db.getQueryInterface().describeTable('employees');
+    for (const attribute of Object.values(Employee.getAttributes())) {
+      const column = attribute.field || attribute.fieldName;
+      if (!employeeColumns[column]) {
+        await db.getQueryInterface().addColumn('employees', column, { type: Sequelize.TEXT, allowNull: true });
+      }
+    }
     await User.sync();
     await RefreshToken.sync();
     await AuditLog.sync();
@@ -84,7 +93,7 @@ test('leave decisions use the real sign-in, access token and supervisor checks',
         startDate: new Date('2026-12-07'),
         endDate: new Date('2026-12-08'),
         type: 'annual',
-        status: 'pending',
+        status: 'PENDING_APPROVAL',
         reason: 'Leave',
       });
     const rejectedLeave = await createLeave();
@@ -126,7 +135,8 @@ test('leave decisions use the real sign-in, access token and supervisor checks',
     const other = await signIn('other@example.test');
     const decide = (id, action, headers, comment) =>
       fetch(`${base}/leaves/${id}/${action}`, { method: 'POST', headers, body: JSON.stringify({ comment }) });
-    assert.equal((await decide(rejectedLeave.id, 'rejection', supervisor, ' ')).status, 400);
+    const blankRejection = await decide(rejectedLeave.id, 'rejection', supervisor, ' ');
+    assert.equal(blankRejection.status, 400, await blankRejection.text());
     assert.equal((await decide(rejectedLeave.id, 'rejection', other, 'Reason')).status, 403);
     assert.equal((await decide(rejectedLeave.id, 'rejection', supervisor, 'Not approved')).status, 200);
     assert.equal((await rejectedLeave.reload()).reviewerComment, 'Not approved');

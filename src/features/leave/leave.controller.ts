@@ -68,7 +68,7 @@ export class LeaveController {
         alternative_email,
         supporting_documents: documents.supporting.length ? JSON.stringify(documents.supporting) : null,
         handover_documents: documents.handover.length ? JSON.stringify(documents.handover) : null,
-        status: 'pending',
+        status: 'PENDING_APPROVAL',
       });
     } catch (error) {
       await leaveDocumentService.remove([...documents.supporting, ...documents.handover]);

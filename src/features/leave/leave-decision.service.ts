@@ -31,7 +31,7 @@ export class LeaveDecisionService {
       throw ApiError.notFound('Leave request not found');
     }
 
-    if (leave.status !== 'pending') {
+    if (leave.status !== 'PENDING_APPROVAL') {
       throw ApiError.badRequest('Leave request has already been processed');
     }
 

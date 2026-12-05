@@ -91,7 +91,7 @@ test('leave routes enforce access and restricted projections against MySQL', { s
     await db.getQueryInterface().removeColumn('job_postings', 'reviewer_comment');
     await reviewNotesMigration.up(db.getQueryInterface(), Sequelize);
     await LeaveBalance.sync();
-    const makeLeave = (employeeId, status = 'pending') => ({
+    const makeLeave = (employeeId, status = 'PENDING_APPROVAL') => ({
       employeeId,
       startDate: new Date('2026-12-07'),
       endDate: new Date('2026-12-08'),

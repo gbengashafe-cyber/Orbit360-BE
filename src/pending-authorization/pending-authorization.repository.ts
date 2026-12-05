@@ -50,7 +50,7 @@ export class AuthorizationRepository {
 
   static readonly getPendingLeaves = async ({ limit, supervisorId }: { limit: number; supervisorId: number }) => {
     return Leave.findAll({
-      where: { status: 'pending' },
+      where: { status: 'PENDING_APPROVAL' },
       include: [
         { model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName'], where: { supervisorId }, required: true },
       ],
@@ -71,7 +71,7 @@ export class AuthorizationRepository {
   static readonly getPendingCounts = async () => {
     return Promise.all([
       Loan.count({ where: { status: 'PENDING_APPROVAL' } }),
-      Leave.count({ where: { status: 'pending' } }),
+      Leave.count({ where: { status: 'PENDING_APPROVAL' } }),
       Employee.count({ where: { status: 'pending_approval' } }),
     ]);
   };
@@ -152,7 +152,7 @@ export class AuthorizationRepository {
     if (modules.includes('LEAVES')) {
       tasks.push(
         Leave.count({
-          where: { status: 'pending', employeeId: { [Op.ne]: userEmployeeId } },
+          where: { status: 'PENDING_APPROVAL', employeeId: { [Op.ne]: userEmployeeId } },
           include: [{ model: Employee, as: 'employee', attributes: [], where: { supervisorId: userEmployeeId }, required: true }],
         }).then((c) => ({
           key: 'leaves',
@@ -334,7 +334,7 @@ export class AuthorizationRepository {
         });
       case 'LEAVES': {
         return Leave.findAndCountAll({
-          where: { status: 'pending', ...(userEmployeeId ? { employeeId: { [Op.ne]: userEmployeeId } } : {}) },
+          where: { status: 'PENDING_APPROVAL', ...(userEmployeeId ? { employeeId: { [Op.ne]: userEmployeeId } } : {}) },
           limit: rows,
           offset: offset,
           include: [

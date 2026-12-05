@@ -47,7 +47,7 @@ export class DashboardRepository {
         [
           fn(
             'SUM',
-            literal(`CASE WHEN \`Leave\`.\`status\` = 'pending' AND \`Leave\`.\`start_date\` BETWEEN :startDate AND :endDate
+            literal(`CASE WHEN \`Leave\`.\`status\` = 'PENDING_APPROVAL' AND \`Leave\`.\`start_date\` BETWEEN :startDate AND :endDate
               THEN 1 ELSE 0 END`),
           ),
           'pendingRequests',
