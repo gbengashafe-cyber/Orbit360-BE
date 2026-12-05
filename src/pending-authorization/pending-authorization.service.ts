@@ -135,18 +135,17 @@ export class AuthorizationService {
   };
 
   static readonly getPendingModuleItems = async ({
-    moduleName,
-    page,
-    rows,
+    moduleName: requestedModuleName,
     userId,
     userEmployeeId,
-    canManageEmployees,
     isUserAdmin,
     usersPermissions,
     userIsSupervisor,
-    isHr,
-  }: PendingModuleItemsProps) => {
-    const isAdminModule = ['USERS', 'JOB ROLES', 'DEPARTMENTS', 'COMPANIES'].includes(moduleName.toUpperCase());
+    page,
+    rows,
+  }: BaseRepositoryParams & Omit<PendingModuleItemsProps, 'exemptHrItems'>) => {
+    const moduleName = requestedModuleName.toUpperCase();
+    const isAdminModule = userAdminModules.includes(moduleName);
     if (isAdminModule && !isUserAdmin) {
       throw ApiError.forbidden('Only user administrators can review these requests');
     }
