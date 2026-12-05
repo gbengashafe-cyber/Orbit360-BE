@@ -44,7 +44,7 @@ export class LeaveDecisionService {
 
     if (employeeRecord?.supervisorId !== supervisorEmployeeId) {
       throw ApiError.forbidden(
-        'You are no authorised to approve leave for this employee. Kindly contact the employee to approve.',
+        "You are not authorised to approve leave for this employee. Kindly contact the employee's supervisor to approve.",
       );
     }
     const isRejected = action.toLowerCase() === 'rejected';
