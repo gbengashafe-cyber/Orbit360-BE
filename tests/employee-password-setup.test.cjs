@@ -25,6 +25,7 @@ const { passwordSetupService } = require('../src/features/authentication/passwor
 const { MailUtil } = require('../src/utils/mail.util');
 const { env } = require('../src/config/env');
 const { jobRoleAssignmentService } = require('../src/features/job-role/job-role-assignment.provider');
+const { NotificationService } = require('../src/features/notifications/notification.service');
 
 const transaction = { LOCK: { UPDATE: 'UPDATE' } };
 let committed;
@@ -36,6 +37,8 @@ function setup(shouldCreateUser) {
   committed = false; created = undefined; issued = undefined; delivered = undefined; welcome = undefined;
   db.transaction = async (callback) => { const result = await callback(transaction); committed = true; return result; };
   EmployeeChangeRequest.findByPk = async () => ({ status: 'PENDING_APPROVAL', requestedBy: 1, employeeId: 10, actionType: 'CREATE', update: async () => {} });
+  EmployeeChangeRequest.update = async () => [1];
+  NotificationService.notifyAfterCommit = () => {};
   EmployeeDraft.findOne = async () => ({ email: 'employee@example.test', get: () => ({ email: 'employee@example.test', firstName: 'Test', lastName: 'Person' }) });
   Employee.update = async () => {};
   Employee.findByPk = async () => ({ id: 10, email: 'employee@example.test', firstName: 'Test', lastName: 'Person', shouldCreateUser });

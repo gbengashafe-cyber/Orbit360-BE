@@ -2,6 +2,7 @@ import { db } from '../../db';
 import { ApiError } from '../../utils/api-error';
 import { ApprovalUtil } from '../../utils/approval.util';
 import { Employee } from '../employee/employee.model';
+import { NotificationService } from '../notifications/notification.service';
 import { Leave } from './leave.model';
 
 export class LeaveDecisionService {
@@ -16,11 +17,13 @@ export class LeaveDecisionService {
     action,
     comment,
     supervisorEmployeeId,
+    actorUserId,
   }: {
     id: string;
     action: string;
     comment: string | null | undefined;
     supervisorEmployeeId: number | undefined;
+    actorUserId?: number;
   }) {
     if (!['approved', 'rejected'].includes(action.toLowerCase())) {
       throw ApiError.badRequest('Invalid action. Must be "approved" or "rejected"');
@@ -35,7 +38,9 @@ export class LeaveDecisionService {
       throw ApiError.badRequest('Leave request has already been processed');
     }
 
-    const employeeRecord = await this.employeeModel.findByPk(leave.employeeId, { attributes: ['id', 'supervisorId'] });
+    const employeeRecord = await this.employeeModel.findByPk(leave.employeeId, {
+      attributes: ['id', 'supervisorId', 'firstName', 'lastName'],
+    });
 
     if (employeeRecord?.supervisorId !== supervisorEmployeeId) {
       throw ApiError.forbidden(
@@ -52,9 +57,29 @@ export class LeaveDecisionService {
     if (isRejected) updateData.rejection_reason = reviewerComment;
 
     await this.database.transaction(async (transaction) => {
-      await leave.update(updateData, { transaction });
+      const [updated] = await this.leaveModel.update(updateData, {
+        where: { id: leave.id, status: 'PENDING_APPROVAL' },
+        transaction,
+      });
+      if (updated !== 1) throw ApiError.conflict('Leave request has already been processed');
       if (action.toLowerCase() === 'approved') {
         await this.employeeModel.update({ status: 'ON_LEAVE' }, { where: { id: leave.employeeId }, transaction });
+      }
+      NotificationService.notifyAfterCommit(transaction, isRejected ? 'LEAVE_REJECTED' : 'LEAVE_APPROVED', {
+        leaveId: leave.id,
+        requesterEmployeeId: leave.employeeId,
+        submittedAt: leave.createdAt,
+        actorUserId,
+      });
+      if (!isRejected && leave.covering_employee_id) {
+        NotificationService.notifyAfterCommit(transaction, 'RELIEVER_ASSIGNED', {
+          leaveId: leave.id,
+          relieverEmployeeId: leave.covering_employee_id,
+          onLeaveEmployeeName: `${employeeRecord?.firstName ?? ''} ${employeeRecord?.lastName ?? ''}`.trim(),
+          startDate: leave.startDate,
+          endDate: leave.endDate,
+          actorUserId,
+        });
       }
     });
 

@@ -1,3 +1,4 @@
+import { NotificationService } from '../notifications/notification.service';
 import { NextFunction, Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error';
 import { ApprovalUtil } from '../../utils/approval.util';
@@ -75,6 +76,7 @@ export class JobPostingController {
       created_by: req.user?.id,
     });
 
+    await NotificationService.notify('RECRUITMENT_AUTHORIZATION', { recordId: posting.id, userId: posting.created_by });
     res
       .status(201)
       .json(
@@ -125,12 +127,17 @@ export class JobPostingController {
         throw ApiError.badRequest(`Job posting cannot be approved when status is '${posting.status}'`);
       }
 
-      await posting.update({
+      const changes = {
         status: 'ACTIVE',
         approved_by: req.user?.id,
         approved_date: new Date(),
         reviewerComment: ApprovalUtil.parseComment(req.body, 'APPROVED'),
-      });
+      } as const;
+      const [updated] = await JobPosting.update(changes, { where: { id, status: 'PENDING_APPROVAL' } });
+      if (!updated) throw ApiError.conflict('Job posting already processed.');
+      posting.set(changes);
+      if (posting.created_by)
+        await NotificationService.notify('RECRUITMENT_APPROVED', { recordId: posting.id, userId: posting.created_by });
 
       res.json(ApiResponse({ data: posting, message: `Job posting '${posting.title}' approved and is now active` }));
     } catch (error) {
@@ -150,7 +157,16 @@ export class JobPostingController {
       }
 
       const reviewerComment = ApprovalUtil.parseComment(req.body, 'REJECTED');
-      await posting.update({ status: 'REJECTED', reviewerComment });
+      if (posting.status !== 'REJECTED') {
+        const [updated] = await JobPosting.update(
+          { status: 'REJECTED', reviewerComment },
+          { where: { id: posting.id, status: posting.status } },
+        );
+        if (!updated) throw ApiError.conflict('Job posting already processed.');
+        posting.set({ status: 'REJECTED', reviewerComment });
+        if (posting.created_by)
+          await NotificationService.notify('RECRUITMENT_REJECTED', { recordId: posting.id, userId: posting.created_by });
+      }
       res.json(ApiResponse({ data: posting, message: `Job posting '${posting.title}' rejected successfully` }));
     } catch (error) {
       logger.error(`Error rejecting job posting: ${error}`);

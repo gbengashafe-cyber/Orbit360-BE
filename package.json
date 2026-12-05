@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
-    "test": "node --test tests/*.test.cjs",
+    "test": "node --test tests/*.test.cjs && node -r ts-node/register/transpile-only --test --test-force-exit --test-concurrency=1 \"src/**/__tests__/*.test.ts\"",
     "lint": "eslint . --ext .ts",
     "lint:fix": "eslint . --ext .ts --fix",
     "format": "prettier --write .",
@@ -16,6 +16,9 @@
     "seed": "ts-node src/db/setup-seed-db.ts",
     "seed-dev": "ts-node src/db/setup-seed-db-dev.ts",
     "sync": "ts-node src/db/sync.ts",
+    "seed:staff-movement:dev": "ts-node src/db/seed-staff-movement-dev.ts",
+    "seed:staff-movement:fixtures": "ts-node src/db/seed-staff-movement-fixtures-dev.ts",
+    "seed:staff-movement:test-access": "ts-node src/db/grant-staff-movement-test-access-dev.ts",
     "seed:leave-balances": "ts-node src/db/seed-leave-balances.ts",
     "migrate:asset": "ts-node run-asset-migration.ts"
   },

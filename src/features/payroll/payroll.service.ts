@@ -1,3 +1,5 @@
+import { lockPayrollCompanies } from './payroll-transfer.guard';
+import { NotificationService } from '../notifications/notification.service';
 import config from 'config';
 import { CreationAttributes, Transaction } from 'sequelize';
 import { db } from '../../db';
@@ -99,6 +101,8 @@ export class PayrollService {
     }
 
     return await db.transaction(async (transaction) => {
+      // Serialize with SBU transfers before any read of employees (payroll-transfer.guard.ts).
+      await lockPayrollCompanies([companyId], transaction);
       if (existingPayroll && overwrite) {
         await LoanRepository.deleteRepaymentByPayPeriod({ payPeriod, companyId }, transaction);
         await PayrollRepository.deleteByPayPeriod({ payPeriod, companyId }, transaction);
@@ -129,7 +133,12 @@ export class PayrollService {
       );
 
       while (hasMore) {
-        const activeEmployees = await EmployeeRepository.activeEmployeesCompensation({ rows: CHUNK_SIZE, page, companyId });
+        const activeEmployees = await EmployeeRepository.activeEmployeesCompensation({
+          rows: CHUNK_SIZE,
+          page,
+          companyId,
+          payPeriod,
+        });
 
         if (page === 1 && activeEmployees.length === 0) {
           throw ApiError.badRequest('No active employee found. Kindly create employees and try again.');
@@ -155,6 +164,7 @@ export class PayrollService {
 
       await batch.update({ totalGross, totalNet, recordCount: payrollCounter }, { transaction });
 
+      NotificationService.notifyAfterCommit(transaction, 'PAYROLL_AUTHORIZATION', { recordId: batch.id, userId: makerId });
       return batch;
     });
   };
@@ -172,15 +182,17 @@ export class PayrollService {
     this.checkApproval(batch, checkerId);
 
     return await db.transaction(async (transaction) => {
-      await batch.update(
+      const [updated] = await PayrollBatch.update(
         {
           status: 'APPROVED',
           reviewedBy: checkerId,
           approvalDate: new Date(),
           approverNote,
         },
-        { transaction },
+        { where: { id, status: 'PENDING_APPROVAL' }, transaction },
       );
+      if (!updated) throw ApiError.conflict('Payroll batch already processed.');
+      NotificationService.notifyAfterCommit(transaction, 'PAYROLL_APPROVED', { recordId: id, userId: batch.createdBy });
       return Payroll.update({ status: 'APPROVED' }, { where: { batchId: batch.batchId }, transaction });
     });
   };
@@ -193,15 +205,17 @@ export class PayrollService {
     this.checkApproval(batch, checkerId);
 
     return await db.transaction(async (transaction) => {
-      await batch.update(
+      const [updated] = await PayrollBatch.update(
         {
           status: 'REJECTED',
           reviewedBy: checkerId,
           approvalDate: new Date(),
           approverNote,
         },
-        { transaction },
+        { where: { id, status: 'PENDING_APPROVAL' }, transaction },
       );
+      if (!updated) throw ApiError.conflict('Payroll batch already processed.');
+      NotificationService.notifyAfterCommit(transaction, 'PAYROLL_REJECTED', { recordId: id, userId: batch.createdBy });
       return Payroll.destroy({ where: { batchId: batch.batchId }, transaction });
     });
   };

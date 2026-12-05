@@ -1,6 +1,10 @@
 import { Op } from 'sequelize';
 import { CompanyChangeRequest } from '../features/company/company-change-request.model';
 import { Company } from '../features/company/company.model';
+import { Complaint } from '../features/complaints/complaint.model';
+import { ComplaintRepository } from '../features/complaints/complaint.repository';
+import { toReviewerView } from '../features/complaints/complaint.serializer';
+import { ComplaintService } from '../features/complaints/complaint.service';
 import { DepartmentChangeRequest } from '../features/department/department-change-request.model';
 import { Department } from '../features/department/department.model';
 import { EmployeeChangeRequest } from '../features/employee/employee-change-request.model';
@@ -220,6 +224,14 @@ export class AuthorizationRepository {
         })),
       );
     }
+    if (modules.includes('COMPLAINTS')) {
+      tasks.push(
+        Complaint.count({ where: ComplaintService.pendingApprovalWhere(userId, userEmployeeId), logging: false }).then((c) => ({
+          key: 'complaints',
+          count: c,
+        })),
+      );
+    }
 
     return Promise.all(tasks);
   };
@@ -395,6 +407,15 @@ export class AuthorizationRepository {
           ],
           order: [['createdAt', 'DESC']],
         });
+      }
+      case 'COMPLAINTS': {
+        // Rows go through the reviewer serializer so anonymous complaints never expose the employee.
+        const result = await ComplaintRepository.findForReviewers({
+          page,
+          rows,
+          where: ComplaintService.pendingApprovalWhere(userId, userEmployeeId),
+        });
+        return { count: result.count, rows: result.rows.map((complaint) => toReviewerView(complaint)) };
       }
 
       default:

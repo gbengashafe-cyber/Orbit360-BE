@@ -1,4 +1,10 @@
 export const PERMISSION_CATALOG = {
+  MANAGE_STAFF_MOVEMENT_CONFIGURATION: 'Manage staff movement configuration',
+  SUPERVISE_EMPLOYEES: 'Supervise employees',
+  REVIEW_STAFF_MOVEMENT: 'Review staff movement',
+  APPROVE_STAFF_MOVEMENT: 'Approve staff movement',
+  APPROVE_COMPLAINTS: 'Approve complaints',
+  MANAGE_COMPLAINTS: 'Manage complaints',
   APPROVE_JOB_POSTINGS: 'Approve job postings',
   APPROVE_DOCUMENT_DELETION: 'Approve HR document and folder deletion requests',
   APPROVE_EMPLOYEES: 'Approve employee changes',

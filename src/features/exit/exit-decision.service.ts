@@ -32,13 +32,17 @@ export class ExitDecisionService {
       throw ApiError.forbidden('You cannot approve or reject your own exit request');
     }
 
-    await exit.update({
-      status: action === 'approved' ? 'approved' : 'rejected',
-      finalApprovalStatus: action === 'approved' ? 'approved' : 'rejected',
-      finalApprovalDate: new Date(),
-      finalApprovalBy: String(checkerId || 'system'),
-      finalComments: reviewComment,
-    });
+    const [updated] = await this.exitModel.update(
+      {
+        status: action === 'approved' ? 'approved' : 'rejected',
+        finalApprovalStatus: action === 'approved' ? 'approved' : 'rejected',
+        finalApprovalDate: new Date(),
+        finalApprovalBy: String(checkerId || 'system'),
+        finalComments: reviewComment,
+      },
+      { where: { id: exit.id, status: exit.status, finalApprovalStatus: exit.finalApprovalStatus } },
+    );
+    if (updated !== 1) throw ApiError.conflict('Exit decision already changed');
 
     const updatedExit = await this.exitModel.findByPk(id, { include: [{ model: this.employeeModel, as: 'employee' }] });
 
@@ -72,13 +76,17 @@ export class ExitDecisionService {
       throw ApiError.notFound('Exit request not found');
     }
 
-    await exit.update({
-      finalApprovalStatus: action === 'approved' ? 'cleared' : 'rejected',
-      ...(action === 'rejected' ? { status: 'rejected' } : {}),
-      reviewerComment: reviewComment,
-      reviewerDate: new Date(),
-      reviewerId: checkerId,
-    });
+    const [updated] = await this.exitModel.update(
+      {
+        finalApprovalStatus: action === 'approved' ? 'cleared' : 'rejected',
+        ...(action === 'rejected' ? { status: 'rejected' } : {}),
+        reviewerComment: reviewComment,
+        reviewerDate: new Date(),
+        reviewerId: checkerId,
+      },
+      { where: { id: exit.id, status: exit.status, finalApprovalStatus: exit.finalApprovalStatus } },
+    );
+    if (updated !== 1) throw ApiError.conflict('Exit review already changed');
 
     const updatedExit = await this.exitModel.findByPk(id, { include: [{ model: this.employeeModel, as: 'employee' }] });
 

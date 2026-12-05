@@ -189,6 +189,8 @@ const setupSystemConfiguration = async () => {
       { permission: 'LIST_EMPLOYEES', jobRoleId: roles.hrOperations.id },
       { permission: 'LIST_PAYROLLS', jobRoleId: roles.hrOperations.id },
       { permission: 'LIST_TRAINING_REQUESTS', jobRoleId: roles.hrOperations.id },
+      { permission: 'MANAGE_COMPLAINTS', jobRoleId: roles.hrOperations.id },
+      { permission: 'REVIEW_STAFF_MOVEMENT', jobRoleId: roles.hrOperations.id },
 
       // HR Manager permissions
       { permission: 'APPROVE_LOANS', jobRoleId: roles.hrManager.id },
@@ -205,9 +207,15 @@ const setupSystemConfiguration = async () => {
       { permission: 'LIST_TRAINING_REQUESTS', jobRoleId: roles.hrManager.id },
       { permission: 'MANAGE_DOCUMENTS', jobRoleId: roles.hrManager.id },
       { permission: 'MANAGE_RECRUITMENT', jobRoleId: roles.hrManager.id },
+      { permission: 'APPROVE_COMPLAINTS', jobRoleId: roles.hrManager.id },
+      { permission: 'MANAGE_ONBOARDING', jobRoleId: roles.hrManager.id },
+      { permission: 'APPROVE_STAFF_MOVEMENT', jobRoleId: roles.hrManager.id },
 
       // MD permissions
       { permission: 'APPROVE_PAYROLL_OVERRIDE', jobRoleId: roles.md.id },
+
+      // Supervisor permissions (Staff Movement D21)
+      { permission: 'SUPERVISE_EMPLOYEES', jobRoleId: roles.employeeSupervisor.id },
     ],
     { ignoreDuplicates: true },
   );

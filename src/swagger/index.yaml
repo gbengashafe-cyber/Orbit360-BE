@@ -62,7 +62,8 @@ tags:
     description: Audit event metadata
   - name: User Management
     description: User access and maker-checker requests
-
+  - name: Notifications
+    description: The authenticated user's notification feed, unread counts and read state
 security:
   - bearerAuth: []
 
@@ -83,6 +84,43 @@ components:
         permissionSet: { type: string, enum: [USER_ADMIN, AUDIT], nullable: true }
         status: { type: string, enum: [ACTIVE, INACTIVE, LOCKED, PENDING_APPROVAL] }
 
+    SupervisorMovementForm:
+      type: object
+      additionalProperties: false
+      description: Supervisor-led transfer form (Revision 2). Every field is optional in a draft. Submission requires the destination SBU, a department of that SBU different from the current department, an active receiving supervisor in that department with one active login (not the employee, not the initiator, no circular reporting), an expected resumption date from today onward and a reason.
+      properties:
+        destinationCompanyId: { type: integer }
+        destinationDepartmentId: { type: integer }
+        receivingSupervisorId: { type: integer, description: Employee ID }
+        expectedResumptionDate: { type: string, format: date }
+        reason: { type: string, maxLength: 4000 }
+        additionalInformation: { type: string, maxLength: 4000 }
+    MovementForm:
+      type: object
+      additionalProperties: false
+      description: Partial assignment on drafts. Department and effective date are mandatory at submission. Submission also requires a position or designation, duration, reason, justification, compensation and replacement answers. Temporary movements require endDate. Executive direction requires directiveReference. Configured conditional stages require explicit answers for their flags.
+      properties:
+        departmentId: { type: integer }
+        positionId: { type: integer }
+        designationId: { type: integer }
+        managerId: { type: integer }
+        branchId: { type: integer }
+        locationId: { type: integer }
+        gradeId: { type: integer }
+        legalEntityId: { type: integer }
+        costCentreId: { type: integer }
+        replacementRequired: { type: boolean }
+        compensationImplication: { type: boolean }
+        gradeChange: { type: boolean }
+        legalEntityChange: { type: boolean }
+        policyException: { type: boolean }
+        reason: { type: string }
+        justification: { type: string }
+        directiveReference: { type: string }
+        duration: { type: string, enum: [PERMANENT, TEMPORARY] }
+        effectiveDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        documentIds: { type: array, maxItems: 20, items: { type: string, format: uuid } }
     ApiResponse:
       type: object
       properties:
@@ -768,6 +806,160 @@ components:
         rejectionReason:
           type: string
 
+    # ─── Notifications ──────────────────────────────────────────────────────
+    NotificationCategory:
+      type: string
+      enum: [LEAVE, LOAN, TRAINING, RELIEVER, COMPLAINT, GENERAL]
+      description: Notification category. The frontend may label COMPLAINT as "Complaints".
+
+    Notification:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 42
+        category:
+          $ref: '#/components/schemas/NotificationCategory'
+        eventType:
+          type: string
+          example: LEAVE_APPROVED
+        audience:
+          type: string
+          enum: [REQUESTER, RELIEVER, DIRECT, ACTOR_QUEUE, BROADCAST]
+          description: Who the notification is for, relative to the originating record.
+        title:
+          type: string
+          example: Leave approved
+        message:
+          type: string
+          example: Your leave request submitted on 02/12/2026 has been approved.
+        entityType:
+          type: string
+          nullable: true
+          enum: [leave, loan, training_request, complaint]
+          description: Type of the originating record, used by the client to build a link.
+        entityId:
+          type: string
+          nullable: true
+          example: '128'
+        metadata:
+          type: object
+          nullable: true
+          additionalProperties: true
+          description: Small, non-identifying context (statuses, ISO timestamps, complaint reference).
+          example: { status: APPROVED, submittedAt: '2026-12-02T09:15:00.000Z' }
+        isRead:
+          type: boolean
+        readAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    NotificationFeedPagination:
+      type: object
+      description: Keyset (cursor) pagination ordered by (createdAt, id).
+      properties:
+        rows:
+          type: integer
+          description: Page size used (default 20, max 50).
+          example: 20
+        sort:
+          type: string
+          enum: [asc, desc]
+        hasMore:
+          type: boolean
+          description: True when another page exists.
+        nextCursor:
+          type: string
+          nullable: true
+          description: Opaque cursor for the next page. Pass it back unchanged with the same filters and sort. Null on the last page.
+
+    NotificationFeedResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Notifications fetched successfully
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        pagination:
+          $ref: '#/components/schemas/NotificationFeedPagination'
+
+    NotificationResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Notification marked as read
+        data:
+          $ref: '#/components/schemas/Notification'
+
+    NotificationUnreadCountResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Unread notification count fetched successfully
+        data:
+          type: object
+          properties:
+            total:
+              type: integer
+              example: 3
+            byCategory:
+              type: object
+              description: Unread count for every category (zero when none).
+              properties:
+                LEAVE: { type: integer, example: 2 }
+                LOAN: { type: integer, example: 0 }
+                TRAINING: { type: integer, example: 1 }
+                RELIEVER: { type: integer, example: 0 }
+                COMPLAINT: { type: integer, example: 0 }
+                GENERAL: { type: integer, example: 0 }
+
+    NotificationReadAllResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Notifications marked as read
+        data:
+          type: object
+          properties:
+            updated:
+              type: integer
+              description: Number of notifications that changed from unread to read.
+              example: 5
+
+    NotificationErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+        data:
+          type: object
+          example: {}
+
 paths:
   /users:
     get:
@@ -892,6 +1084,237 @@ paths:
         '200':
           description: Request rejected
 
+  /staff-movement/requests/options:
+    get:
+      summary: Staff Movement capabilities, the supervisor's eligible direct reports and destination SBUs
+      description: "Supervisors receive their active direct reports (with current SBU, department and an active-movement flag) and the SBU list. HR users receive their explicit HR scope (D20). Callers with no Staff Movement capability receive 403."
+      responses:
+        '200': { description: "capabilities {initiate, hrOfficer, hrManager, configure}, hrScope, team, companies" }
+        '403': { description: No Staff Movement capability }
+  /staff-movement/requests/options/departments:
+    get:
+      summary: Departments of a destination SBU (supervisors only)
+      parameters:
+        - { in: query, name: companyId, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Departments belonging to the SBU }
+        '403': { description: Caller has no direct reports }
+        '404': { description: SBU not found }
+  /staff-movement/requests/options/receiving-supervisors:
+    get:
+      summary: Eligible receiving supervisors in a destination department (supervisors only)
+      description: "D21: active employees of the department with exactly one active login AND supervisory eligibility (job role holds SUPERVISE_EMPLOYEES, or at least one active direct report). Excludes the caller and the selected employee. Revalidated on save, submit, HR authorization, acceptance and completion."
+      parameters:
+        - { in: query, name: departmentId, required: true, schema: { type: integer } }
+        - { in: query, name: employeeId, description: "Selected direct report; must report to the caller", schema: { type: integer } }
+      responses:
+        '200': { description: "id, name, staffId" }
+        '403': { description: Caller has no direct reports or the employee is not their direct report }
+  /staff-movement/requests:
+    get:
+      summary: Role-scoped Staff Movement requests
+      description: "Rows are filtered by the same access rule as the detail endpoint. Employees never see their own movement (D9). HR needs the HR permission and an explicit scope covering every SBU the request touches (D20). Drafts are visible only to their initiating supervisor."
+      parameters:
+        - in: query
+          name: view
+          schema: { type: string, enum: [accessible, outgoing, initiated, drafts, incoming, assigned, history] }
+          description: "outgoing/initiated: submitted unfinished requests I started; drafts: my drafts (including stale ones I can only discard); incoming: handed off to me as receiving supervisor (awaiting acceptance or resumption); assigned: awaiting my HR authorization; history: terminal submitted requests"
+        - { in: query, name: status, schema: { type: string } }
+        - { in: query, name: search, description: "Reference, request ID or employee name", schema: { type: string } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1 } }
+        - { in: query, name: rows, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { description: Scoped rows and total }
+        '403': { description: No Staff Movement capability }
+    post:
+      summary: Create a supervisor-initiated movement draft and reserve the employee's active slot
+      description: "Only the employee's current supervisor (employees.supervisor_id) may initiate (D1). Legacy initiation paths are rejected with 400. No published workflow is required."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [employeeId]
+              properties:
+                employeeId: { type: integer }
+                path: { type: string, enum: [SUPERVISOR_TRANSFER] }
+                savedStep: { type: integer, minimum: 0, maximum: 3 }
+                form: { $ref: '#/components/schemas/SupervisorMovementForm' }
+      responses:
+        '201': { description: "id, status DRAFT, statusLabel, revision 1" }
+        '400': { description: Invalid destination or superseded path }
+        '403': { description: Caller is not the employee's current supervisor }
+        '409': { description: Active request already exists or employee is not eligible }
+  /staff-movement/requests/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: integer } }
+    get:
+      summary: Movement detail with role-scoped decisions and permitted actions
+      description: "Every authorized reader sees the persisted decision actor name and stage role. HR in scope additionally sees authorized comments and actor-identified audit history. The initiator sees the latest decline/return reason. Missing historical users return a null actor name rather than an inferred identity."
+      responses:
+        '200': { description: Authorized detail }
+        '403': { description: Initiator no longer supervises the employee (draft can only be discarded) }
+        '404': { description: Request unavailable to the caller }
+    patch:
+      summary: Save the draft or returned form (current supervisor only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision]
+              properties:
+                revision: { type: integer }
+                savedStep: { type: integer, minimum: 0, maximum: 3 }
+                form: { $ref: '#/components/schemas/SupervisorMovementForm' }
+      responses:
+        '200': { description: Updated revision }
+        '400': { description: Invalid destination }
+        '403': { description: Caller is no longer the current supervisor }
+        '409': { description: Stale revision }
+  /staff-movement/requests/{id}/actions:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: integer } }
+    post:
+      summary: Apply a workflow action to the expected request revision
+      description: |
+        DRAFT → SUBMIT → PENDING_HR_OFFICER_AUTHORIZATION → AUTHORIZE (HR Officer) → PENDING_HR_MANAGER_AUTHORIZATION → AUTHORIZE (HR Manager) → PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE.
+        RETURN (reason required) → RETURNED; RESUBMIT restarts at HR Officer authorization in a new cycle (D3).
+        CANCEL (reason required): initiator before any HR Officer authorization; in-scope HR Manager afterwards (D4).
+        WITHDRAW: initiator discards a draft; scoped HR withdraws a legacy employee-created draft with a reason (D14).
+        One account cannot authorize both HR stages of a request. Legacy records are otherwise read-only (409).
+        Revision 3: ACCEPT (designated receiving supervisor) → AWAITING_RESUMPTION; DECLINE (reason) → RETURNED to the initiator.
+        AUTHORIZE_RESUMPTION_DATE (in-scope HR, reason, revisedResumptionDate earlier than expected) records an early date authorization.
+        CONFIRM_RESUMPTION (receiving supervisor, actualResumptionDate; comments required when late) completes the movement in one transaction:
+        department, supervisor, SBU (cross-SBU), users.department_id, assignment history and resumption evidence.
+        Cross-SBU HR Manager AUTHORIZE requires payrollReadiness; completion re-runs the payroll transfer guard (409 with the blocking reason).
+        HR Manager CANCEL is available in AWAITING_RESUMPTION (failure to resume).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision, action]
+              properties:
+                revision: { type: integer }
+                action: { type: string, enum: [SUBMIT, RESUBMIT, AUTHORIZE, RETURN, CANCEL, WITHDRAW, EDIT, ACCEPT, DECLINE, AUTHORIZE_RESUMPTION_DATE, CONFIRM_RESUMPTION] }
+                payrollReadiness:
+                  type: object
+                  description: "Cross-SBU HR Manager AUTHORIZE only (D24). payrollPeriod is the first YYYY-MM period the destination SBU pays; not in the past."
+                  required: [confirmed, payrollPeriod]
+                  properties:
+                    confirmed: { type: boolean, enum: [true] }
+                    payrollPeriod: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' }
+                revisedResumptionDate: { type: string, format: date, description: AUTHORIZE_RESUMPTION_DATE only }
+                actualResumptionDate: { type: string, format: date, description: CONFIRM_RESUMPTION only }
+                comments: { type: string, description: "Required for RETURN, DECLINE, CANCEL, AUTHORIZE_RESUMPTION_DATE, legacy WITHDRAW, and CONFIRM_RESUMPTION when late" }
+                form: { $ref: '#/components/schemas/SupervisorMovementForm' }
+                savedStep: { type: integer, minimum: 0, maximum: 3 }
+      responses:
+        '200': { description: "id, reference, status, statusLabel, revision" }
+        '400': { description: Missing reason or incomplete submission }
+        '403': { description: Action not available to the caller at this stage }
+        '404': { description: Request unavailable to the caller }
+        '409': { description: "Stale revision, concurrent decision, pending employee amendment (D19) or read-only legacy record" }
+  /staff-movement/configuration/{resource}:
+    parameters:
+      - in: path
+        name: resource
+        required: true
+        schema:
+          type: string
+          enum: [categories, workflows, branches, locations, grades, costCentres, legalEntities, positions, headcounts, hodAssignments, approverAssignments, delegations, hrScopes]
+    get:
+      summary: List movement configuration records
+      description: Requires an eligible employee account with MANAGE_STAFF_MOVEMENT_CONFIGURATION. Organization records are company-scoped.
+      responses:
+        '200': { description: Configuration records }
+        '403': { description: Insufficient configuration authority }
+    post:
+      summary: Create a movement configuration record
+      description: 'Categories are reference records and cannot be created through this API. Input fields vary by resource. Revision 2 (D13): creating workflows, HOD assignments, approver assignments and delegations returns 409 (frozen). hrScopes grants explicit HR scope (D20): {userId, authority HR_OFFICER|HR_MANAGER, companyId (null = group-wide), startsOn, endsOn}. The user must hold the matching HR permission; self-grants are refused; group-wide grants and grants outside the manager''s own SBU need a platform administrator.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Created record }
+        '400': { description: Invalid configuration }
+        '403': { description: Insufficient configuration authority }
+  /staff-movement/configuration/{resource}/{id}:
+    parameters:
+      - { in: path, name: resource, required: true, schema: { type: string } }
+      - { in: path, name: id, required: true, schema: { type: integer } }
+    get:
+      summary: Get configuration record
+      responses:
+        '200': { description: Configuration record }
+        '403': { description: Insufficient configuration authority }
+    patch:
+      summary: Update supported configuration fields
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Updated record }
+        '403': { description: Insufficient configuration authority }
+  /staff-movement/configuration/{resource}/{id}/revoke:
+    parameters:
+      - { in: path, name: resource, required: true, schema: { type: string, enum: [hodAssignments, approverAssignments, delegations, hrScopes] } }
+      - { in: path, name: id, required: true, schema: { type: integer } }
+    post:
+      summary: Revoke an assignment
+      responses:
+        '200': { description: Revoked assignment }
+        '403': { description: Insufficient configuration authority }
+  /staff-movement/configuration/workflows/{workflowId}/versions:
+    parameters:
+      - { in: path, name: workflowId, required: true, schema: { type: integer } }
+    get:
+      summary: List workflow versions
+      responses:
+        '200': { description: Versions with stages }
+        '403': { description: Insufficient configuration authority }
+    post:
+      summary: Create an immutable workflow version (frozen in Revision 2, returns 409)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stages, settings]
+              properties:
+                stages: { type: array, items: { type: object, required: [stageCode, authority, scope, mandatory, settings] } }
+                settings: { type: object }
+      responses:
+        '200': { description: Created draft version }
+        '403': { description: Insufficient configuration authority }
+  /staff-movement/configuration/workflows/{workflowId}/versions/{versionId}:
+    parameters:
+      - { in: path, name: workflowId, required: true, schema: { type: integer } }
+      - { in: path, name: versionId, required: true, schema: { type: integer } }
+    get:
+      summary: Get a workflow version
+      responses:
+        '200': { description: Version and stages }
+        '403': { description: Insufficient configuration authority }
+  /staff-movement/configuration/workflows/{workflowId}/versions/{versionId}/{action}:
+    parameters:
+      - { in: path, name: workflowId, required: true, schema: { type: integer } }
+      - { in: path, name: versionId, required: true, schema: { type: integer } }
+      - { in: path, name: action, required: true, schema: { type: string, enum: [activate, retire] } }
+    post:
+      summary: Retire a workflow version (activation is frozen in Revision 2 and returns 409)
+      responses:
+        '200': { description: Updated version status }
+        '403': { description: Insufficient configuration authority }
   # ═══════════════════════════════════════════════════════════════════════════
   # AUTH  (/api/auth/...)
   # ═══════════════════════════════════════════════════════════════════════════
@@ -3127,3 +3550,210 @@ paths:
       responses:
         '200':
           description: Pending items for the module
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # NOTIFICATIONS  (/api/v1/notifications/...)
+  # Every route requires the Bearer token and the token fingerprint cookie, and only reads or
+  # changes the authenticated user's own notifications. There is no create endpoint:
+  # notifications are generated internally by the backend.
+  # ═══════════════════════════════════════════════════════════════════════════
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: List the authenticated user's notifications (cursor pagination)
+      description: |
+        Returns the caller's notifications ordered by (createdAt, id).
+        To load the next page, pass `pagination.nextCursor` as `cursor` with the same filters and sort.
+        Notifications that arrive while the user scrolls do not shift pages already loaded.
+        `dateFrom` / `dateTo` are inclusive calendar days in Africa/Lagos.
+      parameters:
+        - name: search
+          in: query
+          description: Case-insensitive substring search across notification title and message.
+          schema:
+            type: string
+            maxLength: 100
+        - name: category
+          in: query
+          schema:
+            $ref: '#/components/schemas/NotificationCategory'
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [all, unread, read]
+            default: all
+        - name: dateFrom
+          in: query
+          description: Inclusive start date (YYYY-MM-DD, Africa/Lagos).
+          schema:
+            type: string
+            format: date
+        - name: dateTo
+          in: query
+          description: Inclusive end date (YYYY-MM-DD, Africa/Lagos). Must not be before dateFrom.
+          schema:
+            type: string
+            format: date
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [desc, asc]
+            default: desc
+        - name: cursor
+          in: query
+          description: Opaque cursor from `pagination.nextCursor`. Must have been issued for the same sort order.
+          schema:
+            type: string
+            maxLength: 200
+        - name: rows
+          in: query
+          description: Page size. Default 20; values above 50 are capped at 50.
+          schema:
+            type: integer
+            minimum: 1
+            default: 20
+      responses:
+        '200':
+          description: One page of notifications (an empty `data` array when there are none).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationFeedResponse'
+        '400':
+          description: Invalid filter, sort, rows or cursor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationErrorResponse'
+        '401':
+          description: Missing or invalid authentication.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationErrorResponse'
+
+  /notifications/unread-count:
+    get:
+      tags: [Notifications]
+      summary: Get the authenticated user's unread notification count
+      description: Counted live from stored notifications (there is no cached counter).
+      responses:
+        '200':
+          description: Unread totals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationUnreadCountResponse'
+        '401':
+          description: Missing or invalid authentication.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationErrorResponse'
+
+  /notifications/read-all:
+    patch:
+      tags: [Notifications]
+      summary: Mark all of the authenticated user's notifications as read
+      parameters:
+        - name: category
+          in: query
+          description: Only mark this category as read.
+          schema:
+            $ref: '#/components/schemas/NotificationCategory'
+      responses:
+        '200':
+          description: Number of notifications updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationReadAllResponse'
+        '400':
+          description: Invalid category.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationErrorResponse'
+        '401':
+          description: Missing or invalid authentication.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationErrorResponse'
+
+  /notifications/{id}/read:
+    patch:
+      tags: [Notifications]
+      summary: Mark one of the authenticated user's notifications as read
+      description: Idempotent. Keeps the original readAt if it was already read.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: The updated notification.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationResponse'
+        '400':
+          description: Invalid id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationErrorResponse'
+        '401':
+          description: Missing or invalid authentication.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationErrorResponse'
+        '404':
+          description: Not found. Also returned for notifications that belong to another user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationErrorResponse'
+
+  /notifications/{id}/unread:
+    patch:
+      tags: [Notifications]
+      summary: Mark one of the authenticated user's notifications as unread
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: The updated notification.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationResponse'
+        '400':
+          description: Invalid id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationErrorResponse'
+        '401':
+          description: Missing or invalid authentication.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationErrorResponse'
+        '404':
+          description: Not found. Also returned for notifications that belong to another user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationErrorResponse'

@@ -1,4 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
+import { Op } from 'sequelize';
 import { db } from '../../db';
 import { ApiError } from '../../utils/api-error';
 import { ApprovalUtil } from '../../utils/approval.util';
@@ -7,6 +8,7 @@ import { Employee } from '../employee/employee.model';
 import { LeaveBalance } from './leave-balance.model';
 import { LeaveType } from './leave-type.model';
 import { Leave } from './leave.model';
+import { NotificationService } from '../notifications/notification.service';
 import { calculateWorkingDays, validateLeaveDates } from './leave.utils';
 import { leaveAccessService } from './leave-access.provider';
 import { leaveDocumentService } from './leave-document.provider';
@@ -75,6 +77,14 @@ export class LeaveController {
       throw error;
     }
 
+    await NotificationService.notify('LEAVE_APPLIED', {
+      leaveId: leave.id,
+      requesterEmployeeId: employee.id,
+      submittedAt: leave.createdAt,
+      actorUserId: user.id,
+    });
+    await NotificationService.notify('LEAVE_REVIEW', { recordId: leave.id, employeeId: employee.id });
+
     const createdLeave = await Leave.findByPk(leave.id, {
       include: [
         {
@@ -140,7 +150,6 @@ export class LeaveController {
   static async getAll(req: Request, res: Response) {
     const { page, rows } = req.pagination;
     const offset = (page - 1) * rows;
-
     const { count, rows: leaves } = await Leave.findAndCountAll({
       attributes: [
         'id',
@@ -275,7 +284,6 @@ export class LeaveController {
     if (!leave) {
       throw ApiError.notFound('Leave request not found');
     }
-
     res.json(ApiResponse({ data: leave }));
   }
 
@@ -333,6 +341,7 @@ export class LeaveController {
       action,
       comment,
       supervisorEmployeeId: req.user?.employeeRecord?.id,
+      actorUserId: req.user?.id,
     });
 
     res.json(ApiResponse({ data: updatedLeave, message: `Leave request ${action}` }));
@@ -340,6 +349,10 @@ export class LeaveController {
 
   static async cancel(req: Request, res: Response) {
     const { id } = req.params;
+
+    if (!req.user?.id) {
+      throw ApiError.unauthenticated('User not authenticated');
+    }
 
     const leave = await Leave.findByPk(id);
     if (!leave) {
@@ -352,7 +365,21 @@ export class LeaveController {
       throw ApiError.badRequest('Cannot cancel an approved leave request');
     }
 
-    await leave.destroy();
+    const deleted = await Leave.destroy({
+      where: {
+        id: leave.id,
+        employeeId: leave.employeeId,
+        status: { [Op.ne]: 'approved' },
+      },
+    });
+    if (deleted !== 1) throw ApiError.conflict('Leave request is no longer eligible for cancellation');
+
+    await NotificationService.notify('LEAVE_CANCELLED', {
+      leaveId: leave.id,
+      requesterEmployeeId: leave.employeeId,
+      submittedAt: leave.createdAt,
+      actorUserId: req.user.id,
+    });
 
     await leaveDocumentService.remove([
       ...leaveDocumentService.parse(leave.supporting_documents),
