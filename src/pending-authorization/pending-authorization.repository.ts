@@ -219,11 +219,11 @@ export class AuthorizationRepository {
     rows,
     userEmployeeId,
     userId,
-    exemptHrItems,
+    limitToDirectReports,
     trainingScope = { includeHrApprovals: false },
   }: BaseRepositoryParams &
     Omit<PendingModuleItemsProps, 'usersPermissions' | 'userIsSupervisor' | 'isUserAdmin'> & {
-      exemptHrItems: boolean;
+      limitToDirectReports: boolean;
       trainingScope?: TrainingAuthorizationScope;
     }) => {
     const offset = (page - 1) * rows;
@@ -342,7 +342,7 @@ export class AuthorizationRepository {
               model: Employee,
               as: 'employee',
               attributes: ['id', 'firstName', 'lastName'],
-              where: exemptHrItems ? { supervisorId: userEmployeeId } : undefined,
+              where: limitToDirectReports ? { supervisorId: userEmployeeId } : undefined,
               required: true,
             },
           ],

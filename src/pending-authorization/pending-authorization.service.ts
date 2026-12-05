@@ -10,7 +10,7 @@ export type PendingModuleItemsProps = {
   userEmployeeId: number;
   isUserAdmin: boolean;
   userIsSupervisor: boolean;
-  exemptHrItems: boolean;
+  limitToDirectReports: boolean;
   usersPermissions: string[];
 };
 
@@ -142,7 +142,7 @@ export class AuthorizationService {
     userIsSupervisor,
     page,
     rows,
-  }: BaseRepositoryParams & Omit<PendingModuleItemsProps, 'exemptHrItems'>) => {
+  }: BaseRepositoryParams & Omit<PendingModuleItemsProps, 'limitToDirectReports'>) => {
     const moduleName = requestedModuleName.toUpperCase();
     const isAdminModule = userAdminModules.includes(moduleName);
     if (isAdminModule && !isUserAdmin) {
@@ -155,13 +155,13 @@ export class AuthorizationService {
       throw ApiError.forbidden('Only employees can review these requests');
     }
 
-    let exemptHrItems = true;
+    let limitToDirectReports = true;
     if (moduleName === 'LEAVES') {
-      exemptHrItems = !usersPermissions?.includes('APPROVE_EMPLOYEES');
+      limitToDirectReports = !usersPermissions?.includes('APPROVE_EMPLOYEES');
     }
 
     if (moduleName === 'TRAINING REQUESTS') {
-      exemptHrItems = !usersPermissions?.includes('APPROVE_TRAINING_REQUESTS');
+      limitToDirectReports = !usersPermissions?.includes('APPROVE_TRAINING_REQUESTS');
     }
 
     const trainingScope = {
@@ -185,7 +185,7 @@ export class AuthorizationService {
       rows,
       userEmployeeId,
       userId,
-      exemptHrItems,
+      limitToDirectReports,
       trainingScope,
     });
 

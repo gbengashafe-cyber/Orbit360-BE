@@ -27,7 +27,7 @@ test('training lists and counts apply the same stage and supervisor conditions',
   TrainingRequest.count = async (query) => { countQuery = query; return 0; };
   for (const { label, isSupervisor, canApprove, expected } of cases) {
     const trainingScope = { supervisorEmployeeId: isSupervisor ? 3 : undefined, includeHrApprovals: canApprove };
-    await AuthorizationRepository.getPendingByModule({ moduleName: 'TRAINING REQUESTS', page: 1, rows: 10, userEmployeeId: 3, userId: 1, exemptHrItems: !canApprove, trainingScope });
+    await AuthorizationRepository.getPendingByModule({ moduleName: 'TRAINING REQUESTS', page: 1, rows: 10, userEmployeeId: 3, userId: 1, limitToDirectReports: !canApprove, trainingScope });
     await AuthorizationRepository.getCountsByModules(['TRAINING_REQUESTS'], 1, 3, trainingScope);
     assert.deepEqual(listQuery.where[Op.or], expected, `${label} list`);
     assert.deepEqual(countQuery.where[Op.or], expected, `${label} count`);

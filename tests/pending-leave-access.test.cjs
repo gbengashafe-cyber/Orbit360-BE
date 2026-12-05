@@ -42,13 +42,13 @@ test('pending leave details are scoped to the acting supervisor and employee dat
   let query;
   Leave.findAndCountAll = async (value) => { query = value; return { count: 0, rows: [] }; };
   await AuthorizationRepository.getPendingByModule({
-    moduleName: 'LEAVES', page: 1, rows: 10, userId: 1, userEmployeeId: 7, exemptHrItems: true,
+    moduleName: 'LEAVES', page: 1, rows: 10, userId: 1, userEmployeeId: 7, limitToDirectReports: true,
   });
   assert.deepEqual(query.include[0].where, { supervisorId: 7 });
   assert.deepEqual(query.include[0].attributes, ['id', 'firstName', 'lastName']);
   assert.equal(query.include[0].include, undefined);
   await AuthorizationRepository.getPendingByModule({
-    moduleName: 'LEAVES', page: 1, rows: 10, userId: 2, userEmployeeId: 8, exemptHrItems: false,
+    moduleName: 'LEAVES', page: 1, rows: 10, userId: 2, userEmployeeId: 8, limitToDirectReports: false,
   });
   assert.equal(query.include[0].where, undefined);
   assert.deepEqual(query.include[0].attributes, ['id', 'firstName', 'lastName']);
