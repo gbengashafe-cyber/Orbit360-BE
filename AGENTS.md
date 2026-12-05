@@ -1,126 +1,71 @@
-# ORBIT 360 Backend Agent Instructions
+# AGENT.md — Node.js Backend Engineering Guidelines
 
-These instructions apply to the entire backend repository.
+## Rules of Engagement
 
-## Repository architecture and conventions
+- **Zero Assumptions:** Make absolutely zero assumptions about the codebase, architectural intent, or user preferences.
+- **Ask First:** If a requirement is ambiguous, data is missing, or multiple implementation paths exist, you must halt and ask for clarification before writing or modifying code.
+- **Verify Execution:** Always run the test suite and lint checks locally before declaring a task complete.
 
-- The backend is an Express 5 application written in TypeScript, using Sequelize 6 with MySQL.
-- Feature code lives under `src/features/<feature>/`. Follow the existing module boundaries and naming patterns: routes, controllers, services, repositories, models, and validators. Keep HTTP handling in controllers, business transitions in services, and reusable persistence queries in repositories where the feature already uses that layer.
-- Register routes in `src/app.ts` and follow the existing route and middleware conventions. Preserve existing authentication, permissions, ownership checks, and response formats.
-- Use the shared `ApiResponse` / `ApiError` helpers and existing Zod validation patterns. Do not introduce parallel validation, logging, mail, persistence, or response systems.
-- Use TypeScript types that match the persisted model and actual workflow data. Avoid `any` where existing types can express the payload; do not weaken schemas to hide mismatches.
-- Sequelize model attributes generally use the existing camelCase convention and are mapped to the database schema by the repository's Sequelize configuration. Pass the transaction through every write that belongs to one business operation.
-- Avoid logging personal data, secrets, notification message bodies, complaint contents, or email addresses. Follow the relevant feature's privacy rules.
+## Project Stack & Architecture
 
-## Database changes
+- **Runtime:** Node.js v22+ (ES Modules) | **Framework:** Express.js | **DB:** MySQL via Sequelize.
+- **Entry Points:** `server.js` (HTTP startup & graceful shutdown) → `src/app.js` (Express & global middleware).
+- **Data Flow:** Request → Middleware → Route → Controller → Service/validation → Repository/Model → JSON Response.
+- **Boundaries:**
+  - Routes and Controllers must be thin and free of business logic.
+  - **Dependency Injection:** Inject all dependencies explicitly via class constructors. Never hardcode or globally instantiate services, repositories, or HTTP clients inside modules.
+  - Never pass Express `req` or `res` objects into services.
+  - Encapsulate outbound HTTP calls in `src/clients/`; do not scatter them in controllers.
+  - Keep services testable without booting the HTTP server.
 
-- Schema changes require a Sequelize CLI migration under `migrations/`, using the repository's `.cjs` migration conventions.
-- Migrations should be additive and idempotent where practical, name constraints and indexes explicitly, and keep `down` limited to objects created by that migration.
-- Do not use model synchronization or hand-written production schema changes as a substitute for migrations. Do not run migrations, seeds, or destructive database operations unless the user explicitly authorizes them.
-- Do not add or alter schema for a feature without identifying the need and obtaining approval when the change exceeds the requested scope.
+## Code Style & Node.js Conventions
 
-## Tests and verification
+- **Programming Paradigm:** Prefer Object-Oriented Programming (OOP) patterns as much as possible. Organize application logic using strongly-typed classes, explicit interfaces, encapsulation, and formal domain models over loose procedural functions.
+- **Minimal Exports:** Only export code (classes, interfaces, functions, constants) that is explicitly used in another file. Keep internal helper functions, local utilities, and private sub-components strictly unexported to minimize public module surface area.
+- **Syntax:** Use `const` by default (`let` only if reassigned); never use `var`.
+- **Async:** Use `async`/`await` with explicit promise rejection handling; avoid sync blocking APIs.
+- **Functions:** Use pure functions for utilities; use a single named options object for functions with >2 parameters.
+- **Imports:** Use `node:` prefixes for core modules (e.g., `node:fs/promises`); avoid circular dependencies.
+- **Formatting:** Default to 2-space indentation unless an existing project `.eslintrc` or prettier config dictates otherwise.
 
-- Inspect existing tests and the feature's current status transitions before changing behavior.
-- Add focused tests for changed behavior, including validation, ownership/recipient selection, state-transition conditions, transaction boundaries, and failure handling as applicable.
-- Run the focused tests, then `npm test` and `npx.cmd tsc --noEmit` for backend changes when the local environment supports them. Report environmental failures separately from code failures.
-- Do not modify tests or fixtures to conceal a failing behavior.
+## Express Application Rules
 
-## Project backlog and feature planning
+- **Validation:** Always validate request bodies, queries, and params using existing Zod conventions before business logic executes. Reject with `400` or `422`.
+- **Middleware Order:** Security/CORS/Helmet/Rate-limiting → Request Parsing → Auth Middleware → Routes → 404 → Global Error Handler.
+- **API Responses:** Follow the existing `ApiResponse` wrapper contract:
+  - _Success (2xx):_ `{ success: true, data: {...}, message: "..." }`
+  - _Error (4xx/5xx):_ `{ success: false, message: "...", errors: [...] }`
 
-- Before feature development, read the canonical [project backlog](docs/PROJECT-TODO.md) and the relevant feature specification. If no specification exists, record the gap and resolve unclear product decisions before implementing.
-- Reuse approved specifications, revision records and handovers. When requirements are established, proceed directly with implementation rather than creating another plan. Create a Markdown plan only for genuinely new or unresolved scope. Update the canonical backlog after completing or partially completing work, including blockers and unresolved product decisions.
-- Never mark a feature complete without appropriate verification and recorded results. Do not create a duplicate project backlog.
+## Security, Privacy & Config
 
-## Development execution principles
+- **Secrets:** Zero hardcoded credentials. Use `process.env` normalized through the centralized configuration module.
+- **Queries:** Use parameterized queries or safe Sequelize mechanisms to prevent SQL injection.
+- **Auth:** Validate resource ownership and explicit access policies; never trust user IDs supplied directly in request payloads.
+- **Logging Blacklist:** Never log passwords, tokens, API keys, cookies, auth headers, private keys, or raw request bodies.
+- **Data Sanitization:** Treat all client uploads, extracted paths, and file streams as untrusted; enforce size limits.
 
-- When a proposed requirement contradicts an established and verified business decision, explicitly identify the contradiction, explain the implications, challenge the assumption and obtain clarification before implementing a fundamental workflow change. Do not blindly agree with contradictory requirements.
-- Maintain concise Markdown documentation alongside implementation; update existing canonical records instead of creating redundant documents.
-- Avoid repeated discovery and unnecessary approval checkpoints. Ask only for an unapproved product/technical decision, destructive action or authority the task does not already grant.
-- Live browser testing against the actual frontend, backend and database remains mandatory for user-facing workflows. Mocked tests are separate evidence, not a substitute.
-- Report blockers, unverified functionality and unapproved technical decisions explicitly.
-- The developer personally handles all Git staging, commits and pushes. Agents may report commands and status but must not perform those operations unless the developer explicitly changes this rule.
+## Database, Async & Operations
 
-## Notification assessment is mandatory
+- **Transactions:** Use Sequelize transactions for multi-row mutations that require atomicity; ensure proper rollback handling.
+- **Migrations:** Never modify released migrations. Generate a new migration file for schema changes.
+- **Concurrency:** Avoid fire-and-forget promises. Use batching or concurrency limiters for heavy workloads to protect the event loop.
 
-For every new feature or workflow change, assess its meaningful business events and whether they warrant employee notifications. Identify state transitions, recipients and why they should receive a notification, dispatch timing, message content, category, privacy needs, idempotency, and tests. Report events deliberately excluded and why. Do not invent recipients or product rules; ask for approval when they are unclear.
+## Testing & Dependency Management
 
-Before implementing any notification-related work, read [`docs/NOTIFICATIONS.md`](docs/NOTIFICATIONS.md) and follow the Notification Integration Standard there. All modules must reuse the central Notification Center. Do not create module-specific notification tables, services, or APIs.
+- **Framework:** Prioritize the project's existing framework (Jest / native runner). Use Supertest for HTTP integration.
+- **Mocks:** Keep mocks deterministic; mock database and external API boundaries in unit tests.
+- **Deps:** Check `package.json` first. Do not add redundant dependencies or edit lockfiles manually. Use established package scripts.
 
-## Git and workspace safety
+## Agent Workflow (Definition of Done)
 
-- Inspect `git status`, the current branch, repository instructions, and relevant diffs before editing.
-- Preserve existing user changes. Never reset, clean, overwrite, revert, stash, or switch branches unless explicitly requested.
-- Do not stage, commit, or push without explicit user approval. Do not include unrelated changes in a requested change.
-- Make the smallest scoped change that satisfies the request. Do not perform unrelated refactors or opportunistic bug fixes.
-- If the requested work requires a broader change, destructive action, or unclear product behavior, report the concrete issue and obtain approval before proceeding.
+1. **Understand & Inspect:** Read local files, tests, and configuration before writing code. Do not assume structure.
+2. **Implement:** Write minimal, safe, reviewable changes that preserve existing public API contracts and code conventions.
+3. **Verify:** Execute `npm test` and `npm run lint` (or repository equivalents) before completing tasks.
+4. **Report:** Summarize what changed, why, what tests were run, and any outstanding risks. Never feign test results.
 
-## Live verification for user-facing changes
+---
 
-Codex and Claude Code must run the local frontend and backend, sign in through the visible application, and exercise each affected user journey using the rendered controls. Inspect desktop and mobile layouts, browser console errors and failed network requests. Confirm writes reach the real backend and survive a page refresh. Use isolated authorized test accounts and remove temporary fixtures after verification.
+### Self-Test Trigger
 
-Report backend automated tests, frontend automated tests, mocked browser tests, live browser tests and product-owner acceptance separately. Record the specific tooling or setup blocker and the journeys still pending whenever a live check cannot run. Fixture responses alone do not establish live acceptance.
-
-## Reusable isolated browser testing
-
-The frontend has a tracked `playwright-core` development dependency and reusable tests at `../orbit360-FE/tests/staff-movement.live.mjs` and `staff-movement.browser.mjs`. They launch the already-installed Microsoft Edge executable with an isolated OS-temporary profile. Never attach to a personal Chrome/Edge session, reuse a personal profile, download or install another browser unnecessarily, or bypass security restrictions.
-
-Discover Edge in PowerShell:
-
-```powershell
-$edgeCandidates = @(
-  'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
-  'C:\Program Files\Microsoft\Edge\Application\msedge.exe'
-)
-$edge = $edgeCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-if (-not $edge) { throw 'Microsoft Edge executable not found' }
-$env:BROWSER_BIN = $edge
-```
-
-Start the backend and frontend in separate terminals:
-
-```powershell
-cd Orbit360-BE
-npm.cmd run dev
-```
-
-```powershell
-cd orbit360-FE
-npm.cmd run dev -- --host localhost
-```
-
-Prepare local Staff Movement access and clean synthetic fixtures before seeding:
-
-```powershell
-cd Orbit360-BE
-npm.cmd run seed:staff-movement:test-access
-npm.cmd run seed:staff-movement:fixtures -- --remove
-npm.cmd run seed:staff-movement:fixtures
-```
-
-`seed:staff-movement:test-access` is the approved idempotent local role/scope setup; do not revoke it unless requested. The fixture seed refuses a non-local or non-`orbit360_dev` database. Run browser verification from the frontend:
-
-```powershell
-cd orbit360-FE
-$env:BROWSER_BIN = $edge
-node tests/staff-movement.live.mjs
-node tests/staff-movement.browser.mjs
-```
-
-For disposable automated fixture runs, clean up after the run, including after a failure. Before using the global fixture removal command, verify that the fixture set does not contain product-owner manual acceptance records:
-
-```powershell
-cd Orbit360-BE
-npm.cmd run seed:staff-movement:fixtures -- --remove
-```
-
-The tests use `mkdtemp()` profiles under the OS temporary directory (`orbit-live-browser-rev4-*` and `orbit-movement-rev4-ui-*`) and remove them in `finally`. Frontend `test-results/`, Playwright reports and blob reports are ignored; the reusable `tests/*.mjs`, `package.json` and `package-lock.json` remain tracked. The live test uses the actual frontend on 5173, backend on 3000 and `orbit360_dev`; do not intercept or mock its requests.
-
-## Test-data integrity and cleanup
-
-- Automated tests may delete only records they explicitly created or uniquely own, preferably by tracked primary key.
-- Never use broad notification dedupe-key patterns for fixture cleanup; delete exact owned notification IDs or exact owned entity type/id pairs.
-- Never delete unrelated local-development records or alter product-owner manual acceptance history.
-- Preserve product-owner manual acceptance fixtures unless the product owner explicitly requests their removal.
-- Cleanup must be targeted, repeatable and safe after both successful and interrupted runs.
-- Report any unintended data change immediately; do not reconstruct missing history without reliable evidence and explicit authorization.
+If the user asks exactly: `AGENTS PROJECT-SELF TEST`
+Respond with exactly: `NODEJS_AGENTS_LOADED`
