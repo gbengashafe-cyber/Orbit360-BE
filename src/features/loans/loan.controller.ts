@@ -3,10 +3,11 @@ import { ApiError } from '../../utils/api-error';
 import { ApiResponse } from '../../utils/api-response';
 import { LoanService } from './loan-service';
 import { LoanRepository } from './loan.repository';
+import { assertEmployeeInHrScope, hrEmployeeWhere } from '../../dashboard/hr-dashboard/hr-workflow-scope';
 
 export class LoanController {
-  static readonly getDashboard = async (_req: Request, res: Response) => {
-    const result = await LoanRepository.getDashboard();
+  static readonly getDashboard = async (req: Request, res: Response) => {
+    const result = await LoanRepository.getDashboard(await hrEmployeeWhere(req.user!.id));
 
     res.json(
       ApiResponse({
@@ -25,6 +26,7 @@ export class LoanController {
       page,
       status: filters?.search,
       employeeId: filters?.employeeId,
+      employeeWhere: await hrEmployeeWhere(req.user!.id),
     });
 
     res.json(
@@ -48,6 +50,7 @@ export class LoanController {
     if (!loan) {
       throw ApiError.notFound('Loan record not found');
     }
+    await assertEmployeeInHrScope(req.user!.id, loan.employeeId);
 
     res.json(ApiResponse({ data: loan, message: 'Loan record fetched successfully' }));
   };
@@ -55,6 +58,10 @@ export class LoanController {
   static readonly update = async (req: Request, res: Response) => {
     const { id } = req.params;
     const loanRequest = req.body.validated.loan;
+
+    const existing = await LoanRepository.readById(id);
+    if (!existing) throw ApiError.notFound('Loan record not found');
+    await assertEmployeeInHrScope(req.user!.id, existing.employeeId);
 
     const updatedLoan = await LoanService.editLoan(Number(id), loanRequest);
 
@@ -82,6 +89,10 @@ export class LoanController {
 
     const validatedPayload = req.body.validated?.validatedPayload;
 
+    const loan = await LoanRepository.readById(loanId);
+    if (!loan) throw ApiError.notFound('Loan record not found');
+    await assertEmployeeInHrScope(req.user!.id, loan.employeeId);
+
     await LoanService.reviewLoanRequest({
       employeeId: Number(employeeId),
       loanId: Number(loanId),
@@ -97,6 +108,10 @@ export class LoanController {
     const approverId = req.user?.id as number;
     const userEmployeeId = req.user?.employeeRecord?.id as number;
     const approverNote = req.body.validated?.approvalNote as string;
+
+    const loan = await LoanRepository.readById(loanId);
+    if (!loan) throw ApiError.notFound('Loan record not found');
+    await assertEmployeeInHrScope(req.user!.id, loan.employeeId);
 
     await LoanService.approveLoanReview({ loanId: Number(loanId), approverId, userEmployeeId, approverNote });
 
@@ -117,6 +132,10 @@ export class LoanController {
     if (!loanId) {
       throw ApiError.badRequest('The loan ID is required');
     }
+
+    const loan = await LoanRepository.readById(loanId);
+    if (!loan) throw ApiError.notFound('Loan record not found');
+    await assertEmployeeInHrScope(req.user!.id, loan.employeeId);
 
     await LoanService.rejectLoanReview({ loanId: Number(loanId), approverId, approverNote, userEmployeeId });
 

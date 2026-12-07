@@ -11,13 +11,14 @@ type ActiveLoanAggregate = {
 };
 
 export class LoanRepository {
-  static readonly getDashboard = async () => {
+  static readonly getDashboard = async (employeeWhere: WhereOptions = {}) => {
     const result = (await Loan.findOne({
       attributes: [
         [fn('SUM', literal(`CASE WHEN status = 'active' THEN principal_amount ELSE 0 END`)), 'activeLoanSum'],
         [fn('COUNT', literal(`CASE WHEN status = 'paid_off' THEN id ELSE NULL END`)), 'paidOffLoans'],
         [fn('COUNT', literal(`CASE WHEN status = 'active' THEN id ELSE NULL END`)), 'activeLoans'],
       ],
+      include: [{ model: Employee, as: 'employee', attributes: [], required: true, where: employeeWhere }],
       raw: true,
     })) as ActiveLoanAggregate | null;
 
@@ -28,7 +29,7 @@ export class LoanRepository {
     };
   };
 
-  static readonly read = ({ rows, page, filters }) => {
+  static readonly read = ({ rows, page, filters, employeeWhere = {} }) => {
     const whereOptions: WhereOptions = filters ? filters : {};
 
     return Loan.findAndCountAll({
@@ -36,7 +37,13 @@ export class LoanRepository {
       limit: rows,
       offset: (page - 1) * rows,
       include: [
-        { model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName', 'email', 'staffId'] },
+        {
+          model: Employee,
+          as: 'employee',
+          attributes: ['id', 'firstName', 'lastName', 'email', 'staffId'],
+          required: true,
+          where: employeeWhere,
+        },
         { model: LoanType },
       ],
       order: [['createdAt', 'DESC']],

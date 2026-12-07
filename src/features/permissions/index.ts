@@ -1,4 +1,5 @@
 export const PERMISSIONS = [
+  'VIEW_HR_ANALYTICS',
   'MANAGE_STAFF_MOVEMENT_CONFIGURATION',
   // D21: authoritative supervisory eligibility (receiving supervisors), granted per job role.
   'SUPERVISE_EMPLOYEES',

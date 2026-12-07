@@ -2,6 +2,8 @@
 
 **Employee Dashboard closeout (5 Dec 2026):** development is complete for the approved scope, and Amelia has accepted the existing implementation following her visual and product-owner review. Existing automated and live verification remains authoritative; this acceptance does not claim that Amelia independently repeated every recorded scenario. Evidence: [employee dashboard specification](EMPLOYEE-DASHBOARD-UX.md).
 
+**HR Analytics Dashboard development closeout (7 Dec 2026):** approved D1–D5 are implemented and live-verified against the real frontend, backend, Edge and local MySQL database. Explicit fail-closed organizational scope, corrected workforce metrics, reliable group hiring, actionable backlogs, filter enforcement and analytics-dependency security remediation are complete. Amelia's product-owner acceptance and non-local deployment remain separate. Evidence: [HR Analytics Dashboard specification](HR-ANALYTICS-DASHBOARD.md).
+
 **Staff Movement closeout (4 Dec 2026):** the product owner has accepted the restored Revision 6 workflow and user experience. Staff Movement development is complete for the approved scope. Existing automated and live evidence remains authoritative; final acceptance was a product review, not a repeat of every recorded scenario. Production deployment, organization data, statutory decisions and the documented limitations below remain separate. Evidence: [Revision 6](STAFF-MOVEMENT-REVISION-6.md), [revision plan](STAFF-MOVEMENT-REVISION-PLAN.md) and [handover](STAFF-MOVEMENT-CODEX-HANDOVER.md).
 
 Canonical backlog for both repositories. Evidence is a source-code/documentation review, not proof of end-to-end operation. Update status, tasks, dependencies, blockers, decisions and verification as work proceeds. Do not mark a feature complete without appropriate verification. Read the relevant feature specification before planning; where none exists, identify the missing specification and obtain decisions before implementing.
@@ -14,7 +16,7 @@ Full regression is tracked in [FULL-REGRESSION-TEST-PLAN.md](FULL-REGRESSION-TES
 
 Both repositories remain on `amelia/phase-2`; this ownership reconciliation does not rename or create branches. There is no separate Phase 2 feature-development assignment for Amelia.
 
-**Amelia:** Staff Movement (completed and product-owner accepted), Notification Center (completed for approved scope), Design System foundation (completed), Employee Dashboard (development-complete and product-owner accepted), HR Analytics Dashboard enhancement (next task), existing functional bug fixes, cross-module UI/UX consistency, navigation and responsive improvements, and product acceptance/integration oversight.
+**Amelia:** Staff Movement (completed and product-owner accepted), Notification Center (completed for approved scope), Design System foundation (completed), Employee Dashboard (development-complete and product-owner accepted), HR Analytics Dashboard (development-complete; awaiting product-owner acceptance), existing functional bug fixes, cross-module UI/UX consistency, navigation and responsive improvements, and product acceptance/integration oversight.
 
 **Gbenga:** Disciplinary Action, KPI Management, Performance Management and Appraisals. The urgent Performance authentication and record-level authorization findings remain assigned to Gbenga and must not be remediated through Amelia's implementation scope.
 
@@ -34,7 +36,9 @@ Both repositories remain on `amelia/phase-2`; this ownership reconciliation does
 
 - [ ] Amelia: complete cross-module consistency, navigation and responsive improvements using the approved Design System.
 - [x] Complete Employee Dashboard development and product-owner acceptance; Amelia's visual/product review relies on the recorded technical evidence and did not independently repeat every automated or live scenario.
-- [ ] Amelia: enhance the HR Analytics Dashboard as the next task, preserving its organization-wide purpose and obtaining any new product decisions before expanding scope.
+- [x] Amelia: assess the HR Analytics Dashboard, current calculations, available data and access risks without implementing the enhancement.
+- [x] Approve D1–D5 and implement the HR Analytics scope, metric and security decisions.
+- [ ] Amelia: complete product-owner acceptance of the development-verified HR Analytics Dashboard.
 
 ### Parallel developer completion
 
@@ -81,6 +85,24 @@ Implemented: personal dashboard summary endpoint, owner-scoped request counts an
 - [x] Verify loading, empty, error/retry, access control, account switching and responsive states; company-wide HR analytics and other employees' private information remain excluded.
 
 **Product-owner acceptance:** Amelia accepted the existing implementation after completing her visual and product-owner review on 5 Dec 2026. The acceptance relies on the recorded technical evidence and does not represent an independent repetition of all automated or live scenarios. No outstanding Employee Dashboard product decision was inferred or introduced during development acceptance.
+
+## HR Analytics dashboard
+
+**Status:** Development-complete and verified; awaiting product-owner acceptance. **Owner:** Amelia. **Priority:** Acceptance/deployment. **Dependencies:** migration, approved role grants and explicit organizational assignments in each environment. **Documentation:** [specification](HR-ANALYTICS-DASHBOARD.md), frontend `src/pages/hr-portal/dashboard/Dashboard.jsx`, backend `src/dashboard`, frontend `tests/hr-analytics.live.mjs`, frontend `DESIGN.md`.
+
+Implemented: explicit `VIEW_HR_ANALYTICS` plus effective-dated group/SBU assignments; current-SBU-locked HR Officer analytics; group-wide and cross-SBU HR Manager filtering; current total/active/suspended/on-leave snapshots; scoped/group hiring and zero-filled trend; gender, manager-only SBU, employee-backed department and tenure distributions; tenure bars; four-card wrapping; actionable leave, loan, training, onboarding and Staff Movement cards; department/date/reset filters; responsive/error/access states; corrected Authorization Center placement; and the directly related department, loan, training and onboarding security remediation. Exit, attrition, historical headcount, assignment-at-hire history, employment type and compensation remain deferred.
+
+- [x] Review the existing UI, API, metric calculations, data models, filters, permissions and organizational access behavior; record per-metric feasibility and definitions.
+- [x] Approve and implement D1–D5: analytics audience, explicit SBU/group scope, workforce status semantics, reliable history boundary, actionable backlog rules and security remediation.
+- [x] Secure the organization dashboard and department filter dependencies, remove salary aggregates and enforce server-side filter scope.
+- [x] Implement reliable current-assignment metrics and clearly bounded scoped/group hiring while preserving the accepted Employee Dashboard and Staff Movement workflow.
+- [x] Pass six focused analytics tests, the complete 227-test backend regression suite, TypeScript, targeted frontend lint/build and real Edge/MySQL role/scope acceptance at 1440/1024/768/390/320.
+- [ ] Amelia: product-owner review and acceptance of wording, hierarchy and retained desktop/mobile evidence.
+- [ ] Other environments: apply the migration, grant the permission to approved job roles and provision explicit assignments through the admin API.
+
+**Schema/permission impact:** migration `20261205120000-hr-organizational-scopes.cjs` and permission `VIEW_HR_ANALYTICS` are implemented. Fresh seed definitions grant the capability to HR Operations and HR Manager roles but create no implicit data scope. Administrators provision effective-dated assignments separately.
+
+**Deferred data gates:** exit workflow and employee exit fields are not synchronized; pre-30-Nov-2026 assignment history is incomplete; employee employment type is not stored. These gaps block exit/attrition/historical/scoped-hiring metrics and must not be filled with inferred records.
 
 ## KPI management
 
@@ -246,7 +268,7 @@ Implemented: tokens, shared patterns and documented designer sign-off. Sign-off 
 
 1. Gbenga: remediate the Performance route authentication and record-authorization exposure before release. Leave authorization remediation is complete.
 2. Verify required migrations, role grants, HR scopes and onboarding permission deployment in each non-local environment.
-3. Amelia: enhance the HR Analytics Dashboard as the next task; verify the specific loan follow-up browser checks separately.
+3. Amelia: complete product-owner acceptance of the development-verified HR Analytics Dashboard; deploy its migration, role grants and explicit assignments separately in each environment.
 4. Resolve Staff Movement production data, legal/statutory and confidential-document prerequisites without reopening the accepted workflow.
 5. Other developers: continue Recruitment and User Management completion as their policy decisions are resolved.
 6. Gbenga: continue KPI, Performance/Appraisal and Disciplinary Action only after their specifications and security dependencies are approved.

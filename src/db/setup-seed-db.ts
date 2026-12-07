@@ -179,6 +179,7 @@ const setupSystemConfiguration = async () => {
     await JobRolePermissions.bulkCreate(
       [
         // HR Operations permissions
+        { permission: 'VIEW_HR_ANALYTICS', jobRoleId: roles.hrOperations.id },
         { permission: 'MANAGE_EMPLOYEES', jobRoleId: roles.hrOperations.id },
         { permission: 'MANAGE_ONBOARDING', jobRoleId: roles.hrOperations.id },
         { permission: 'MANAGE_USERS', jobRoleId: roles.hrOperations.id },
@@ -197,6 +198,7 @@ const setupSystemConfiguration = async () => {
         { permission: 'REVIEW_STAFF_MOVEMENT', jobRoleId: roles.hrOperations.id },
 
         // HR Manager permissions
+        { permission: 'VIEW_HR_ANALYTICS', jobRoleId: roles.hrManager.id },
         { permission: 'APPROVE_LOANS', jobRoleId: roles.hrManager.id },
         { permission: 'APPROVE_PAYROLLS', jobRoleId: roles.hrManager.id },
         { permission: 'APPROVE_EMPLOYEES', jobRoleId: roles.hrManager.id },

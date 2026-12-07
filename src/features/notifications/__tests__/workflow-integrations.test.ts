@@ -17,6 +17,7 @@ import { Payroll } from '../../payroll/payroll.model';
 import { JobPosting } from '../../recruitment/job-posting.model';
 import { JobPostingController } from '../../recruitment/recruitment.controller';
 import { NotificationService } from '../notification.service';
+import { HrOrganizationalScopeService } from '../../../dashboard/hr-dashboard/hr-organizational-scope.service';
 
 afterEach(() => mock.restoreAll());
 after(() => db.close());
@@ -94,6 +95,8 @@ it('requests document and folder deletion authorization without including file d
 
 it('sends an onboarding decision once per successful versioned transition', async () => {
   const notice = captureDelivery();
+  mock.method(HrOrganizationalScopeService, 'require', async () => ({ groupWide: true, companyIds: [] }));
+  mock.method(Employee, 'findByPk', async () => ({ id: 6, companyId: 1 }) as any);
   mock.method(Onboarding, 'findByPk', async () => ({ id: 27, status: 'submitted', employeeId: 6, decisionVersion: 4 }) as any);
   let affected = 1;
   mock.method(Onboarding, 'update', async (_values: any, options: any) => {

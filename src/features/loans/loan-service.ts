@@ -1,5 +1,6 @@
 import { AuditLog } from '../../audit-log/audit-log.model';
 import { db } from '../../db';
+import { WhereOptions } from 'sequelize';
 import { ApiError } from '../../utils/api-error';
 import { NotificationService } from '../notifications/notification.service';
 import { Loan } from './loan.model';
@@ -182,13 +183,13 @@ export class LoanService {
     });
   };
 
-  static readonly getLoans = async ({ page, rows, status, employeeId }) => {
+  static readonly getLoans = async ({ page, rows, status, employeeId, employeeWhere = {} }) => {
     const filters: any = {};
 
     if (status) filters.status = status;
     if (employeeId) filters.employeeId = employeeId;
 
-    return await LoanRepository.read({ page, rows, filters });
+    return await LoanRepository.read({ page, rows, filters, employeeWhere: employeeWhere as WhereOptions });
   };
 
   static readonly updateStatus = async (id: number, status: string, approverId: number) => {

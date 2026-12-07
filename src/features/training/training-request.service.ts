@@ -5,7 +5,7 @@ import { DEFAULT_EMPLOYEE_INCLUDE_FIELDS, EmployeeRepository } from '../employee
 import { NotificationService } from '../notifications/notification.service';
 import { TrainingRequest } from './training-request.model';
 import { TrainingRequestSchema } from './training-request.validation';
-import { Attributes } from 'sequelize';
+import { Attributes, WhereOptions } from 'sequelize';
 
 export class TrainingRequestService {
   static async createRequest(data: any, employeeId: number) {
@@ -22,12 +22,19 @@ export class TrainingRequestService {
     return request;
   }
 
-  static async getRequests({ rows, page }) {
+  static async getRequests({ rows, page, employeeWhere = {} }) {
     const requests = await TrainingRequest.findAll({
       order: [['createdAt', 'DESC']],
       limit: rows,
       offset: (page - 1) * rows,
-      include: [{ model: Employee, attributes: DEFAULT_EMPLOYEE_INCLUDE_FIELDS }],
+      include: [
+        {
+          model: Employee,
+          attributes: DEFAULT_EMPLOYEE_INCLUDE_FIELDS,
+          required: true,
+          where: employeeWhere as WhereOptions,
+        },
+      ],
     });
 
     return requests;
