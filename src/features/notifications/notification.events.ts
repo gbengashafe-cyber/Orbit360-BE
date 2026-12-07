@@ -306,12 +306,11 @@ function disciplinaryEvent(eventType: string, title: string, message: string, po
           : [];
       if (policy === 'initiator')
         return p.initiatorUserId ? [{ kind: 'workflow', companyId: p.companyId, assignedUserId: p.initiatorUserId }] : [];
-      if (policy === 'APPROVE_DISCIPLINARY' && !p.departmentId) return [];
       return [
         {
           kind: 'workflow',
           companyId: p.companyId,
-          departmentId: policy === 'APPROVE_DISCIPLINARY' ? (p.departmentId ?? undefined) : undefined,
+          departmentId: undefined,
           assignedUserId: policy === 'MANAGE_DISCIPLINARY' ? (p.assignedUserId ?? undefined) : undefined,
           permission: policy as Permission,
           excludeUserId: p.actorUserId ?? undefined,

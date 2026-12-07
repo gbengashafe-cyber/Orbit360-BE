@@ -61,7 +61,7 @@ export async function reportRows(user: DisciplinaryUser) {
       COALESCE((SELECT JSON_ARRAYAGG(f.outcome) FROM disciplinary_investigation_findings f WHERE f.case_id=c.id AND f.report_id=(SELECT r.id FROM disciplinary_investigation_reports r WHERE r.case_id=c.id ORDER BY version DESC LIMIT 1)),JSON_ARRAY()) AS findings,
       COALESCE((SELECT MAX(t.event_at) FROM disciplinary_case_timeline_events t WHERE t.case_id=c.id AND t.event_type IN (CONCAT('CASE_',c.status),CONCAT('REPORT_',c.status),IF(c.status IN ('PENDING_APPROVAL','RESUBMITTED'),'REPORT_SUBMITTED_FOR_APPROVAL',''),IF(c.status='DC_SCHEDULED','DC_HEARING_SCHEDULED',''))),c.submitted_at) AS stageStarted
       FROM disciplinary_cases c JOIN employees e ON e.id=c.employee_id AND e.company_id=c.company_id JOIN departments d ON d.id=c.department_id AND d.company_id=c.company_id
-      WHERE c.company_id=:companyId AND (c.assigned_hr_officer_user_id=:officer OR c.department_id=:managerDepartment) AND c.submitted_at IS NOT NULL ORDER BY c.submitted_at DESC,c.id DESC`,
+      WHERE c.company_id=:companyId AND (c.assigned_hr_officer_user_id=:officer OR :managerCompany) AND c.submitted_at IS NOT NULL ORDER BY c.submitted_at DESC,c.id DESC`,
       options,
     );
     const settings = await db.query<{ workflow_stage: string; target_days: number; day_basis: string }>(

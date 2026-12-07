@@ -199,7 +199,7 @@ export class DisciplinaryEvidenceService {
       (row.initiated_by_user_id === user.id && row.is_original_submission) ||
       (has(user, 'MANAGE_DISCIPLINARY') && row.assigned_hr_officer_user_id === user.id) ||
       (has(user, 'APPROVE_DISCIPLINARY') &&
-        row.department_id === user.departmentId &&
+        user.permissions?.includes('APPROVE_DISCIPLINARY') &&
         [
           'PENDING_APPROVAL',
           'RESUBMITTED',

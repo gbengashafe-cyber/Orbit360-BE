@@ -547,10 +547,10 @@ workspace.get('/approval-queue', async (req, res) => {
       JOIN users u ON u.id=v.submitted_by_user_id LEFT JOIN departments d ON d.id=c.department_id
       LEFT JOIN disciplinary_approval_actions a ON a.report_version_id=v.id
       LEFT JOIN disciplinary_sla_configuration s ON s.company_id=c.company_id AND s.workflow_stage='HR_MANAGER_APPROVAL' AND s.is_active=1
-      WHERE c.company_id=:company AND c.department_id=:department AND v.submitted_at IS NOT NULL
+      WHERE c.company_id=:company AND v.submitted_at IS NOT NULL
       ORDER BY v.submitted_at DESC,v.id DESC`,
     {
-      replacements: { company: actor.company_id, department: user.departmentId ?? null },
+      replacements: { company: actor.company_id },
       type: QueryTypes.SELECT,
       logging: false,
     },
@@ -573,8 +573,10 @@ workspace.get('/:id/workspace', async (req, res) => {
     caseId = Number(req.params.id);
   const data = await db.transaction(async (transaction) => {
     const { row } = await getCase(caseId, user, transaction);
-    const officer = user.permissions?.includes('MANAGE_DISCIPLINARY') && row.assigned_hr_officer_user_id === user.id;
-    const manager = user.permissions?.includes('APPROVE_DISCIPLINARY') && row.department_id === user.departmentId;
+    const officer =
+      user.permissions?.includes('MANAGE_DISCIPLINARY') &&
+      (row.assigned_hr_officer_user_id === user.id || (!row.assigned_hr_officer_user_id && row.status === 'SUBMITTED'));
+    const manager = user.permissions?.includes('APPROVE_DISCIPLINARY');
     if (!officer && !manager) throw ApiError.notFound('Case not found.');
     const options = { replacements: { caseId }, transaction, type: QueryTypes.SELECT as const, logging: false as const };
     const versions = await db.query(
@@ -586,6 +588,7 @@ workspace.get('/:id/workspace', async (req, res) => {
       options,
     );
     if (!officer) return { versions, approvals };
+    const allegations = await db.query('SELECT * FROM disciplinary_case_allegations WHERE case_id=:caseId ORDER BY id', options);
     const hearings = await db.query(
       'SELECT * FROM disciplinary_dc_hearings WHERE case_id=:caseId ORDER BY hearing_date,id',
       options,
@@ -606,7 +609,7 @@ workspace.get('/:id/workspace', async (req, res) => {
       'SELECT * FROM disciplinary_investigation_findings WHERE case_id=:caseId ORDER BY id',
       options,
     );
-    return { hearings, members, proceedings, investigations, findings, versions, approvals };
+    return { allegations, hearings, members, proceedings, investigations, findings, versions, approvals };
   });
   res.json(ApiResponse({ data }));
 });
@@ -624,7 +627,7 @@ workspace.get('/outcomes', async (req, res) => {
     JOIN employees e ON e.id=o.employee_id AND e.company_id=c.company_id JOIN departments d ON d.id=c.department_id
     JOIN users u ON u.id=o.approved_by_user_id
     LEFT JOIN disciplinary_sanction_implementation_records i ON i.id=(SELECT MAX(p.id) FROM disciplinary_sanction_implementation_records p WHERE p.case_id=c.id AND p.decision_id=o.decision_id)
-    WHERE c.company_id=:companyId AND (c.assigned_hr_officer_user_id=:officer OR c.department_id=:managerDepartment) ORDER BY o.approval_date DESC,o.id DESC`,
+    WHERE c.company_id=:companyId AND (c.assigned_hr_officer_user_id=:officer OR :managerCompany) ORDER BY o.approval_date DESC,o.id DESC`,
     { replacements: scope, type: QueryTypes.SELECT, logging: false },
   );
   const reviews = await db.query(
@@ -635,7 +638,7 @@ workspace.get('/outcomes', async (req, res) => {
     FROM disciplinary_approval_actions a JOIN disciplinary_cases c ON c.id=a.case_id JOIN disciplinary_dc_report_versions v ON v.id=a.report_version_id AND v.case_id=c.id
     LEFT JOIN disciplinary_dc_decisions dc ON dc.report_version_id=v.id AND dc.case_id=c.id JOIN users u ON u.id=a.approver_user_id
     JOIN employees e ON e.id=c.employee_id AND e.company_id=c.company_id JOIN departments d ON d.id=c.department_id
-    WHERE c.company_id=:companyId AND (c.assigned_hr_officer_user_id=:officer OR c.department_id=:managerDepartment)
+    WHERE c.company_id=:companyId AND (c.assigned_hr_officer_user_id=:officer OR :managerCompany)
     AND (a.action='DECLINED' OR (a.action='APPROVED' AND dc.decision_name='Further Investigation'))`,
     { replacements: scope, type: QueryTypes.SELECT, logging: false },
   );

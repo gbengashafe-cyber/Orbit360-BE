@@ -92,7 +92,7 @@ export async function getCase(id: number, user: DisciplinaryUser, transaction?: 
 
 const confidentialAccess = (user: DisciplinaryUser, row: any) =>
   (user.permissions?.includes('MANAGE_DISCIPLINARY') && row.assigned_hr_officer_user_id === user.id) ||
-  (user.permissions?.includes('APPROVE_DISCIPLINARY') && row.department_id === user.departmentId && row.status !== 'DRAFT');
+  (user.permissions?.includes('APPROVE_DISCIPLINARY') && row.status !== 'DRAFT');
 const canSee = (user: DisciplinaryUser, row: any) =>
   confidentialAccess(user, row) ||
   row.initiated_by_user_id === user.id ||
@@ -197,7 +197,7 @@ export class DisciplinaryService {
        FROM disciplinary_employee_outcomes o JOIN disciplinary_cases c ON c.id=o.case_id AND c.company_id=o.company_id
        JOIN disciplinary_dc_report_versions v ON v.id=o.report_version_id AND v.case_id=c.id AND v.report_status='APPROVED'
        WHERE c.company_id=:companyId AND o.employee_id=:employeeId AND c.employee_id=o.employee_id
-       AND (c.assigned_hr_officer_user_id=:officer OR c.department_id=:managerDepartment)
+       AND (c.assigned_hr_officer_user_id=:officer OR :managerCompany)
        ORDER BY o.approval_date DESC, o.id DESC`,
       { replacements: { ...scope, employeeId }, type: QueryTypes.SELECT, logging: false },
     );
@@ -206,9 +206,9 @@ export class DisciplinaryService {
   static async reportingScope(user: DisciplinaryUser) {
     const permissions = user.permissions ?? [];
     const officer = permissions.includes('MANAGE_DISCIPLINARY') ? user.id : null;
-    const managerDepartment = permissions.includes('APPROVE_DISCIPLINARY') ? (user.departmentId ?? null) : null;
-    if (!officer && !managerDepartment) throw ApiError.forbidden('Disciplinary reporting permission required.');
-    return { companyId: (await actorCompany(user)).company_id, officer, managerDepartment };
+    const managerCompany = permissions.includes('APPROVE_DISCIPLINARY') ? 1 : 0;
+    if (!officer && !managerCompany) throw ApiError.forbidden('Disciplinary reporting permission required.');
+    return { companyId: (await actorCompany(user)).company_id, officer, managerCompany };
   }
   static async createApprovedOutcomes(transaction: Transaction, row: any, version: any, user: DisciplinaryUser) {
     const snapshot = typeof version.snapshot_json === 'string' ? JSON.parse(version.snapshot_json) : version.snapshot_json || {};
@@ -433,8 +433,7 @@ export class DisciplinaryService {
     if (user.permissions?.includes('MANAGE_DISCIPLINARY'))
       recordScope.push("(assigned_hr_officer_user_id=:userId OR (assigned_hr_officer_user_id IS NULL AND status='SUBMITTED'))");
     if (user.permissions?.includes('APPROVE_DISCIPLINARY')) {
-      params.department = user.departmentId ?? null;
-      recordScope.push("(department_id=:department AND status<>'DRAFT')");
+      recordScope.push("(status<>'DRAFT')");
     }
     conditions.push('(' + recordScope.join(' OR ') + ')');
     if (query.status) {
@@ -546,7 +545,7 @@ export class DisciplinaryService {
         options,
       );
       const stored = draft.snapshot_json;
-      if (!investigation || stored.investigationId !== investigation.id)
+      if (!investigation || (stored.investigationId ?? stored.investigation?.id) !== investigation.id)
         throw ApiError.conflict('Review the decisions against the latest investigation.');
       const findings = await db.query(
         'SELECT f.*,f.allegation_id AS allegationId FROM disciplinary_investigation_findings f WHERE report_id=:reportId AND case_id=:id',
@@ -679,8 +678,7 @@ export class DisciplinaryService {
       throw ApiError.validationError('Select the report sections requiring correction.');
     return db.transaction(async (transaction) => {
       const { row } = await getCase(id, user, transaction, true);
-      if (row.department_id !== user.departmentId || !user.permissions?.includes('APPROVE_DISCIPLINARY'))
-        throw ApiError.notFound('Disciplinary case not found');
+      if (!user.permissions?.includes('APPROVE_DISCIPLINARY')) throw ApiError.notFound('Disciplinary case not found');
       if (!['PENDING_APPROVAL', 'RESUBMITTED'].includes(row.status)) throw badTransition(row.status, action);
       if (row.initiated_by_user_id === user.id) throw ApiError.forbidden('A report cannot be approved by its initiator');
       const [version] = await db.query<any>(
@@ -706,8 +704,15 @@ export class DisciplinaryService {
         },
       );
       await db.query(
-        "UPDATE disciplinary_dc_report_versions SET report_status=:action, updated_by=:userId, updated_at=NOW(), record_version=record_version+1 WHERE id=:versionId AND report_status='SUBMITTED'",
-        { replacements: { action, userId: user.id, versionId: version.id }, transaction },
+        "UPDATE disciplinary_dc_report_versions SET report_status=:reportStatus, updated_by=:userId, updated_at=NOW(), record_version=record_version+1 WHERE id=:versionId AND report_status='SUBMITTED'",
+        {
+          replacements: {
+            reportStatus: action === 'RETURNED_FOR_EDIT' ? 'DRAFT' : action,
+            userId: user.id,
+            versionId: version.id,
+          },
+          transaction,
+        },
       );
       const status = action === 'APPROVED' ? await this.createApprovedOutcomes(transaction, row, version, user) : action;
       await db.query(

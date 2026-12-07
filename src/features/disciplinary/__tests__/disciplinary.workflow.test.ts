@@ -57,7 +57,7 @@ test('SLA calculation supports working days and overdue states', () => {
   assert.equal(overdue.overdueDuration, 3);
 });
 
-test('report reviewer notifications require organisational scope and deduplicate per submitted version', () => {
+test('report reviewer notifications use company scope and deduplicate per submitted version', () => {
   const event = getNotificationEvent('DISCIPLINARY_REPORT_RESUBMITTED')!;
   const payload = {
     recordId: 12,
@@ -68,12 +68,21 @@ test('report reviewer notifications require organisational scope and deduplicate
     actorUserId: 8,
     occurredAt: new Date(),
   };
-  assert.deepEqual(event.recipients({ ...payload, departmentId: null }), []);
+  assert.deepEqual(event.recipients({ ...payload, departmentId: null }), [
+    {
+      kind: 'workflow',
+      companyId: 4,
+      departmentId: undefined,
+      assignedUserId: undefined,
+      permission: 'APPROVE_DISCIPLINARY',
+      excludeUserId: 8,
+    },
+  ]);
   assert.deepEqual(event.recipients(payload), [
     {
       kind: 'workflow',
       companyId: 4,
-      departmentId: 7,
+      departmentId: undefined,
       assignedUserId: undefined,
       permission: 'APPROVE_DISCIPLINARY',
       excludeUserId: 8,
