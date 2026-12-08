@@ -38,17 +38,17 @@ LeaveBalance.init(
       allowNull: false,
     },
     totalDays: {
-      type: DataTypes.INTEGER,
+      type: DataTypes.DECIMAL(10, 1),
       allowNull: false,
       defaultValue: 0,
     },
     usedDays: {
-      type: DataTypes.INTEGER,
+      type: DataTypes.DECIMAL(10, 1),
       allowNull: false,
       defaultValue: 0,
     },
     remainingDays: {
-      type: DataTypes.INTEGER,
+      type: DataTypes.DECIMAL(10, 1),
       allowNull: false,
       defaultValue: 0,
     },

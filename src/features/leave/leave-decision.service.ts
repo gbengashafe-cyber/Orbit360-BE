@@ -4,12 +4,15 @@ import { ApprovalUtil } from '../../utils/approval.util';
 import { Employee } from '../employee/employee.model';
 import { NotificationService } from '../notifications/notification.service';
 import { Leave } from './leave.model';
+import { LeaveBalanceService } from './leave-balance.service';
+import { calculateLeaveDays } from './leave.utils';
 
 export class LeaveDecisionService {
   constructor(
     private readonly database: typeof db,
     private readonly leaveModel: typeof Leave,
     private readonly employeeModel: typeof Employee,
+    private readonly balances: typeof LeaveBalanceService,
   ) {}
 
   async decide({
@@ -63,6 +66,22 @@ export class LeaveDecisionService {
       });
       if (updated !== 1) throw ApiError.conflict('Leave request has already been processed');
       if (action.toLowerCase() === 'approved') {
+        const days = calculateLeaveDays(leave.startDate, leave.endDate, leave.leave_period);
+        if (!days) throw ApiError.badRequest('Leave dates or period are invalid');
+        const year = new Date(leave.startDate).getUTCFullYear();
+        const balance = await this.balances.requireAvailable({
+          employeeId: leave.employeeId,
+          leaveType: leave.type,
+          year,
+          days,
+          transaction,
+        });
+        if (balance) {
+          await balance.update(
+            { usedDays: Number(balance.usedDays) + days, remainingDays: Number(balance.remainingDays) - days },
+            { transaction },
+          );
+        }
         await this.employeeModel.update({ status: 'ON_LEAVE' }, { where: { id: leave.employeeId }, transaction });
       }
       NotificationService.notifyAfterCommit(transaction, isRejected ? 'LEAVE_REJECTED' : 'LEAVE_APPROVED', {

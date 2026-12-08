@@ -17,7 +17,7 @@ const createLeaveSchema = z.object({
     message: 'Invalid leave type',
   }),
   reason: z.string().optional().nullable(),
-  leave_period: z.string().optional().nullable(),
+  leave_period: z.enum(['full_day', 'half_day_morning', 'half_day_afternoon']).optional().nullable(),
   selected_supervisor_id: z.preprocess(
     (val) => (typeof val === 'string' && val ? parseInt(val, 10) : val),
     z.number().int().positive().optional().nullable(),

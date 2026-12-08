@@ -7,6 +7,7 @@ import { NotificationService } from '../../notifications/notification.service';
 import { Leave } from '../leave.model';
 import { LeaveBalance } from '../leave-balance.model';
 import { LeaveController } from '../leave.controller';
+import { LeaveBalanceService } from '../leave-balance.service';
 
 const SUBMITTED_AT = new Date('2026-12-02T10:00:00.000Z');
 const TX = { id: 'leave-test-transaction' } as any;
@@ -54,6 +55,7 @@ after(() => db.close());
 
 describe('leave notification integration', () => {
   it('notifies the requester after leave submission succeeds', async () => {
+    mockTransaction();
     const employee = { id: 21, email: 'ada@example.com' };
     const created = leaveRecord({ id: 501, createdAt: SUBMITTED_AT });
     const notifyCalls: { eventType: string; payload: unknown }[] = [];
@@ -61,6 +63,7 @@ describe('leave notification integration', () => {
     mock.method(Leave, 'create', async () => created as any);
     mock.method(Leave, 'findByPk', async () => created as any);
     mock.method(LeaveBalance, 'findOne', async () => null);
+    mock.method(LeaveBalanceService, 'requireAvailable', async () => ({ totalDays: 15, remainingDays: 15 }) as any);
     mock.method(NotificationService, 'notify', async (eventType: string, payload: any) => {
       notifyCalls.push({ eventType, payload });
       return { eventType, status: 'delivered', deliveries: [] } as any;
@@ -92,6 +95,11 @@ describe('leave notification integration', () => {
 
   it('notifies the requester and assigned reliever only after approved state transition', async () => {
     const leave = leaveRecord();
+    mock.method(
+      LeaveBalanceService,
+      'requireAvailable',
+      async () => ({ usedDays: 0, remainingDays: 15, update: async () => {} }) as any,
+    );
     const dispatchOrder: string[] = [];
     mockTransaction();
     mock.method(Leave, 'findByPk', async () => leave as any);
@@ -138,6 +146,11 @@ describe('leave notification integration', () => {
 
   it('does not notify when the covering employee is not assigned', async () => {
     const leave = leaveRecord({ covering_employee_id: null });
+    mock.method(
+      LeaveBalanceService,
+      'requireAvailable',
+      async () => ({ usedDays: 0, remainingDays: 15, update: async () => {} }) as any,
+    );
     mockTransaction();
     mockAfterCommit();
     mock.method(Leave, 'findByPk', async () => leave as any);

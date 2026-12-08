@@ -9,7 +9,8 @@ import { LeaveBalance } from './leave-balance.model';
 import { LeaveType } from './leave-type.model';
 import { Leave } from './leave.model';
 import { NotificationService } from '../notifications/notification.service';
-import { calculateWorkingDays, validateLeaveDates } from './leave.utils';
+import { calculateLeaveDays, validateLeaveDates } from './leave.utils';
+import { LeaveBalanceService } from './leave-balance.service';
 import { leaveAccessService } from './leave-access.provider';
 import { leaveDocumentService } from './leave-document.provider';
 import { leaveDecisionService } from './leave-decision.provider';
@@ -51,27 +52,44 @@ export class LeaveController {
     }
 
     // Calculate working days (excluding weekends)
-    const workingDays = calculateWorkingDays(startDate, endDate);
-
+    const workingDays = calculateLeaveDays(startDate, endDate, leave_period);
+    if (!workingDays) throw ApiError.badRequest('Select working dates; half-day leave must be on one working date');
+    const year = new Date(startDate).getUTCFullYear();
     const documents = await leaveDocumentService.store((req as any).files || []);
     let leave: Leave;
+    let leaveBalance: LeaveBalance | null;
     try {
-      leave = await Leave.create({
-        employeeId: employee.id,
-        startDate,
-        endDate,
-        type,
-        reason,
-        leave_period,
-        selected_supervisor_id,
-        covering_employee_id,
-        handover_notes,
-        emergency_contact,
-        alternative_email,
-        supporting_documents: documents.supporting.length ? JSON.stringify(documents.supporting) : null,
-        handover_documents: documents.handover.length ? JSON.stringify(documents.handover) : null,
-        status: 'PENDING_APPROVAL',
+      const result = await db.transaction(async (transaction) => {
+        const balance = await LeaveBalanceService.requireAvailable({
+          employeeId: employee.id,
+          leaveType: type,
+          year,
+          days: workingDays,
+          transaction,
+        });
+        const created = await Leave.create(
+          {
+            employeeId: employee.id,
+            startDate,
+            endDate,
+            type,
+            reason,
+            leave_period,
+            selected_supervisor_id,
+            covering_employee_id,
+            handover_notes,
+            emergency_contact,
+            alternative_email,
+            supporting_documents: documents.supporting.length ? JSON.stringify(documents.supporting) : null,
+            handover_documents: documents.handover.length ? JSON.stringify(documents.handover) : null,
+            status: 'PENDING_APPROVAL',
+          },
+          { transaction },
+        );
+        return { created, balance };
       });
+      leave = result.created;
+      leaveBalance = result.balance;
     } catch (error) {
       await leaveDocumentService.remove([...documents.supporting, ...documents.handover]);
       throw error;
@@ -96,25 +114,21 @@ export class LeaveController {
     });
 
     // Get leave balance for this employee and leave type
-    const leaveBalance = await LeaveBalance.findOne({
-      where: { employeeId: employee.id, leaveType: type, year: new Date().getFullYear() },
-    });
-
     res.status(201).json(
       ApiResponse({
         data: createdLeave,
         message: 'Leave request created successfully',
         leaveInfo: {
           calculatedDays: workingDays,
-          allocatedDays: leaveBalance?.totalDays || 0,
-          remainingDays: leaveBalance ? leaveBalance.remainingDays - workingDays : 0,
+          allocatedDays: leaveBalance?.totalDays ?? null,
+          remainingDays: leaveBalance ? Number(leaveBalance.remainingDays) - workingDays : null,
         },
       }),
     );
   }
 
   static async calculateLeaveDays(req: Request, res: Response) {
-    const { employeeId, startDate, endDate, type } = req.body;
+    const { employeeId, startDate, endDate, type, leave_period } = req.body;
     await leaveAccessService.assertCanReadEmployee({ actor: req.user, employeeId });
 
     // Validate leave dates
@@ -124,11 +138,12 @@ export class LeaveController {
     }
 
     // Calculate working days (excluding weekends)
-    const workingDays = calculateWorkingDays(startDate, endDate);
+    const workingDays = calculateLeaveDays(startDate, endDate, leave_period);
+    if (!workingDays) throw ApiError.badRequest('Select working dates; half-day leave must be on one working date');
 
     // Get leave balance for this employee and leave type
     const leaveBalance = await LeaveBalance.findOne({
-      where: { employeeId, leaveType: type, year: new Date().getFullYear() },
+      where: { employeeId, leaveType: type, year: new Date(startDate).getUTCFullYear() },
     });
 
     res.json(
@@ -136,9 +151,9 @@ export class LeaveController {
         message: 'Leave days calculated successfully',
         data: {
           calculatedDays: workingDays,
-          allocatedDays: leaveBalance?.totalDays || 0,
-          usedDays: leaveBalance?.usedDays || 0,
-          remainingDays: leaveBalance ? leaveBalance.remainingDays - workingDays : 0,
+          allocatedDays: leaveBalance?.totalDays ?? null,
+          usedDays: leaveBalance?.usedDays ?? null,
+          remainingDays: leaveBalance ? Number(leaveBalance.remainingDays) - workingDays : null,
           startDate,
           endDate,
           leaveType: type,
@@ -290,7 +305,9 @@ export class LeaveController {
   static async getLeaveBalance(req: Request, res: Response) {
     const { employeeId } = req.params;
     await leaveAccessService.assertCanReadEmployee({ actor: req.user, employeeId });
-    const year = req.query.year ? Number(req.query.year) : new Date().getFullYear();
+    const year = req.query.year
+      ? Number(req.query.year)
+      : Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric' }).format(new Date()));
 
     const balances = await LeaveBalance.findAll({
       where: { employeeId, year },

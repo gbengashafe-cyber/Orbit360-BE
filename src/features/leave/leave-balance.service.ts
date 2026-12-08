@@ -2,6 +2,7 @@ import { Transaction } from 'sequelize';
 import { logger } from '../../utils/logger';
 import { LeaveBalance } from './leave-balance.model';
 import { Employee } from '../employee/employee.model';
+import { ApiError } from '../../utils/api-error';
 
 // Default leave entitlements per year
 const DEFAULT_LEAVE_ENTITLEMENTS: { [key: string]: number } = {
@@ -15,6 +16,30 @@ const DEFAULT_LEAVE_ENTITLEMENTS: { [key: string]: number } = {
 };
 
 export class LeaveBalanceService {
+  static async requireAvailable({
+    employeeId,
+    leaveType,
+    year,
+    days,
+    transaction,
+  }: {
+    employeeId: number;
+    leaveType: string;
+    year: number;
+    days: number;
+    transaction?: Transaction;
+  }) {
+    if (leaveType === 'unpaid') return null;
+    const balance = await LeaveBalance.findOne({
+      where: { employeeId, leaveType, year },
+      transaction,
+      ...(transaction ? { lock: transaction.LOCK.UPDATE } : {}),
+    });
+    if (!balance) throw ApiError.badRequest(`No ${leaveType} leave balance is available for ${year}`);
+    if (Number(balance.remainingDays) < days) throw ApiError.badRequest(`Insufficient ${leaveType} leave balance`);
+    return balance;
+  }
+
   /**
    * Initialize leave balances for a new employee
    * Should be called when an employee is created
