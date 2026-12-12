@@ -1,0 +1,17 @@
+{
+  "mail": {
+    "server": "smtp.gmail.com",
+    "serverPort": 587,
+    "frontendURL": "http://localhost:5173"
+  },
+  "tokenExpiry": { "access": 1200, "refresh": 86400 },
+  "authentication": { "maxFailedLoginAttempts": 5 },
+  "payroll": { "pensionRate": 0.08 },
+  "payrollReport": {
+    "storagePath": "payroll-reports",
+    "maxFileSizeInMB": 5,
+    "storageServer": "/"
+  },
+  "leaveDocuments": { "storagePath": "storage/leave-documents" },
+  "ldapsUrl": "ldaps:\\domain.com:639"
+}

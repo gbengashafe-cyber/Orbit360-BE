@@ -47,8 +47,6 @@ test('scoped configuration, delegated authority, audited transitions and immutab
           email,
           password: 'fixture',
           status: 'ACTIVE',
-          jobRoleId,
-          departmentId: department.id,
         },
         options,
       );
@@ -91,6 +89,7 @@ test('scoped configuration, delegated authority, audited transitions and immutab
         },
         options,
       );
+      await user.update({ employeeId: employee.id }, options);
       return { user, employee };
     };
     const manager = await actor(1, managerRole.id);

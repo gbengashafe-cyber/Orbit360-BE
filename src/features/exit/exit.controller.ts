@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error';
+import { ApprovalUtil } from '../../utils/approval.util';
 import { ApiResponse } from '../../utils/api-response';
 import { emailService } from '../../utils/email.service';
 import { logger } from '../../utils/logger';
@@ -8,6 +9,7 @@ import { NotificationService } from '../notifications/notification.service';
 import { User } from '../users/user.model';
 import { Exit } from './exit.model';
 import { exitIdParamSchema } from './exit.validators';
+import { exitDecisionService } from './exit-decision.provider';
 
 export class ExitController {
   private static readonly notifyTerminalTransition = async (
@@ -61,7 +63,7 @@ export class ExitController {
         try {
           // Get all HR admin users
           const hrAdmins = await User.findAll({
-            where: { role: ['admin', 'admin_officer'] },
+            where: { profileType: 'ADMIN', permissionSet: 'USER_ADMIN' },
             attributes: ['email', 'firstName', 'lastName'],
           });
 
@@ -83,10 +85,12 @@ export class ExitController {
         }
       });
 
-      res.status(201).json({
-        data: exit,
-        message: 'Exit request created successfully',
-      });
+      res.status(201).json(
+        ApiResponse({
+          data: exit,
+          message: 'Exit request created successfully',
+        }),
+      );
     } catch (error) {
       logger.error(`Error creating exit: ${error}`);
       next(error);
@@ -104,15 +108,17 @@ export class ExitController {
         order: [['createdAt', 'DESC']],
       });
 
-      res.json({
-        data: exits,
-        pagination: {
-          total: count,
-          page,
-          rows,
-          pages: Math.ceil(count / rows),
-        },
-      });
+      res.json(
+        ApiResponse({
+          data: exits,
+          pagination: {
+            total: count,
+            page,
+            rows,
+            pages: Math.ceil(count / rows),
+          },
+        }),
+      );
     } catch (error) {
       logger.error(`Error fetching exits: ${error}`);
       next(error);
@@ -134,15 +140,17 @@ export class ExitController {
         order: [['createdAt', 'DESC']],
       });
 
-      res.json({
-        data: exits,
-        pagination: {
-          total: count,
-          page: pageNum,
-          rows: rowNum,
-          pages: Math.ceil(count / rowNum),
-        },
-      });
+      res.json(
+        ApiResponse({
+          data: exits,
+          pagination: {
+            total: count,
+            page: pageNum,
+            rows: rowNum,
+            pages: Math.ceil(count / rowNum),
+          },
+        }),
+      );
     } catch (error) {
       logger.error(`Error fetching employee exits: ${error}`);
       next(error);
@@ -158,7 +166,7 @@ export class ExitController {
         throw ApiError.notFound('Exit request not found');
       }
 
-      res.json({ data: exit });
+      res.json(ApiResponse({ data: exit }));
     } catch (error) {
       logger.error(`Error fetching exit: ${error}`);
       next(error);
@@ -174,16 +182,32 @@ export class ExitController {
         throw ApiError.notFound('Exit request not found');
       }
 
+      const protectedFields = [
+        'reviewerComment',
+        'reviewerComments',
+        'reviewerId',
+        'reviewerDate',
+        'finalComments',
+        'finalApprovalStatus',
+        'finalApprovalDate',
+        'finalApprovalBy',
+      ];
+      const changesDecision = ['approved', 'rejected'].includes(String(req.body.status || '').toLowerCase());
+      const changesReviewFields = protectedFields.some((field) => Object.prototype.hasOwnProperty.call(req.body, field));
+      if (changesDecision || changesReviewFields)
+        throw ApiError.badRequest('Use the review or approval endpoints to record a decision');
       const previousStatus = exit.status;
       const previousFinalApprovalStatus = exit.finalApprovalStatus;
       await exit.update(req.body);
       await ExitController.notifyTerminalTransition(exit, previousStatus, previousFinalApprovalStatus, req.user?.id);
       const updatedExit = await Exit.findByPk(id);
 
-      res.json({
-        data: updatedExit,
-        message: 'Exit request updated successfully',
-      });
+      res.json(
+        ApiResponse({
+          data: updatedExit,
+          message: 'Exit request updated successfully',
+        }),
+      );
     } catch (error) {
       logger.error(`Error updating exit: ${error}`);
       next(error);
@@ -201,61 +225,46 @@ export class ExitController {
 
       await exit.destroy();
 
-      res.json({
-        data: { id },
-        message: 'Exit request deleted successfully',
-      });
+      res.json(
+        ApiResponse({
+          data: { id },
+          message: 'Exit request deleted successfully',
+        }),
+      );
     } catch (error) {
       logger.error(`Error deleting exit: ${error}`);
       next(error);
     }
   }
 
-  static async approveExit(req: Request, res: Response) {
+  static async approve(req: Request, res: Response) {
+    return ExitController.finalDecision(req, res, 'approved', ApprovalUtil.parseComment(req.body, 'APPROVED'));
+  }
+
+  static async reject(req: Request, res: Response) {
+    return ExitController.finalDecision(req, res, 'rejected', ApprovalUtil.parseComment(req.body, 'REJECTED'));
+  }
+
+  private static async finalDecision(
+    req: Request,
+    res: Response,
+    action: 'approved' | 'rejected',
+    comment: string | null | undefined,
+  ) {
     const { id } = req.params;
-    const { action } = req.body;
-
-    const exit = await Exit.findByPk(id);
-    if (!exit) {
-      throw ApiError.notFound('Exit request not found');
+    const previous = await Exit.findByPk(id);
+    const previousStatus = previous?.status;
+    const previousFinalApprovalStatus = previous?.finalApprovalStatus;
+    const updatedExit = await exitDecisionService.decide({
+      id,
+      action,
+      comment,
+      checkerId: req.user?.id,
+      checkerEmployeeId: req.user?.employeeRecord?.id,
+    });
+    if (previousStatus && previousFinalApprovalStatus && updatedExit) {
+      await ExitController.notifyTerminalTransition(updatedExit, previousStatus, previousFinalApprovalStatus, req.user?.id);
     }
-
-    const previousStatus = exit.status;
-    const previousFinalApprovalStatus = exit.finalApprovalStatus;
-
-    const decision = {
-      status: action === 'approved' ? 'approved' : 'rejected',
-      finalApprovalStatus: action === 'approved' ? 'approved' : 'rejected',
-      finalApprovalDate: new Date(),
-      finalApprovalBy: String(req.user?.id || 'system'),
-    } as const;
-    const [updated] = await Exit.update(decision, {
-      where: { id: exit.id, status: previousStatus, finalApprovalStatus: previousFinalApprovalStatus },
-    });
-    if (!updated) throw ApiError.conflict('Exit decision already changed.');
-    exit.set(decision);
-    await ExitController.notifyTerminalTransition(exit, previousStatus, previousFinalApprovalStatus, req.user?.id);
-
-    const updatedExit = await Exit.findByPk(id, { include: [{ model: Employee, as: 'employee' }] });
-
-    // Send notification email to employee (non-blocking)
-    setImmediate(async () => {
-      try {
-        if (updatedExit && action === 'approved' && updatedExit?.employee?.email) {
-          await emailService.sendExitApprovalEmail(
-            updatedExit?.employee?.email,
-            updatedExit?.employee?.firstName,
-            new Date(updatedExit.lastWorkingDate).toLocaleDateString(),
-          );
-          logger.info(`Exit approval email sent to ${updatedExit?.employee?.email}`);
-        } else if (action === 'rejected' && updatedExit) {
-          logger.info(`Exit rejected for employee ${updatedExit.employeeId}. Consider sending rejection email.`);
-        }
-      } catch (emailError) {
-        logger.error(`Failed to send approval email: ${emailError}`);
-        // Don't block the response if email fails
-      }
-    });
 
     res.json(
       ApiResponse({
@@ -265,36 +274,35 @@ export class ExitController {
     );
   }
 
-  static async reviewExit(req: Request, res: Response) {
-    const { action } = req.body;
+  static async approveReview(req: Request, res: Response) {
+    return ExitController.reviewDecision(req, res, 'approved', ApprovalUtil.parseComment(req.body, 'APPROVED'));
+  }
 
+  static async rejectReview(req: Request, res: Response) {
+    return ExitController.reviewDecision(req, res, 'rejected', ApprovalUtil.parseComment(req.body, 'REJECTED'));
+  }
+
+  private static async reviewDecision(
+    req: Request,
+    res: Response,
+    action: 'approved' | 'rejected',
+    comment: string | null | undefined,
+  ) {
     const { id } = exitIdParamSchema.parse(req.params);
-
-    const exit = await Exit.findByPk(id);
-    if (!exit) {
-      throw ApiError.notFound('Exit request not found');
-    }
-
-    const previousStatus = exit.status;
-    const previousFinalApprovalStatus = exit.finalApprovalStatus;
-
-    const changes = {
-      finalApprovalStatus: action === 'approved' ? 'cleared' : 'rejected',
-      reviewerDate: new Date(),
-      reviewerId: req.user?.id,
-    } as const;
-    const [updated] = await Exit.update(changes, { where: { id, finalApprovalStatus: 'pending', status: previousStatus } });
-    if (updated !== 1) throw ApiError.conflict('Exit review already processed.');
-    exit.set(changes);
-    if (action === 'approved')
+    const previous = await Exit.findByPk(id);
+    const previousStatus = previous?.status;
+    const previousFinalApprovalStatus = previous?.finalApprovalStatus;
+    const updatedExit = await exitDecisionService.review({ id, action, comment, checkerId: req.user?.id });
+    if (updatedExit && action === 'approved') {
       await NotificationService.notify('EXIT_AUTHORIZATION', {
-        recordId: exit.id,
-        employeeId: exit.employeeId,
+        recordId: updatedExit.id,
+        employeeId: updatedExit.employeeId,
         userId: req.user?.id,
       });
-    await ExitController.notifyTerminalTransition(exit, previousStatus, previousFinalApprovalStatus, req.user?.id);
-
-    const updatedExit = await Exit.findByPk(id, { include: [{ model: Employee, as: 'employee' }] });
+    }
+    if (previousStatus && previousFinalApprovalStatus && updatedExit) {
+      await ExitController.notifyTerminalTransition(updatedExit, previousStatus, previousFinalApprovalStatus, req.user?.id);
+    }
 
     res.json(
       ApiResponse({

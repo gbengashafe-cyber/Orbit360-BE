@@ -10,7 +10,16 @@ router.use([validateAuthToken]);
 
 // Employee interactions
 router.get('/me', EmployeeController.getUserEmployeeRecord);
-router.get('/:id/payrolls', EmployeeController.getEmployeePayrollRecords);
+router.get(
+  '/:id/payrolls',
+  (req, res, next) => {
+    if (req.user?.employeeRecord?.id && String(req.user.employeeRecord.id) === req.params.id) {
+      return next();
+    }
+    return hasRequiredPermission('LIST_PAYROLLS')(req, res, next);
+  },
+  EmployeeController.getEmployeePayrollRecords,
+);
 router.get('/loans', EmployeeController.getLoanRecords);
 router.get('/training-requests', EmployeeController.getTrainingRequests);
 router.post('/loans', validateEmployeeLoanRequest, EmployeeController.createLoanRequest);
@@ -18,9 +27,10 @@ router.put('/loans/:loanId', validateEmployeeLoanRequest, EmployeeController.upd
 router.patch('/loans/:loanId/cancellation', EmployeeController.cancelLoanRequest);
 
 // HR Interactions
-router.get('/', hasRequiredPermission('LIST_EMPLOYEES', { allowAdmin: true }), EmployeeController.getAll);
-router.get('/directory', hasRequiredPermission('LIST_EMPLOYEES', { allowAdmin: true }), EmployeeController.getDirectory);
-router.get('/:id', hasRequiredPermission('LIST_EMPLOYEES', { allowAdmin: true }), EmployeeController.getById);
+router.get('/', hasRequiredPermission('LIST_EMPLOYEES'), EmployeeController.getAll);
+router.get('/directory', hasRequiredPermission('LIST_EMPLOYEES'), EmployeeController.getDirectory);
+router.get('/audit-directory', hasRequiredPermission('LIST_EMPLOYEE_DIRECTORY'), EmployeeController.getAuditDirectory);
+router.get('/:id', hasRequiredPermission('LIST_EMPLOYEES'), EmployeeController.getById);
 router.post('/', hasRequiredPermission('MANAGE_EMPLOYEES'), validateCreateEmployee, EmployeeController.createCreationRequest);
 router.patch(
   '/:id',

@@ -149,6 +149,9 @@ export class OnboardingController {
       if (!onboarding) {
         throw ApiError.notFound('Onboarding not found');
       }
+      if (!req.user?.permissions?.includes('MANAGE_ONBOARDING') && req.user?.employeeRecord?.id !== onboarding.employeeId) {
+        throw ApiError.forbidden('You do not have permission to access this onboarding record');
+      }
 
       const isOwner = req.user?.employeeRecord?.id === onboarding.employeeId;
       if (!isOwner) {

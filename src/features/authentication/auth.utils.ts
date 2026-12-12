@@ -2,9 +2,10 @@ import config from 'config';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import generator from 'generate-password';
-import { Client } from 'ldapts';
+import { Client, InvalidCredentialsError } from 'ldapts';
 import owasp from 'owasp-password-strength-test';
 import { logger } from '../../utils/logger';
+import { ApiError } from '../../utils/api-error';
 
 owasp.config({
   minLength: 12,
@@ -36,10 +37,11 @@ export const authenticateLDAPS = async (username: string, password: string) => {
     await client.bind(userDN, password);
     return true;
   } catch (error) {
-    logger.error(`Authentication failed for user: ${username}. ${error}`);
-    return false;
+    if (error instanceof InvalidCredentialsError) return false;
+    logger.error('Directory authentication is unavailable');
+    throw ApiError.internalServerError('Authentication is temporarily unavailable');
   } finally {
-    await client.unbind();
+    await client.unbind().catch(() => undefined);
   }
 };
 

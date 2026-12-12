@@ -2,25 +2,29 @@ import { NextFunction, Request, Response } from 'express';
 import { InferAttributes } from 'sequelize';
 import { AuditLog } from '../../audit-log/audit-log.model';
 import { db } from '../../db';
+import { env } from '../../config/env';
 import { ApiError } from '../../utils/api-error';
 import { ApiResponse } from '../../utils/api-response';
 import { logger } from '../../utils/logger';
 import { EmployeeRepository } from '../employee/employee.repository';
 import { User } from '../users/user.model';
-import { UserRepository } from '../users/user.repository';
-import { AuthRepository } from './auth.repository';
-import { authenticateLDAPS, AuthUtil, REFRESH_TOKEN_COOKIE_NAME, TOKEN_FINGERPRINT_COOKIE_NAME } from './auth.utils';
+import { userRepository } from '../users/user.repository.provider';
+import { AuthUtil, REFRESH_TOKEN_COOKIE_NAME, TOKEN_FINGERPRINT_COOKIE_NAME } from './auth.utils';
+import { loginAttemptService } from './login-attempt.provider';
 import { RefreshTokenRepository } from './refresh-token.repository';
 import { REFRESH_TOKEN_EXPIRY, RefreshTokenPayload, TokenUtil } from './token.util';
 
 export class AuthController {
+  static readonly login = (req: Request, res: Response) =>
+    env.AUTH_METHOD === 'LDAP' ? AuthController.ldapLogin(req, res) : AuthController.passwordLogin(req, res);
+
   private static async handleUserLogin({
     res,
     user,
     updateLastLoginDate = false,
   }: {
     res: Response;
-    user: Omit<InferAttributes<User>, 'password'>;
+    user: Pick<InferAttributes<User>, 'id' | 'email' | 'status' | 'accessVersion'>;
     updateLastLoginDate?: boolean;
   }) {
     if (!['ACTIVE'].includes(user.status)) {
@@ -32,16 +36,21 @@ export class AuthController {
     const accessToken = TokenUtil.generateToken({
       sub: String(user.id),
       ctx: userContextHash,
+      ver: user.accessVersion,
     });
 
     const refreshTokenId = crypto.randomUUID();
     const refreshToken = TokenUtil.generateRefreshToken({
       sub: String(user.id),
       ctx: userContextHash,
+      ver: user.accessVersion,
       rid: refreshTokenId,
     });
 
     await db.transaction(async (transaction) => {
+      const currentUser = await User.findByPk(user.id, { transaction, lock: transaction.LOCK.UPDATE });
+      const accountChanged = !currentUser || currentUser.status !== 'ACTIVE' || currentUser.accessVersion !== user.accessVersion;
+      if (accountChanged) throw ApiError.unauthenticated('Authentication failed');
       await RefreshTokenRepository.save(
         {
           id: refreshTokenId,
@@ -52,34 +61,33 @@ export class AuthController {
         { transaction },
       );
 
-      res.cookie(TOKEN_FINGERPRINT_COOKIE_NAME, userContext, {
-        httpOnly: true,
-        secure: true,
-        sameSite: 'strict',
-        maxAge: REFRESH_TOKEN_EXPIRY * 1000,
-        path: '/',
-      });
-
-      res.cookie(REFRESH_TOKEN_COOKIE_NAME, refreshToken, {
-        httpOnly: true,
-        secure: true,
-        sameSite: 'strict',
-        maxAge: REFRESH_TOKEN_EXPIRY * 1000,
-        path: '/',
-      });
-
       if (updateLastLoginDate) {
-        await UserRepository.update(user.id, { lastLoginDate: new Date() }, { transaction });
+        await currentUser.update({ lastLoginDate: new Date(), failedLoginAttempts: 0 }, { transaction });
         await AuditLog.create(
           {
             action: 'LOGIN',
             entity: 'user',
             entityId: String(user.id),
+            userId: user.id,
             description: 'Login was successful',
           },
           { transaction },
         );
       }
+    });
+    res.cookie(TOKEN_FINGERPRINT_COOKIE_NAME, userContext, {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'strict',
+      maxAge: REFRESH_TOKEN_EXPIRY * 1000,
+      path: '/',
+    });
+    res.cookie(REFRESH_TOKEN_COOKIE_NAME, refreshToken, {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'strict',
+      maxAge: REFRESH_TOKEN_EXPIRY * 1000,
+      path: '/',
     });
     const decoded = TokenUtil.decodeToken(accessToken);
 
@@ -92,46 +100,8 @@ export class AuthController {
   }
 
   static readonly ldapLogin = async (req: Request, res: Response) => {
-    const { email, password } = req.body;
-
-    const isAuthenticated = await authenticateLDAPS(email, password);
-
-    if (!isAuthenticated) {
-      throw ApiError.unauthenticated('AD Authentication failed');
-    }
-
-    const userRecord = await UserRepository.readByEmail(email);
-
-    if (!userRecord) {
-      throw ApiError.unauthenticated('Authentication failed');
-    }
-
-    await this.handleUserLogin({ res, user: userRecord, updateLastLoginDate: true });
+    await this.authenticate(req, res, 'LDAP');
   };
-
-  // Google OAuth callback
-  static async googleCallback(req: Request, res: Response) {
-    const { googleId, email, firstName, lastName, profileImage, role } = req.body;
-
-    let userRecord = await User.findOne({ where: { googleId } });
-
-    if (!userRecord) {
-      userRecord = await User.create({
-        googleId,
-        email,
-        firstName,
-        lastName,
-        profileImage,
-        role,
-        status: 'ACTIVE',
-        jobRoleId: 0,
-        departmentId: 0,
-        password: await AuthUtil.hashPassword(AuthUtil.generatePassword()),
-      });
-    }
-
-    await this.handleUserLogin({ res, user: userRecord, updateLastLoginDate: userRecord ? true : false });
-  }
 
   static async getCurrentUser(req: Request, res: Response, next: NextFunction) {
     try {
@@ -141,7 +111,7 @@ export class AuthController {
         throw ApiError.unauthenticated('Authentication failed');
       }
 
-      const user = await UserRepository.readById(userId);
+      const user = await userRepository.readById(userId);
 
       if (!user) {
         throw ApiError.notFound('User not found');
@@ -151,17 +121,11 @@ export class AuthController {
         throw ApiError.unauthenticated('User is inactive');
       }
 
-      const userEmployeeSearch = await EmployeeRepository.readWithNoCompanyMini({
-        rows: 1,
-        page: 1,
-        filters: { search: user.email },
-      });
-
-      const userEmployeeRecord = userEmployeeSearch.rows[0];
+      const userEmployeeRecord = user.employeeId ? await EmployeeRepository.readMiniById(user.employeeId) : null;
 
       const isHR =
-        userEmployeeSearch.rows[0]?.department?.name?.toUpperCase() === 'GROUP - HUMAN RESOURCES' ||
-        user.role?.toUpperCase() === 'ADMIN';
+        userEmployeeRecord?.department?.name?.toUpperCase() === 'GROUP - HUMAN RESOURCES' ||
+        (user.profileType === 'ADMIN' && user.permissionSet && user.permissionSet === 'USER_ADMIN');
       const isSupervisorSearchResult = userEmployeeRecord?.id
         ? await EmployeeRepository.readWithNoCompany({
             filters: { supervisorId: userEmployeeRecord.id },
@@ -173,8 +137,9 @@ export class AuthController {
       const userData = {
         ...user,
         isHR,
+        isAdmin: req.user?.isUserAdmin,
         employeeData: userEmployeeRecord ?? {},
-        isSupervisor: !!isSupervisorSearchResult?.rows?.[0] || user.role?.toUpperCase() === 'ADMIN',
+        isSupervisor: !!isSupervisorSearchResult?.rows?.[0],
         permissions: req.user?.permissions || [],
       };
       res.json(ApiResponse({ data: userData, message: 'Fetched current user successfully' }));
@@ -213,20 +178,21 @@ export class AuthController {
   }
 
   static readonly passwordLogin = async (req: Request, res: Response) => {
-    const { email, password } = req.body;
+    await this.authenticate(req, res, 'LOCAL');
+  };
 
-    if (!(password && email)) {
+  private static async authenticate(req: Request, res: Response, method: 'LOCAL' | 'LDAP') {
+    const { email, password } = req.body;
+    const invalidCredentials = typeof email !== 'string' || typeof password !== 'string' || !email || !password;
+    if (invalidCredentials) {
       throw ApiError.unauthenticated('Email and password is required');
     }
-
-    const user = await AuthRepository.findLoginUser(email, password);
-
+    const user = await loginAttemptService.authenticate({ email, password, method });
     if (!user) {
       throw ApiError.unauthenticated('Invalid email/password');
     }
-
     await this.handleUserLogin({ res, user, updateLastLoginDate: true });
-  };
+  }
 
   static readonly refreshToken = async (req: Request, res: Response) => {
     const refreshToken = req.cookies[REFRESH_TOKEN_COOKIE_NAME];
@@ -245,10 +211,13 @@ export class AuthController {
 
     const { sub: userId, ctx, rid } = decodedToken;
 
-    const userRecord = await UserRepository.readById(userId);
+    const userRecord = await userRepository.readById(userId);
 
     if (!userRecord) {
       throw ApiError.unauthenticated('Authentication failed');
+    }
+    if (decodedToken.ver !== userRecord.accessVersion) {
+      throw ApiError.unauthenticated('Authentication refresh failed');
     }
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { password, ...user } = userRecord;

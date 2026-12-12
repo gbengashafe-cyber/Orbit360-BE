@@ -1,5 +1,7 @@
 import { Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error';
+import { ApprovalUtil } from '../../utils/approval.util';
+import { z } from 'zod';
 import { ApiResponse } from '../../utils/api-response';
 import { LoanService } from './loan-service';
 import { LoanRepository } from './loan.repository';
@@ -103,11 +105,19 @@ export class LoanController {
     res.status(201).json(ApiResponse({ message: 'Request treated successfully', data: {} }));
   };
 
-  static readonly approveReview = async (req: Request, res: Response) => {
+  static readonly approve = async (req: Request, res: Response) => {
+    const comment = ApprovalUtil.parseComment(req.body, 'APPROVED');
+    return LoanController.approveWithComment(req, res, comment);
+  };
+
+  private static readonly approveWithComment = async (req: Request, res: Response, comment: string | null) => {
     const { loanId } = req.params;
     const approverId = req.user?.id as number;
     const userEmployeeId = req.user?.employeeRecord?.id as number;
-    const approverNote = req.body.validated?.approvalNote as string;
+    const approverNote = z
+      .string()
+      .max(300)
+      .parse(comment ?? '');
 
     const loan = await LoanRepository.readById(loanId);
     if (!loan) throw ApiError.notFound('Loan record not found');
@@ -124,8 +134,12 @@ export class LoanController {
   };
 
   static readonly reject = async (req: Request, res: Response) => {
+    return LoanController.rejectWithComment(req, res, ApprovalUtil.parseComment(req.body, 'REJECTED')!);
+  };
+
+  private static readonly rejectWithComment = async (req: Request, res: Response, comment: string) => {
     const { loanId } = req.params;
-    const approverNote = req.body.validated?.approverNote as string;
+    const approverNote = z.string().max(300).parse(comment);
     const approverId = req.user?.id as number;
     const userEmployeeId = req.user?.employeeRecord?.id as number;
 

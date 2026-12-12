@@ -3,17 +3,22 @@ import { addMonths, differenceInMonths, endOfMonth, getMonth, getYear } from 'da
 import { Attributes, CreationAttributes } from 'sequelize';
 import { AuditLog } from '../../audit-log/audit-log.model';
 import { db } from '../../db';
+import { env } from '../../config/env';
 import { ApiError } from '../../utils/api-error';
+import { ApprovalUtil } from '../../utils/approval.util';
 import { MailUtil } from '../../utils/mail.util';
-import { AuthUtil } from '../authentication/auth.utils';
+import { passwordSetupService } from '../authentication/password-setup.provider';
+import { companyAssignmentService } from '../company/company-assignment.provider';
+import { departmentAssignmentService } from '../department/department-assignment.provider';
+import { jobRoleAssignmentService } from '../job-role/job-role-assignment.provider';
 import { LeaveBalanceService } from '../leave/leave-balance.service';
 import { LoanType } from '../loans/loan-types/loan-types.model';
 import { Loan } from '../loans/loan.model';
 import { LoanRepository } from '../loans/loan.repository';
 import { NotificationService } from '../notifications/notification.service';
 import { calculatePayroll } from '../payroll/payroll.utils';
-import { UserRepository } from '../users/user.repository';
-import { userSchema } from '../users/user.validation';
+import { userRepository } from '../users/user.repository.provider';
+import { createUserSchema } from '../users/user.validator';
 import { assertNoSubmittedMovement } from '../staff-movement/staff-movement.scope';
 import { assertPayrollSafeTransfer, lockPayrollCompanies, nextUnpaidPeriod } from '../payroll/payroll-transfer.guard';
 import { recordAssignmentChange } from './employee-assignment';
@@ -40,6 +45,9 @@ export class EmployeeService {
 
   static readonly initiateEmployeeCreation = async (payload: any, makerId: number) => {
     return await db.transaction(async (t) => {
+      await companyAssignmentService.assertAssignable({ companyId: payload.companyId, transaction: t });
+      await departmentAssignmentService.assertAssignable({ departmentId: payload.departmentId, transaction: t });
+      await jobRoleAssignmentService.assertAssignable({ roleId: payload.jobRoleId, transaction: t });
       // Create employee in master table
       const employee = await EmployeeRepository.create({ ...payload, createdBy: makerId }, t);
 
@@ -102,6 +110,14 @@ export class EmployeeService {
       if (!employeeExistingData) {
         throw ApiError.notFound('Employee not found');
       }
+      const isChangingCompany = payload.companyId && Number(payload.companyId) !== employeeExistingData.companyId;
+      if (isChangingCompany)
+        await companyAssignmentService.assertAssignable({ companyId: Number(payload.companyId), transaction: t });
+      const isChangingDepartment = payload.departmentId && Number(payload.departmentId) !== employeeExistingData.departmentId;
+      if (isChangingDepartment)
+        await departmentAssignmentService.assertAssignable({ departmentId: Number(payload.departmentId), transaction: t });
+      const isChangingRole = payload.jobRoleId && Number(payload.jobRoleId) !== employeeExistingData.jobRoleId;
+      if (isChangingRole) await jobRoleAssignmentService.assertAssignable({ roleId: Number(payload.jobRoleId), transaction: t });
 
       const previousStatus = employeeExistingData.status;
       employeeExistingData.update({ status: 'PENDING_APPROVAL' }, { silent: true, transaction: t });
@@ -112,8 +128,10 @@ export class EmployeeService {
       if (shouldUpdateExitDate) {
         payload = { ...payload, exitDate: new Date() };
         // Revoke user access
-        const employeeUserRecord = await UserRepository.readByEmail(employeeExistingData.email);
-        await UserRepository.update(employeeUserRecord?.id, { status: 'INACTIVE' }, { transaction: t });
+        const employeeUserRecord = await userRepository.readByEmployeeId(employeeId, t);
+        if (employeeUserRecord) {
+          await employeeUserRecord.update({ status: 'INACTIVE' }, { transaction: t });
+        }
       }
 
       const request = await EmployeeChangeRequest.create(
@@ -162,6 +180,7 @@ export class EmployeeService {
 
     let employeeEmail: string = '',
       shouldCreateUser = false;
+    let passwordSetup: { email: string; token: string } | null = null;
 
     await db.transaction(async (t) => {
       // D19: covers amendments raised before a movement was submitted (pre-existing data or a race).
@@ -182,6 +201,16 @@ export class EmployeeService {
       if (!draft) {
         throw ApiError.internalServerError('Unable to process the request. Kindly contact the system administrator');
       }
+
+      const employeeBefore = await Employee.findByPk(request.employeeId, { transaction: t, lock: t.LOCK.UPDATE });
+      if (!employeeBefore) throw ApiError.notFound('Employee not found');
+      const assigningCompany = request.actionType === 'CREATE' || employeeBefore.companyId !== draft.companyId;
+      if (assigningCompany) await companyAssignmentService.assertAssignable({ companyId: draft.companyId, transaction: t });
+      const assigningDepartment = request.actionType === 'CREATE' || employeeBefore.departmentId !== draft.departmentId;
+      if (assigningDepartment)
+        await departmentAssignmentService.assertAssignable({ departmentId: draft.departmentId, transaction: t });
+      const assigningRole = request.actionType === 'CREATE' || employeeBefore.jobRoleId !== draft.jobRoleId;
+      if (assigningRole) await jobRoleAssignmentService.assertAssignable({ roleId: draft.jobRoleId, transaction: t });
 
       const [updated] = await EmployeeChangeRequest.update(
         {
@@ -265,7 +294,7 @@ export class EmployeeService {
       }
       const employee = await Employee.findByPk(request.employeeId, { transaction: t });
 
-      const employeeUserRecord = await UserRepository.readByEmail(employee?.email as string);
+      const employeeUserRecord = await userRepository.readByEmployeeId(request.employeeId, t);
       if (request.actionType === 'UPDATE' && employeeUserRecord) {
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { id, status, requestId, previousStatus, ...userFieldsToUpdate } = draft.get({ plain: true });
@@ -276,8 +305,6 @@ export class EmployeeService {
             firstName: userFieldsToUpdate.firstName,
             email: userFieldsToUpdate.email,
             lastName: userFieldsToUpdate.lastName,
-            jobRoleId: userFieldsToUpdate.jobRoleId,
-            departmentId: userFieldsToUpdate.departmentId,
           },
           { transaction: t },
         );
@@ -286,22 +313,34 @@ export class EmployeeService {
       if (request.actionType === 'CREATE' && employee?.shouldCreateUser) {
         shouldCreateUser = true;
 
-        const userValidatedDetails = userSchema.parse({ ...employee.get({ plain: true }), role: 'user' });
-        const password = await AuthUtil.hashPassword(AuthUtil.generatePassword());
-        await UserRepository.create(
+        const userValidatedDetails = createUserSchema.parse({
+          firstName: employee.firstName,
+          lastName: employee.lastName,
+          email: employee.email,
+          profileType: 'EMPLOYEE',
+          employeeId: employee.id,
+        });
+        const createdUser = await userRepository.create(
           {
             ...userValidatedDetails,
             status: 'ACTIVE',
-            password,
+            password: null,
             profileImage: '',
+            employeeId: employee.id,
           },
           t,
         );
+        if (env.AUTH_METHOD === 'LOCAL') {
+          const token = await passwordSetupService.issue({ userId: createdUser.id, email: employee.email, transaction: t });
+          passwordSetup = { email: employee.email, token };
+        }
       }
     });
 
-    if (request.actionType === 'CREATE' && shouldCreateUser) {
-      MailUtil.sendMail({
+    if (passwordSetup) {
+      await passwordSetupService.deliver(passwordSetup);
+    } else if (request.actionType === 'CREATE' && shouldCreateUser) {
+      await MailUtil.sendMail({
         to: employeeEmail,
         subject: `Welcome Aboard!`,
         body: `
@@ -329,12 +368,13 @@ export class EmployeeService {
       throw ApiError.badRequest('Maker-Checker violation: You cannot approve/reject your own request.');
     }
 
+    const rejectionNote = ApprovalUtil.requireRejectionNote(reason);
     return await db.transaction(async (t) => {
       const [updated] = await EmployeeChangeRequest.update(
         {
           status: 'REJECTED',
           reviewedBy: checkerId,
-          reviewerComment: reason || 'Rejected by checker',
+          reviewerComment: rejectionNote,
         },
         { where: { id: requestId, status: 'PENDING_APPROVAL' }, transaction: t },
       );

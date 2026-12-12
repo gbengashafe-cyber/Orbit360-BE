@@ -45,10 +45,8 @@ const today = () =>
 
 export async function userForEmployee(employeeId: number | null, transaction: Transaction) {
   if (!employeeId) return null;
-  const employee = await Employee.findByPk(employeeId, { attributes: ['email'], transaction });
-  if (!employee) return null;
   const users = await User.findAll({
-    where: { email: employee.email, status: 'ACTIVE' },
+    where: { employeeId, status: 'ACTIVE' },
     attributes: ['id'],
     limit: 2,
     transaction,
@@ -74,15 +72,21 @@ export async function scopedHrUsers(authority: HrAuthority, companies: number[],
   if (!covered.length) return [];
   const users = await User.findAll({
     where: { id: { [Op.in]: covered }, status: 'ACTIVE' },
-    attributes: ['id', 'jobRoleId'],
+    attributes: ['id', 'employeeId'],
     transaction,
   });
   const result: number[] = [];
-  for (const user of users)
+  for (const user of users) {
+    const employee = user.employeeId && (await Employee.findByPk(user.employeeId, { attributes: ['jobRoleId'], transaction }));
     if (
-      await JobRolePermissions.findOne({ where: { jobRoleId: user.jobRoleId, permission: hrPermission[authority] }, transaction })
+      employee &&
+      (await JobRolePermissions.findOne({
+        where: { jobRoleId: employee.jobRoleId, permission: hrPermission[authority] },
+        transaction,
+      }))
     )
       result.push(user.id);
+  }
   return result;
 }
 

@@ -30,26 +30,14 @@ router.get('/', hasRequiredPermission('LIST_TRAINING_REQUESTS'), TrainingRequest
  */
 router.get('/:id', TrainingRequestController.getRequestById);
 
-/**
- * PUT /api/training-requests/:id/supervisor-approval
- * Supervisor approves or rejects training request
- * Body: { approved: boolean, rejectionReason?: string }
- */
-router.put('/:id/supervisor-approval', TrainingRequestController.supervisorApprove);
+router.post('/:id/supervisor/approval', TrainingRequestController.approveSupervisor);
+router.post('/:id/supervisor/rejection', TrainingRequestController.rejectSupervisor);
 
-/**
- * PUT /api/training-requests/:id/hr-review
- * HR Officer approves or rejects training request
- * Body: { approved: boolean, rejectionReason?: string }
- */
-router.put('/:id/hr-review', hasRequiredPermission('MANAGE_TRAINING_REQUESTS'), TrainingRequestController.hrReview);
+router.post('/:id/hr/approval', hasRequiredPermission('MANAGE_TRAINING_REQUESTS'), TrainingRequestController.approveHr);
+router.post('/:id/hr/rejection', hasRequiredPermission('MANAGE_TRAINING_REQUESTS'), TrainingRequestController.rejectHr);
 
-/**
- * PUT /api/training-requests/:id/final-approval
- * HR Manager gives final approval or rejection
- * Body: { approved: boolean, rejectionReason?: string }
- */
-router.put('/:id/final-approval', hasRequiredPermission('APPROVE_TRAINING_REQUESTS'), TrainingRequestController.finalApprove);
+router.post('/:id/final/approval', hasRequiredPermission('APPROVE_TRAINING_REQUESTS'), TrainingRequestController.approveFinal);
+router.post('/:id/final/rejection', hasRequiredPermission('APPROVE_TRAINING_REQUESTS'), TrainingRequestController.rejectFinal);
 
 /**
  * DELETE /api/training-requests/:id

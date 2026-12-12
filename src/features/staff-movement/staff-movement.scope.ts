@@ -31,7 +31,7 @@ export async function coverage(
 ): Promise<Coverage | null> {
   const options = { transaction, lock: transaction.LOCK.SHARE };
   const permitted = await JobRolePermissions.findOne({
-    where: { jobRoleId: actor.user.jobRoleId, permission: hrPermission[authority] },
+    where: { jobRoleId: actor.employee.jobRoleId, permission: hrPermission[authority] },
     ...options,
   });
   if (!permitted) return null;

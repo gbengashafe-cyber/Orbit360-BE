@@ -1,7 +1,8 @@
-import { Request, Response } from 'express';
+import { NextFunction, Request, Response } from 'express';
 import { Op } from 'sequelize';
 import { db } from '../../db';
 import { ApiError } from '../../utils/api-error';
+import { ApprovalUtil } from '../../utils/approval.util';
 import { ApiResponse } from '../../utils/api-response';
 import { Employee } from '../employee/employee.model';
 import { LeaveBalance } from './leave-balance.model';
@@ -9,21 +10,9 @@ import { LeaveType } from './leave-type.model';
 import { Leave } from './leave.model';
 import { NotificationService } from '../notifications/notification.service';
 import { calculateWorkingDays, validateLeaveDates } from './leave.utils';
-
-const authenticatedEmployeeId = (req: Request): number => {
-  if (!req.user?.id) throw ApiError.unauthenticated('User not authenticated');
-  if (!req.user.employeeRecord?.id) throw ApiError.forbidden('Employee record not found for authenticated user');
-  return req.user.employeeRecord.id;
-};
-
-const authorizeLeaveRead = async (req: Request, subjectEmployeeId: number): Promise<number> => {
-  const actorEmployeeId = authenticatedEmployeeId(req);
-  if (actorEmployeeId === subjectEmployeeId) return actorEmployeeId;
-
-  const subject = await Employee.findByPk(subjectEmployeeId, { attributes: ['supervisorId'] });
-  if (subject?.supervisorId !== actorEmployeeId) throw ApiError.notFound('Leave request not found');
-  return actorEmployeeId;
-};
+import { leaveAccessService } from './leave-access.provider';
+import { leaveDocumentService } from './leave-document.provider';
+import { leaveDecisionService } from './leave-decision.provider';
 
 export class LeaveController {
   static async create(req: Request, res: Response) {
@@ -40,24 +29,6 @@ export class LeaveController {
       alternative_email,
     } = req.body;
 
-    // Extract files from multipart upload
-    const files = (req as any).files || [];
-    const supportingDocs = files
-      .filter((f: any) => f.fieldname === 'supporting_documents')
-      .map((f: any) => ({
-        name: f.originalname,
-        size: f.size,
-        type: f.mimetype,
-        uploaded_at: new Date().toISOString(),
-      }));
-    const handoverDocs = files
-      .filter((f: any) => f.fieldname === 'handover_documents')
-      .map((f: any) => ({
-        name: f.originalname,
-        size: f.size,
-        type: f.mimetype,
-        uploaded_at: new Date().toISOString(),
-      }));
     const user = req.user;
 
     if (!user) {
@@ -82,22 +53,29 @@ export class LeaveController {
     // Calculate working days (excluding weekends)
     const workingDays = calculateWorkingDays(startDate, endDate);
 
-    const leave = await Leave.create({
-      employeeId: employee.id,
-      startDate,
-      endDate,
-      type,
-      reason,
-      leave_period,
-      selected_supervisor_id,
-      covering_employee_id,
-      handover_notes,
-      emergency_contact,
-      alternative_email,
-      supporting_documents: supportingDocs.length > 0 ? JSON.stringify(supportingDocs) : null,
-      handover_documents: handoverDocs.length > 0 ? JSON.stringify(handoverDocs) : null,
-      status: 'pending',
-    });
+    const documents = await leaveDocumentService.store((req as any).files || []);
+    let leave: Leave;
+    try {
+      leave = await Leave.create({
+        employeeId: employee.id,
+        startDate,
+        endDate,
+        type,
+        reason,
+        leave_period,
+        selected_supervisor_id,
+        covering_employee_id,
+        handover_notes,
+        emergency_contact,
+        alternative_email,
+        supporting_documents: documents.supporting.length ? JSON.stringify(documents.supporting) : null,
+        handover_documents: documents.handover.length ? JSON.stringify(documents.handover) : null,
+        status: 'PENDING_APPROVAL',
+      });
+    } catch (error) {
+      await leaveDocumentService.remove([...documents.supporting, ...documents.handover]);
+      throw error;
+    }
 
     await NotificationService.notify('LEAVE_APPLIED', {
       leaveId: leave.id,
@@ -112,7 +90,7 @@ export class LeaveController {
         {
           model: Employee,
           as: 'employee',
-          attributes: { exclude: ['staffId', 'approvedBy'] },
+          attributes: ['id', 'firstName', 'lastName'],
         },
       ],
     });
@@ -137,8 +115,7 @@ export class LeaveController {
 
   static async calculateLeaveDays(req: Request, res: Response) {
     const { employeeId, startDate, endDate, type } = req.body;
-
-    await authorizeLeaveRead(req, Number(employeeId));
+    await leaveAccessService.assertCanReadEmployee({ actor: req.user, employeeId });
 
     // Validate leave dates
     const dateError = validateLeaveDates(startDate, endDate);
@@ -173,15 +150,7 @@ export class LeaveController {
   static async getAll(req: Request, res: Response) {
     const { page, rows } = req.pagination;
     const offset = (page - 1) * rows;
-    const actorEmployeeId = authenticatedEmployeeId(req);
-    const directReports = await Employee.findAll({
-      where: { supervisorId: actorEmployeeId },
-      attributes: ['id'],
-    });
-    const authorizedEmployeeIds = [actorEmployeeId, ...directReports.map((employee) => employee.id)];
-
     const { count, rows: leaves } = await Leave.findAndCountAll({
-      where: { employeeId: { [Op.in]: authorizedEmployeeIds } },
       attributes: [
         'id',
         'employeeId',
@@ -197,6 +166,7 @@ export class LeaveController {
         'emergency_contact',
         'alternative_email',
         'rejection_reason',
+        'reviewerComment',
         'supporting_documents',
         'handover_documents',
         'createdAt',
@@ -208,7 +178,9 @@ export class LeaveController {
         {
           model: Employee,
           as: 'employee',
-          attributes: { exclude: ['staffId', 'approvedBy'] },
+          attributes: ['id', 'firstName', 'lastName', 'supervisorId'],
+          where: leaveAccessService.getEmployeeFilter(req.user),
+          required: true,
         },
       ],
       order: [['createdAt', 'DESC']],
@@ -229,10 +201,9 @@ export class LeaveController {
 
   static async getByEmployee(req: Request, res: Response) {
     const { employeeId } = req.params;
+    await leaveAccessService.assertCanReadEmployee({ actor: req.user, employeeId });
     const { page, rows } = req.pagination;
     const offset = (page - 1) * rows;
-
-    await authorizeLeaveRead(req, Number(employeeId));
 
     const { count, rows: leaves } = await Leave.findAndCountAll({
       where: { employeeId },
@@ -251,6 +222,9 @@ export class LeaveController {
         'emergency_contact',
         'alternative_email',
         'rejection_reason',
+        'reviewerComment',
+        'supporting_documents',
+        'handover_documents',
         'createdAt',
         'updatedAt',
       ],
@@ -290,6 +264,9 @@ export class LeaveController {
         'emergency_contact',
         'alternative_email',
         'rejection_reason',
+        'reviewerComment',
+        'supporting_documents',
+        'handover_documents',
         'createdAt',
         'updatedAt',
       ],
@@ -297,7 +274,9 @@ export class LeaveController {
         {
           model: Employee,
           as: 'employee',
-          attributes: { exclude: ['staffId', 'approvedBy'] },
+          attributes: ['id', 'firstName', 'lastName', 'supervisorId'],
+          where: leaveAccessService.getEmployeeFilter(req.user),
+          required: true,
         },
       ],
     });
@@ -305,20 +284,13 @@ export class LeaveController {
     if (!leave) {
       throw ApiError.notFound('Leave request not found');
     }
-    const employeeId = req.user?.employeeRecord?.id;
-    const subject = await Employee.findByPk(leave.employeeId, { attributes: ['supervisorId'] });
-    if (employeeId !== leave.employeeId && employeeId !== subject?.supervisorId) {
-      throw ApiError.notFound('Leave request not found');
-    }
-
     res.json(ApiResponse({ data: leave }));
   }
 
   static async getLeaveBalance(req: Request, res: Response) {
     const { employeeId } = req.params;
+    await leaveAccessService.assertCanReadEmployee({ actor: req.user, employeeId });
     const year = req.query.year ? Number(req.query.year) : new Date().getFullYear();
-
-    await authorizeLeaveRead(req, Number(employeeId));
 
     const balances = await LeaveBalance.findAll({
       where: { employeeId, year },
@@ -326,6 +298,22 @@ export class LeaveController {
     });
 
     res.json(ApiResponse({ data: balances }));
+  }
+
+  static async downloadDocument(req: Request, res: Response, next: NextFunction) {
+    const leave = await Leave.findByPk(req.params.id, {
+      attributes: ['employeeId', 'supporting_documents', 'handover_documents'],
+    });
+    if (!leave) throw ApiError.notFound('Leave request not found');
+    await leaveAccessService.assertCanReadEmployee({ actor: req.user, employeeId: leave.employeeId });
+    const documents = [
+      ...leaveDocumentService.parse(leave.supporting_documents),
+      ...leaveDocumentService.parse(leave.handover_documents),
+    ];
+    const document = await leaveDocumentService.find({ id: String(req.params.documentId), documents });
+    return res.download(document.filePath, document.name, (error) => {
+      if (error) next(error);
+    });
   }
 
   static async getLeaveTypes(req: Request, res: Response) {
@@ -337,81 +325,23 @@ export class LeaveController {
     res.json(ApiResponse({ data: leaveTypes }));
   }
 
-  static async approveOrDecline(req: Request, res: Response) {
+  static async approve(req: Request, res: Response) {
+    return LeaveController.decide(req, res, 'approved', ApprovalUtil.parseComment(req.body, 'APPROVED'));
+  }
+
+  static async reject(req: Request, res: Response) {
+    return LeaveController.decide(req, res, 'rejected', ApprovalUtil.parseComment(req.body, 'REJECTED'));
+  }
+
+  private static async decide(req: Request, res: Response, action: string, comment: string | null | undefined) {
     const { id } = req.params;
-    const { action, rejection_reason } = req.body;
 
-    if (!['approved', 'rejected'].includes(action.toLowerCase())) {
-      throw ApiError.badRequest('Invalid action. Must be "approved" or "rejected"');
-    }
-
-    const leave = await Leave.findByPk(id);
-    if (!leave) {
-      throw ApiError.notFound('Leave request not found');
-    }
-
-    if (leave.status !== 'pending') {
-      throw ApiError.badRequest('Leave request has already been processed');
-    }
-
-    const employeeRecord = await Employee.findByPk(leave.employeeId);
-
-    if (employeeRecord?.supervisorId !== req.user?.employeeRecord?.id) {
-      throw ApiError.forbidden(
-        'You are no authorised to approve leave for this employee. Kindly contact the employee to approve.',
-      );
-    }
-    const finalAction = action.toLowerCase();
-    const updateData: any = { status: finalAction };
-    if (finalAction === 'rejected' && rejection_reason) {
-      updateData.rejection_reason = rejection_reason;
-    }
-
-    await db.transaction(async (transaction) => {
-      const [updated] = await Leave.update(updateData, {
-        where: { id: leave.id, status: 'pending' },
-        transaction,
-      });
-      if (updated !== 1) {
-        throw ApiError.conflict('Leave request has already been processed');
-      }
-
-      if (finalAction === 'approved') {
-        await Employee.update({ status: 'ON_LEAVE' }, { where: { id: leave.employeeId }, transaction });
-      }
-
-      const requesterPayload = {
-        leaveId: leave.id,
-        requesterEmployeeId: leave.employeeId,
-        submittedAt: leave.createdAt,
-        actorUserId: req.user?.id,
-      };
-      if (finalAction === 'approved') {
-        NotificationService.notifyAfterCommit(transaction, 'LEAVE_APPROVED', requesterPayload);
-
-        if (leave.covering_employee_id) {
-          NotificationService.notifyAfterCommit(transaction, 'RELIEVER_ASSIGNED', {
-            leaveId: leave.id,
-            relieverEmployeeId: leave.covering_employee_id,
-            onLeaveEmployeeName: `${employeeRecord?.firstName ?? ''} ${employeeRecord?.lastName ?? ''}`.trim(),
-            startDate: leave.startDate,
-            endDate: leave.endDate,
-            actorUserId: req.user?.id,
-          });
-        }
-      } else {
-        NotificationService.notifyAfterCommit(transaction, 'LEAVE_REJECTED', requesterPayload);
-      }
-    });
-
-    const updatedLeave = await Leave.findByPk(id, {
-      include: [
-        {
-          model: Employee,
-          as: 'employee',
-          attributes: { exclude: ['staffId', 'approvedBy'] },
-        },
-      ],
+    const updatedLeave = await leaveDecisionService.decide({
+      id,
+      action,
+      comment,
+      supervisorEmployeeId: req.user?.employeeRecord?.id,
+      actorUserId: req.user?.id,
     });
 
     res.json(ApiResponse({ data: updatedLeave, message: `Leave request ${action}` }));
@@ -429,10 +359,7 @@ export class LeaveController {
       throw ApiError.notFound('Leave request not found');
     }
 
-    const requesterEmployeeId = req.user.employeeRecord?.id;
-    if (!requesterEmployeeId || leave.employeeId !== requesterEmployeeId) {
-      throw ApiError.forbidden('You can only cancel your own leave request');
-    }
+    leaveAccessService.assertCanCancel({ actor: req.user, employeeId: leave.employeeId });
 
     if (leave.status === 'approved') {
       throw ApiError.badRequest('Cannot cancel an approved leave request');
@@ -441,7 +368,7 @@ export class LeaveController {
     const deleted = await Leave.destroy({
       where: {
         id: leave.id,
-        employeeId: requesterEmployeeId,
+        employeeId: leave.employeeId,
         status: { [Op.ne]: 'approved' },
       },
     });
@@ -453,6 +380,11 @@ export class LeaveController {
       submittedAt: leave.createdAt,
       actorUserId: req.user.id,
     });
+
+    await leaveDocumentService.remove([
+      ...leaveDocumentService.parse(leave.supporting_documents),
+      ...leaveDocumentService.parse(leave.handover_documents),
+    ]);
 
     res.json(ApiResponse({ data: {}, message: 'Leave request cancelled successfully' }));
   }

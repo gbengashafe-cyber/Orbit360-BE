@@ -1,6 +1,7 @@
 import { NotificationService } from '../notifications/notification.service';
 import { NextFunction, Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error';
+import { ApprovalUtil } from '../../utils/approval.util';
 import { ApiResponse } from '../../utils/api-response';
 import { logger } from '../../utils/logger';
 import { JobApplication } from '../job-application/job-application.model';
@@ -18,9 +19,13 @@ export class JobPostingController {
 
       const whereClause: any = {};
       if (status) whereClause.status = status;
+      const canViewReviewNotes = req.user?.permissions?.some((permission) =>
+        ['APPROVE_JOB_POSTINGS', 'MANAGE_JOB_POSTINGS'].includes(permission),
+      );
 
       const { count, rows: postings } = await JobPosting.findAndCountAll({
         where: whereClause,
+        attributes: canViewReviewNotes ? undefined : { exclude: ['reviewerComment'] },
         limit: rows as number,
         offset,
         order: [['posted_date', 'DESC']],
@@ -42,7 +47,12 @@ export class JobPostingController {
   static async getById(req: Request, res: Response, next: NextFunction) {
     try {
       const { id } = req.params;
-      const posting = await JobPosting.findByPk(id);
+      const canViewReviewNotes = req.user?.permissions?.some((permission) =>
+        ['APPROVE_JOB_POSTINGS', 'MANAGE_JOB_POSTINGS'].includes(permission),
+      );
+      const posting = await JobPosting.findByPk(id, {
+        attributes: canViewReviewNotes ? undefined : { exclude: ['reviewerComment'] },
+      });
 
       if (!posting) throw ApiError.notFound(`Job posting with ID ${id} not found`);
       res.json(ApiResponse({ data: posting, message: '' }));
@@ -62,7 +72,7 @@ export class JobPostingController {
       salary_range_max: payload.salary_range_max || 0,
       requirements: payload.requirements || '',
       posted_date: new Date(),
-      status: 'pending_approval',
+      status: 'PENDING_APPROVAL',
       created_by: req.user?.id,
     });
 
@@ -77,15 +87,26 @@ export class JobPostingController {
   static async update(req: Request, res: Response, next: NextFunction) {
     try {
       const { id } = req.params;
-      const posting = await JobPosting.findByPk(id);
+      const posting = await JobPosting.findByPk(id, { attributes: { exclude: ['reviewerComment'] } });
       if (!posting) throw ApiError.notFound(`Job posting with ID ${id} not found`);
 
-      if (posting.status === 'closed') {
+      if (posting.status === 'CLOSED') {
         throw ApiError.badRequest('Cannot update a closed job posting');
       }
 
       const oldTitle = posting.title;
-      await posting.update(req.body);
+      await posting.update(req.body, {
+        fields: [
+          'title',
+          'description',
+          'department',
+          'location',
+          'employment_type',
+          'salary_range_min',
+          'salary_range_max',
+          'requirements',
+        ],
+      });
       res.json(ApiResponse({ data: posting, message: `Job posting '${oldTitle}' updated successfully` }));
     } catch (error) {
       logger.error(`Error updating job posting: ${error}`);
@@ -102,16 +123,17 @@ export class JobPostingController {
       const posting = await JobPosting.findByPk(id);
       if (!posting) throw ApiError.notFound(`Job posting with ID ${id} not found`);
 
-      if (posting.status !== 'pending_approval') {
+      if (posting.status !== 'PENDING_APPROVAL') {
         throw ApiError.badRequest(`Job posting cannot be approved when status is '${posting.status}'`);
       }
 
       const changes = {
-        status: 'active',
+        status: 'ACTIVE',
         approved_by: req.user?.id,
         approved_date: new Date(),
+        reviewerComment: ApprovalUtil.parseComment(req.body, 'APPROVED'),
       } as const;
-      const [updated] = await JobPosting.update(changes, { where: { id, status: 'pending_approval' } });
+      const [updated] = await JobPosting.update(changes, { where: { id, status: 'PENDING_APPROVAL' } });
       if (!updated) throw ApiError.conflict('Job posting already processed.');
       posting.set(changes);
       if (posting.created_by)
@@ -130,14 +152,18 @@ export class JobPostingController {
       const posting = await JobPosting.findByPk(id);
       if (!posting) throw ApiError.notFound(`Job posting with ID ${id} not found`);
 
-      if (posting.status === 'active' || posting.status === 'closed') {
+      if (posting.status === 'ACTIVE' || posting.status === 'CLOSED') {
         throw ApiError.badRequest(`Cannot reject job posting with status '${posting.status}'`);
       }
 
-      if (posting.status !== 'rejected') {
-        const [updated] = await JobPosting.update({ status: 'rejected' }, { where: { id: posting.id, status: posting.status } });
+      const reviewerComment = ApprovalUtil.parseComment(req.body, 'REJECTED');
+      if (posting.status !== 'REJECTED') {
+        const [updated] = await JobPosting.update(
+          { status: 'REJECTED', reviewerComment },
+          { where: { id: posting.id, status: posting.status } },
+        );
         if (!updated) throw ApiError.conflict('Job posting already processed.');
-        posting.set('status', 'rejected');
+        posting.set({ status: 'REJECTED', reviewerComment });
         if (posting.created_by)
           await NotificationService.notify('RECRUITMENT_REJECTED', { recordId: posting.id, userId: posting.created_by });
       }
@@ -151,14 +177,14 @@ export class JobPostingController {
   static async closeRole(req: Request, res: Response, next: NextFunction) {
     try {
       const { id } = req.params;
-      const posting = await JobPosting.findByPk(id);
+      const posting = await JobPosting.findByPk(id, { attributes: { exclude: ['reviewerComment'] } });
       if (!posting) throw ApiError.notFound(`Job posting with ID ${id} not found`);
 
-      if (posting.status !== 'active') {
+      if (posting.status !== 'ACTIVE') {
         throw ApiError.badRequest(`Only active job postings can be closed. Current status: '${posting.status}'`);
       }
 
-      await posting.update({ status: 'closed', closedDate: new Date() });
+      await posting.update({ status: 'CLOSED', closedDate: new Date() });
       res.json(ApiResponse({ data: posting, message: `Job posting '${posting.title}' closed successfully` }));
     } catch (error) {
       logger.error(`Error closing job role: ${error}`);
@@ -172,7 +198,7 @@ export class JobPostingController {
       const posting = await JobPosting.findByPk(id);
       if (!posting) throw ApiError.notFound(`Job posting with ID ${id} not found`);
 
-      if (posting.status === 'active' || posting.status === 'closed') {
+      if (posting.status === 'ACTIVE' || posting.status === 'CLOSED') {
         throw ApiError.badRequest(`Cannot delete job posting with status '${posting.status}'`);
       }
 
@@ -189,7 +215,7 @@ export class JobPostingController {
     try {
       // Active Jobs count
       const activeJobs = await JobPosting.count({
-        where: { status: 'active' },
+        where: { status: 'ACTIVE' },
       });
 
       // Total Applications count

@@ -1,7 +1,8 @@
 import config from 'config';
-import { Request, Response } from 'express';
+import { NextFunction, Request, Response } from 'express';
 import fs from 'fs/promises';
 import path from 'path';
+import { z } from 'zod';
 import { ApiError } from '../../../utils/api-error';
 import { ApiResponse } from '../../../utils/api-response';
 import { logger } from '../../../utils/logger';
@@ -10,6 +11,16 @@ import { PayrollReportRepository } from './payroll-report.repository';
 const STORAGE_PATH = config.get<string>('payrollReport.storagePath');
 
 export class PayrollReportController {
+  static async download(req: Request, res: Response, next: NextFunction) {
+    const id = z.coerce.number().int().positive().parse(req.params.id);
+    const report = await PayrollReportRepository.findById(id);
+    if (!report) throw ApiError.notFound('Payroll report not found');
+    const filePath = path.resolve(STORAGE_PATH, path.basename(report.fileName));
+    return res.download(filePath, path.basename(report.fileName), (error) => {
+      if (error) next(error);
+    });
+  }
+
   static async create(req: Request, res: Response) {
     if (!req.file) {
       throw ApiError.badRequest('No file uploaded');

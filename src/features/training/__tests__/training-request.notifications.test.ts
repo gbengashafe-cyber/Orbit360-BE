@@ -68,7 +68,7 @@ describe('training notification integration', () => {
     const update = mock.method(TrainingRequest, 'update', async () => [1] as any);
     mockNotification();
 
-    await assert.rejects(TrainingRequestService.finalApproval(REQUEST_ID, 93, true), { code: 400 });
+    await assert.rejects(TrainingRequestService.finalApproval(REQUEST_ID, 93, undefined, true), { code: 400 });
     assert.equal(update.mock.calls.length, 0);
     assert.equal(notifications.length, 0);
   });
@@ -178,7 +178,7 @@ describe('training notification integration', () => {
     });
     mockNotification();
 
-    await TrainingRequestService.finalApproval(REQUEST_ID, 93, true);
+    await TrainingRequestService.finalApproval(REQUEST_ID, 93, undefined, true);
     assert.equal(notifications[0].eventType, 'TRAINING_APPROVED');
 
     mock.restoreAll();
@@ -191,7 +191,7 @@ describe('training notification integration', () => {
     });
     mockNotification();
 
-    await TrainingRequestService.finalApproval(REQUEST_ID, 93, false, 'Not approved');
+    await TrainingRequestService.finalApproval(REQUEST_ID, 93, undefined, false, 'Not approved');
     assert.equal(notifications[0].eventType, 'TRAINING_REJECTED');
     assert.equal((notifications[0].payload as any).requesterEmployeeId, 21);
   });

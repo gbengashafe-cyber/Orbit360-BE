@@ -43,7 +43,11 @@ async function main() {
     throw new Error('Local orbit360_dev required');
   const remove = process.argv.includes('--remove');
   await db.transaction(async (transaction) => {
-    const admin = await User.findOne({ where: { role: 'admin', status: 'ACTIVE' }, order: [['id', 'ASC']], transaction });
+    const admin = await User.findOne({
+      where: { profileType: 'ADMIN', permissionSet: 'USER_ADMIN', status: 'ACTIVE' },
+      order: [['id', 'ASC']],
+      transaction,
+    });
     if (!admin) throw new Error('An active admin account is required to attribute the grants');
     for (const [title, permission] of ROLE_GRANTS) {
       const roles = await JobRole.findAll({ where: { title }, transaction });

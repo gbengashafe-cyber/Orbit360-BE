@@ -13,12 +13,8 @@ router.param('employeeId', (req, res, next, val) => {
   next();
 });
 
-router.get('/', PayrollController.getAll);
-router.get(
-  '/employees/:employeeId',
-  hasRequiredPermission('LIST_PAYROLLS', { allowAdmin: true }),
-  PayrollController.getByEmployee,
-);
+router.get('/', hasRequiredPermission('LIST_PAYROLLS'), PayrollController.getAll);
+router.get('/employees/:employeeId', hasRequiredPermission('LIST_PAYROLLS'), PayrollController.getByEmployee);
 router.get(
   '/companies/:companyId/batches/periods/:payPeriod',
   hasRequiredPermission('LIST_PAYROLLS'),
@@ -28,8 +24,8 @@ router.get('/companies/:companyId/periods/:payPeriod', hasRequiredPermission('LI
 router.get('/:id', hasRequiredPermission('LIST_PAYROLLS'), PayrollController.getById);
 router.post('/', hasRequiredPermission('MANAGE_PAYROLLS'), validateGeneratePayroll, PayrollController.generate);
 router.put('/:id', hasRequiredPermission('MANAGE_PAYROLLS'), validateUpdatePayroll, PayrollController.update);
-router.patch('/:id/approval', hasRequiredPermission('APPROVE_PAYROLLS'), PayrollController.markAsApproved);
-router.patch('/:id/rejection', hasRequiredPermission('APPROVE_PAYROLLS'), PayrollController.markAsRejected);
+router.post('/:id/approval', hasRequiredPermission('APPROVE_PAYROLLS'), PayrollController.approve);
+router.post('/:id/rejection', hasRequiredPermission('APPROVE_PAYROLLS'), PayrollController.reject);
 router.patch('/:id/override-request', hasRequiredPermission('MANAGE_PAYROLLS'), PayrollController.queueForOverride);
 router.patch('/:id/override-approval', hasRequiredPermission('APPROVE_PAYROLL_OVERRIDE'), PayrollController.approveOverride);
 

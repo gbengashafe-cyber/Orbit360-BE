@@ -20,7 +20,7 @@ export class Leave extends Model<InferAttributes<Leave>, InferCreationAttributes
   declare startDate: Date;
   declare endDate: Date;
   declare type: (typeof LEAVE_TYPES)[number];
-  declare status: CreationOptional<'pending' | 'approved' | 'rejected'>;
+  declare status: CreationOptional<'PENDING_APPROVAL' | 'approved' | 'rejected'>;
   declare reason: CreationOptional<string | null>;
   declare leave_period: CreationOptional<string | null>;
   declare selected_supervisor_id: CreationOptional<number | null>;
@@ -29,6 +29,7 @@ export class Leave extends Model<InferAttributes<Leave>, InferCreationAttributes
   declare emergency_contact: CreationOptional<string | null>;
   declare alternative_email: CreationOptional<string | null>;
   declare rejection_reason: CreationOptional<string | null>;
+  declare reviewerComment: CreationOptional<string | null>;
   declare supporting_documents: CreationOptional<string | null>;
   declare handover_documents: CreationOptional<string | null>;
   declare createdAt: CreationOptional<Date>;
@@ -60,8 +61,8 @@ Leave.init(
       allowNull: false,
     },
     status: {
-      type: DataTypes.ENUM('pending', 'approved', 'rejected'),
-      defaultValue: 'pending',
+      type: DataTypes.ENUM('PENDING_APPROVAL', 'approved', 'rejected'),
+      defaultValue: 'PENDING_APPROVAL',
     },
     reason: {
       type: DataTypes.TEXT,
@@ -92,6 +93,7 @@ Leave.init(
       type: DataTypes.STRING(255),
       allowNull: true,
     },
+    reviewerComment: { type: DataTypes.TEXT, allowNull: true },
     rejection_reason: {
       type: DataTypes.TEXT,
       allowNull: true,

@@ -121,7 +121,7 @@ export function receivingSupervisors(userId: number, query: unknown) {
         status: 'ACTIVE',
         id: { [Op.notIn]: [me.employee.id, ...(employeeId ? [employeeId] : [])] },
       },
-      attributes: ['id', 'firstName', 'lastName', 'staffId', 'email', 'status'],
+      attributes: ['id', 'firstName', 'lastName', 'staffId', 'jobRoleId', 'status'],
       order: [['firstName', 'ASC']],
       transaction,
     });

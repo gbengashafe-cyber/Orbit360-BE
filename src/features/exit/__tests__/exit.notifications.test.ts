@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { afterEach, describe, it, mock } from 'node:test';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
+import { emailService } from '../../../utils/email.service';
 import { User } from '../../users/user.model';
 import { NotificationService } from '../../notifications/notification.service';
 import { Exit } from '../exit.model';
@@ -39,6 +40,10 @@ const response = () => {
   } as any;
 };
 
+beforeEach(() => {
+  mock.method(emailService, 'sendExitSubmissionEmail', async () => undefined as any);
+  mock.method(emailService, 'sendExitApprovalEmail', async () => undefined as any);
+});
 afterEach(() => mock.restoreAll());
 
 describe('Exit Management notification integration', () => {
@@ -76,8 +81,14 @@ describe('Exit Management notification integration', () => {
       mock.method(Exit, 'findByPk', async () => row);
       const res = response();
 
-      mock.method(Exit, 'update', async () => [1] as any);
-      await ExitController.approveExit({ params: { id: EXIT_ID }, body: { action }, user: { id: 9 } } as any, res);
+      mock.method(Exit, 'update', async (values: any) => {
+        row.set(values);
+        return [1] as any;
+      });
+      await ExitController[action === 'approved' ? 'approve' : 'reject'](
+        { params: { id: EXIT_ID }, body: { comment: 'Reviewed' }, user: { id: 9 } } as any,
+        res,
+      );
 
       assert.equal(notify.mock.calls.length, 1);
       assert.equal(notify.mock.calls[0].arguments[0], expectedEvent);
@@ -96,8 +107,11 @@ describe('Exit Management notification integration', () => {
     mock.method(Exit, 'findByPk', async () => row);
     const res = response();
 
-    mock.method(Exit, 'update', async () => [1] as any);
-    await ExitController.reviewExit({ params: { id: EXIT_ID }, body: { action: 'rejected' }, user: { id: 9 } } as any, res);
+    mock.method(Exit, 'update', async (values: any) => {
+      row.set(values);
+      return [1] as any;
+    });
+    await ExitController.rejectReview({ params: { id: EXIT_ID }, body: { comment: 'Rejected' }, user: { id: 9 } } as any, res);
     assert.equal(row.finalApprovalStatus, 'rejected');
     assert.equal(notify.mock.calls.length, 1);
     assert.equal(notify.mock.calls[0].arguments[0], 'EXIT_REJECTED');
@@ -106,11 +120,11 @@ describe('Exit Management notification integration', () => {
     const cleared = exitRow();
     const noNotify = mock.method(NotificationService, 'notify', async () => ({ status: 'delivered' }) as any);
     mock.method(Exit, 'findByPk', async () => cleared);
-    mock.method(Exit, 'update', async () => [1] as any);
-    await ExitController.reviewExit(
-      { params: { id: EXIT_ID }, body: { action: 'approved' }, user: { id: 9 } } as any,
-      response(),
-    );
+    mock.method(Exit, 'update', async (values: any) => {
+      cleared.set(values);
+      return [1] as any;
+    });
+    await ExitController.approveReview({ params: { id: EXIT_ID }, body: {}, user: { id: 9 } } as any, response());
     assert.equal(cleared.finalApprovalStatus, 'cleared');
     assert.equal(noNotify.mock.calls.length, 1);
     assert.equal(noNotify.mock.calls[0].arguments[0], 'EXIT_AUTHORIZATION');
@@ -126,9 +140,7 @@ describe('Exit Management notification integration', () => {
     mock.method(Exit, 'findByPk', async () => row);
 
     mock.method(Exit, 'update', async () => [0] as any);
-    await assert.rejects(
-      ExitController.approveExit({ params: { id: EXIT_ID }, body: { action: 'approved' }, user: { id: 9 } } as any, response()),
-    );
+    await assert.rejects(ExitController.approve({ params: { id: EXIT_ID }, body: {}, user: { id: 9 } } as any, response()));
     assert.equal(notify.mock.calls.length, 0);
   });
 

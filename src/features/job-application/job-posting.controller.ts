@@ -83,14 +83,16 @@ export class JobPostingController {
         salary_range_max,
         requirements,
         posted_date: new Date(),
-        status: 'pending_approval',
+        status: 'PENDING_APPROVAL',
         created_by,
       });
 
-      res.status(201).json({
-        data: posting,
-        message: 'Job posting created successfully',
-      });
+      res.status(201).json(
+        ApiResponse({
+          data: posting,
+          message: 'Job posting created successfully',
+        }),
+      );
     } catch (error) {
       logger.error(`Error creating job posting: ${error}`);
       next(error);
@@ -119,10 +121,12 @@ export class JobPostingController {
         requirements,
       });
 
-      res.json({
-        data: posting,
-        message: 'Job posting updated successfully',
-      });
+      res.json(
+        ApiResponse({
+          data: posting,
+          message: 'Job posting updated successfully',
+        }),
+      );
     } catch (error) {
       logger.error(`Error updating job posting: ${error}`);
       next(error);
@@ -140,15 +144,17 @@ export class JobPostingController {
       }
 
       await posting.update({
-        status: 'active',
+        status: 'ACTIVE',
         approved_by,
         approved_date: new Date(),
       });
 
-      res.json({
-        data: posting,
-        message: 'Job posting approved',
-      });
+      res.json(
+        ApiResponse({
+          data: posting,
+          message: 'Job posting approved',
+        }),
+      );
     } catch (error) {
       logger.error(`Error approving job posting: ${error}`);
       next(error);
@@ -164,12 +170,14 @@ export class JobPostingController {
         throw ApiError.notFound('Job posting not found');
       }
 
-      await posting.update({ status: 'rejected' });
+      await posting.update({ status: 'REJECTED' });
 
-      res.json({
-        data: posting,
-        message: 'Job posting rejected',
-      });
+      res.json(
+        ApiResponse({
+          data: posting,
+          message: 'Job posting rejected',
+        }),
+      );
     } catch (error) {
       logger.error(`Error rejecting job posting: ${error}`);
       next(error);
@@ -186,14 +194,16 @@ export class JobPostingController {
       }
 
       await posting.update({
-        status: 'closed',
+        status: 'CLOSED',
         closedDate: new Date(),
       });
 
-      res.json({
-        data: posting,
-        message: 'Job role closed',
-      });
+      res.json(
+        ApiResponse({
+          data: posting,
+          message: 'Job role closed',
+        }),
+      );
     } catch (error) {
       logger.error(`Error closing job role: ${error}`);
       next(error);
@@ -211,7 +221,7 @@ export class JobPostingController {
 
       await posting.destroy();
 
-      res.json({ message: 'Job posting deleted successfully' });
+      res.json(ApiResponse({ data: {}, message: 'Job posting deleted successfully' }));
     } catch (error) {
       logger.error(`Error deleting job posting: ${error}`);
       next(error);

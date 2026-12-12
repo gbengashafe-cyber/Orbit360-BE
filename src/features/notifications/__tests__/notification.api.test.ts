@@ -25,7 +25,7 @@ type Json = { success: boolean; message: string; data: any; pagination?: any };
 const call = async (method: string, path: string, user?: TestUser, headers: Record<string, string> = {}, body?: string) => {
   const response = await fetch(`${server.baseUrl}${path}`, {
     method,
-    headers: { ...(user ? authHeadersFor(user.userId) : {}), ...headers },
+    headers: { ...(user ? authHeadersFor(user.userId, user.accessVersion) : {}), ...headers },
     body,
   });
   return { status: response.status, body: (await response.json()) as Json };
@@ -123,14 +123,14 @@ describe('authentication', () => {
   }
 
   it('rejects a token without its fingerprint cookie', async () => {
-    const { Authorization } = authHeadersFor(alice.userId);
+    const { Authorization } = authHeadersFor(alice.userId, alice.accessVersion);
     const { status } = await call('GET', '', undefined, { Authorization });
     assert.equal(status, 401);
   });
 
   it('rejects a token whose fingerprint belongs to another session', async () => {
-    const { Authorization } = authHeadersFor(alice.userId);
-    const { Cookie } = authHeadersFor(alice.userId);
+    const { Authorization } = authHeadersFor(alice.userId, alice.accessVersion);
+    const { Cookie } = authHeadersFor(alice.userId, alice.accessVersion);
     const { status } = await call('GET', '', undefined, { Authorization, Cookie });
     assert.equal(status, 401);
   });

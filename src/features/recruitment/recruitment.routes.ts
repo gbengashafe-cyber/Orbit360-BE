@@ -24,9 +24,14 @@ router.get('/postings', JobPostingController.getAll);
 router.get('/postings/:id', validateJobPostingIdParam, JobPostingController.getById);
 router.post('/postings', hasRequiredPermission('MANAGE_JOB_POSTINGS'), JobPostingController.create);
 router.put('/postings/:id', validateJobPostingIdParam, validateUpdateJobPosting, JobPostingController.update);
-router.post('/postings/:id/approve', hasRequiredPermission('APPROVE_JOB_POSTINGS'), JobPostingController.approve);
 router.post(
-  '/postings/:id/reject',
+  '/postings/:id/approval',
+  hasRequiredPermission('APPROVE_JOB_POSTINGS'),
+  validateJobPostingIdParam,
+  JobPostingController.approve,
+);
+router.post(
+  '/postings/:id/rejection',
   hasRequiredPermission('APPROVE_JOB_POSTINGS'),
   validateJobPostingIdParam,
   JobPostingController.reject,

@@ -46,8 +46,6 @@ async function person(
     firstName: 'Test',
     lastName: name,
     password: 'not-a-login-hash', // NOSONAR: synthetic fixture account, never used to sign in
-    departmentId: department,
-    jobRoleId: roles[role],
     status: 'ACTIVE',
   });
   ids.users.push(user.id);
@@ -68,6 +66,7 @@ async function person(
     },
   );
   p[name] = { user: user.id, employee: (await Employee.findOne({ where: { email } }))!.id };
+  await user.update({ employeeId: p[name].employee });
 }
 const scope = (who: string, authority: 'HR_OFFICER' | 'HR_MANAGER', companyId: number | null) =>
   MovementHrScope.create({
@@ -317,9 +316,9 @@ test('fixed sequence, separation of duties, concurrency and no employee changes'
   // HTTP: subject and ordinary employees see nothing; the assigned HR queue is scoped.
   const server = await startServer();
   try {
-    const get = (who: string, path: string) =>
+    const get = async (who: string, path: string) =>
       fetch(new URL('/api/v1/staff-movement/requests' + path, server.baseUrl), {
-        headers: { ...authHeadersFor(p[who].user), Connection: 'close' },
+        headers: { ...authHeadersFor(p[who].user, (await User.findByPk(p[who].user))!.accessVersion), Connection: 'close' },
       });
     assert.equal((await get('s3', '/' + r.id)).status, 404);
     assert.equal((await get('s5', '')).status, 403);

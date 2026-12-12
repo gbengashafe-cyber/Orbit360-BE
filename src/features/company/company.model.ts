@@ -4,7 +4,8 @@ import { db } from '../../db';
 export class Company extends Model<InferAttributes<Company>, InferCreationAttributes<Company>> {
   declare id: CreationOptional<number>;
   declare name: string;
-  declare description: CreationOptional<string>;
+  declare isActive: CreationOptional<boolean>;
+  declare description: CreationOptional<string | null>;
 }
 
 Company.init(
@@ -14,6 +15,7 @@ Company.init(
       autoIncrement: true,
       primaryKey: true,
     },
+    isActive: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
     name: {
       type: DataTypes.STRING(100),
       allowNull: false,

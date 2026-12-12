@@ -30,36 +30,6 @@ const validateLoan = (req: Request, res: Response, next: NextFunction) => {
   next();
 };
 
-const rejectLoanSchema = z.object({
-  approverNote: z
-    .string('The content of approval note must be a string of texts')
-    .min(3, 'Note (rejection reason) is required')
-    .max(300, 'Only 300 characters are allowed for notes'),
-});
-
-const approveLoanSchema = z.object({
-  approverNote: z
-    .string('The content of approval note must be a string of texts')
-    .max(300, 'Only 300 characters are allowed for notes')
-    .optional(),
-});
-
-const validateLoanApproval = (action: 'APPROVE' | 'REJECT') => {
-  return (req: Request, _res: Response, next: NextFunction) => {
-    let schema: z.ZodObject;
-    if (action?.toUpperCase() === 'REJECT') {
-      schema = rejectLoanSchema;
-    } else {
-      schema = approveLoanSchema;
-    }
-
-    const result = schema.parse(req.body);
-
-    req.body.validated = { approverNote: result.approverNote };
-    next();
-  };
-};
-
 const loanReviewSchema = z
   .object({
     reviewerDecision: z.preprocess(
@@ -82,4 +52,4 @@ const validateLoanReview = (req: Request, _res: Response, next: NextFunction) =>
   next();
 };
 
-export { validateLoan, validateLoanApproval, validateLoanReview };
+export { validateLoan, validateLoanReview };

@@ -1,51 +1,30 @@
 import { CreationOptional, DataTypes, ForeignKey, InferAttributes, InferCreationAttributes, Model } from 'sequelize';
 import { db } from '../../db';
-import { Department } from '../department/department.model';
-import { JobRole } from '../job-role/job-role.model';
+import type { Employee } from '../employee/employee.model';
 
-/* 
-role (Built-in, System-level):
+export const userStatusOptions = ['ACTIVE', 'INACTIVE', 'LOCKED', 'PENDING_APPROVAL'] as const;
+export const profileTypeOptions = ['ADMIN', 'EMPLOYEE'] as const;
+export const permissionSetOptions = ['USER_ADMIN', 'AUDIT'] as const;
 
-Values: admin or user
-Purpose: Core system access level
-admin = full platform access, can manage users, see all data
-user = standard employee access, restricted to self-service features
-
-job_role (Descriptive):
-
-Values: Specific job titles (e.g., 'human_resources_manager', 'finance_officer', 'loan_officer')
-Purpose: Defines what the person actually does in the organization
-Used for UI display, reporting, and potentially mapping to permissions
-
-department (Organizational):
-
-Values: hr, finance, operations, it, sales, etc.
-Purpose: Groups users by business unit
-Used for filtering data, routing approvals, and reporting
-
-In Practice:
-
-A user might be role='user', job_role='human_resources_manager', department='hr', with permissions=['manage_employees', 'process_payroll', 'approve_leave_requests']
-This gives them HR-specific access without full admin privileges
-*/
-export const userStatusOptions = ['ACTIVE', 'INACTIVE', 'PENDING_APPROVAL'] as const;
-export const userRoleOptions = ['admin', 'user'] as const;
+// Employee job-role permissions apply independently of the account's elevated permission set.
 
 export class User extends Model<InferAttributes<User>, InferCreationAttributes<User>> {
   declare id: CreationOptional<number>;
-  public firstName!: string;
-  public lastName!: string;
-  public email!: string;
-  declare password: string;
-  declare profileImage: CreationOptional<string>;
-  declare googleId: CreationOptional<string | null>;
-  // Defines what the user can do no the admin platform
-  declare role: CreationOptional<(typeof userRoleOptions)[number]>;
-  // Defines what the user does for the organization
-  declare jobRoleId: ForeignKey<JobRole['id']>;
-  declare departmentId: ForeignKey<Department['id']>;
+  declare firstName: string;
+  declare lastName: string;
+  declare email: string;
+  declare password: string | null;
+  declare profileImage: CreationOptional<string | null>;
+  declare profileType: CreationOptional<(typeof profileTypeOptions)[number]>;
+  declare permissionSet: CreationOptional<(typeof permissionSetOptions)[number] | null>;
+  declare employeeId: CreationOptional<ForeignKey<Employee['id']> | null>;
   declare status: CreationOptional<(typeof userStatusOptions)[number]>;
+  // Incremented when approved access changes invalidate existing access and refresh tokens.
+  declare accessVersion: CreationOptional<number>;
+  declare failedLoginAttempts: CreationOptional<number>;
   declare lastLoginDate: CreationOptional<Date>;
+  declare createdAt: CreationOptional<Date>;
+  declare updatedAt: CreationOptional<Date | null>;
 }
 
 User.init(
@@ -62,7 +41,7 @@ User.init(
     },
     password: {
       type: DataTypes.STRING,
-      allowNull: false,
+      allowNull: true,
     },
     firstName: {
       type: DataTypes.STRING(50),
@@ -76,46 +55,42 @@ User.init(
       type: DataTypes.STRING,
       allowNull: true,
     },
-    googleId: {
-      type: DataTypes.STRING,
-      allowNull: true,
-      unique: 'googleId',
-    },
-    role: {
+    profileType: {
       type: DataTypes.ENUM,
-      values: userRoleOptions,
+      values: profileTypeOptions,
       allowNull: false,
-      defaultValue: 'user',
+      defaultValue: 'EMPLOYEE',
     },
-    jobRoleId: {
-      type: DataTypes.INTEGER,
-      references: { model: JobRole, key: 'id' },
-      allowNull: false,
+    permissionSet: {
+      type: DataTypes.ENUM(...permissionSetOptions),
+      allowNull: true,
+      defaultValue: null,
     },
-    departmentId: {
+    employeeId: {
       type: DataTypes.INTEGER,
-      references: { model: Department, key: 'id' },
-      allowNull: false,
+      allowNull: true,
+      references: { model: 'employees', key: 'id' },
+      onUpdate: 'CASCADE',
+      onDelete: 'SET NULL',
     },
     status: {
       type: DataTypes.ENUM(...userStatusOptions),
       allowNull: false,
-      defaultValue: 'active',
+      defaultValue: 'ACTIVE',
     },
+    accessVersion: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, defaultValue: 0 },
+    failedLoginAttempts: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, defaultValue: 0 },
     lastLoginDate: {
       type: DataTypes.DATE,
     },
+    createdAt: { type: DataTypes.DATE },
+    updatedAt: { type: DataTypes.DATE },
   },
   {
     sequelize: db,
     tableName: 'users',
     timestamps: true,
     paranoid: true,
+    indexes: [{ unique: true, fields: ['employee_id'] }],
   },
 );
-
-User.belongsTo(JobRole, { foreignKey: { name: 'jobRoleId', allowNull: false } });
-JobRole.hasMany(User, { foreignKey: { name: 'jobRoleId', allowNull: false }, as: 'users' });
-
-User.belongsTo(Department, { foreignKey: { name: 'departmentId', allowNull: false } });
-Department.hasMany(User, { foreignKey: { name: 'departmentId', allowNull: false }, as: 'users' });

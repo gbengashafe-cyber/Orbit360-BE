@@ -1,6 +1,6 @@
 # Leave Management security remediation
 
-**Completed:** 4 Dec 2026  
+**Completed:** 4 Dec 2026
 **Scope:** authenticated Leave Management access, record ownership and existing supervisor authorization.
 
 ## Findings and remediation

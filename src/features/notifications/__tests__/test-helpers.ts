@@ -15,7 +15,14 @@ import { AuthUtil, TOKEN_FINGERPRINT_COOKIE_NAME } from '../../authentication/au
 import { TokenUtil } from '../../authentication/token.util';
 import { Notification } from '../notification.model';
 
-export type TestUser = { userId: number; employeeId: number; firstName: string; lastName: string; email: string };
+export type TestUser = {
+  userId: number;
+  employeeId: number;
+  firstName: string;
+  lastName: string;
+  email: string;
+  accessVersion: number;
+};
 
 const createdIds = new Set<number>();
 
@@ -35,7 +42,7 @@ export const cleanupTrackedNotifications = async () => {
 /** Users that have a matching employee record (users.email = employees.email), lowest ids first. */
 export const findUsersWithEmployees = async (count: number): Promise<TestUser[]> => {
   const rows = await db.query<TestUser>(
-    `SELECT u.id AS userId, e.id AS employeeId, e.first_name AS firstName, e.last_name AS lastName, u.email AS email
+    `SELECT u.id AS userId, e.id AS employeeId, e.first_name AS firstName, e.last_name AS lastName, u.email AS email, u.access_version AS accessVersion
        FROM users u JOIN employees e ON e.email = u.email
       WHERE u.deleted_at IS NULL
         AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.recipient_user_id = u.id)
@@ -66,15 +73,15 @@ export const fakeEntityId = () => 900_000_000 + randomInt(0, 99_999_999);
 export const uniqueKey = (label: string) => `test.${label}.${randomBytes(6).toString('hex')}`;
 
 /** A valid access token + fingerprint cookie for a user, built the same way the login flow does. */
-export const authHeadersFor = (userId: number) => {
+export const authHeadersFor = (userId: number, accessVersion: number) => {
   const fingerprint = randomBytes(32).toString('hex');
-  const token = TokenUtil.generateToken({ sub: String(userId), ctx: AuthUtil.hashUserContext(fingerprint) });
+  const token = TokenUtil.generateToken({ sub: String(userId), ctx: AuthUtil.hashUserContext(fingerprint), ver: accessVersion });
   return { Authorization: `Bearer ${token}`, Cookie: `${TOKEN_FINGERPRINT_COOKIE_NAME}=${fingerprint}` };
 };
 
 export const startServer = async () => {
   // Imported lazily so unit tests that don't need HTTP don't load every route.
-  const { app } = await import('../../../app');
+  const { app } = require('../../../app') as typeof import('../../../app');
   const server: Server = await new Promise((resolve) => {
     const s = app.listen(0, () => resolve(s));
   });

@@ -30,6 +30,7 @@ export default defineConfig(
       'prettier/prettier': ['error', { endOfLine: 'lf' }],
       'custom/enforce-standard-response': 'error',
       '@typescript-eslint/no-explicit-any': 'off',
+      curly: ['error', 'all'],
     },
   },
   eslintConfigPrettier,

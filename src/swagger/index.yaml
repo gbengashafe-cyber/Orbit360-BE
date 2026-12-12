@@ -7,7 +7,7 @@ info:
     performance, onboarding, exits, complaints, training, and more.
 
     ## Authentication
-    Most endpoints require a Bearer JWT access token obtained from `/api/auth/login` or `/api/auth/user`.
+    Most endpoints require a Bearer JWT access token obtained from `/api/auth/login`.
     Refresh tokens are managed via HTTP-only cookies.
   version: 1.0.0
   contact:
@@ -58,9 +58,12 @@ tags:
     description: Aggregated statistics
   - name: Pending Authorization
     description: Pending approvals across modules
+  - name: Audit
+    description: Audit event metadata
+  - name: User Management
+    description: User access and maker-checker requests
   - name: Notifications
     description: The authenticated user's notification feed, unread counts and read state
-
 security:
   - bearerAuth: []
 
@@ -72,6 +75,15 @@ components:
       bearerFormat: JWT
 
   schemas:
+    UserChangeRequest:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        profileType: { type: string, enum: [ADMIN, EMPLOYEE] }
+        permissionSet: { type: string, enum: [USER_ADMIN, AUDIT], nullable: true }
+        status: { type: string, enum: [ACTIVE, INACTIVE, LOCKED, PENDING_APPROVAL] }
+
     SupervisorMovementForm:
       type: object
       additionalProperties: false
@@ -136,34 +148,6 @@ components:
         password:
           type: string
           format: password
-
-    LdapLoginRequest:
-      type: object
-      required: [email, password]
-      properties:
-        email:
-          type: string
-          format: email
-        password:
-          type: string
-
-    GoogleCallbackRequest:
-      type: object
-      required: [googleId, email, firstName, lastName, role]
-      properties:
-        googleId:
-          type: string
-        email:
-          type: string
-          format: email
-        firstName:
-          type: string
-        lastName:
-          type: string
-        profileImage:
-          type: string
-        role:
-          type: string
 
     LoginResponse:
       type: object
@@ -977,6 +961,129 @@ components:
           example: {}
 
 paths:
+  /users:
+    get:
+      tags: [User Management]
+      summary: List user accounts
+      description: Requires an active user administrator account.
+      responses:
+        '200':
+          description: Paginated user accounts
+
+  /users/{id}:
+    get:
+      tags: [User Management]
+      summary: Get a user account
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: User account
+    put:
+      tags: [User Management]
+      summary: Submit an account change for approval
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserChangeRequest'
+      responses:
+        '201':
+          description: Change request submitted
+        '409':
+          description: Another request is pending
+
+  /users/{id}/change-requests:
+    post:
+      tags: [User Management]
+      summary: Submit an account change for approval
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserChangeRequest'
+      responses:
+        '201':
+          description: Change request submitted
+
+  /users/change-requests:
+    get:
+      tags: [User Management]
+      summary: List user change requests
+      responses:
+        '200':
+          description: Paginated requests
+
+  /users/change-requests/{id}:
+    get:
+      tags: [User Management]
+      summary: Get a user change request
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: User change request
+
+  /users/change-requests/{id}/approval:
+    post:
+      tags: [User Management]
+      summary: Approve a user change request
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                comment: { type: string, nullable: true }
+      responses:
+        '200':
+          description: Request approved
+        '409':
+          description: The request or account state is no longer valid
+
+  /users/change-requests/{id}/rejection:
+    post:
+      tags: [User Management]
+      summary: Reject a user change request
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                comment: { type: string, nullable: true }
+      responses:
+        '200':
+          description: Request rejected
+
   /staff-movement/requests/options:
     get:
       summary: Staff Movement capabilities, the supervisor's eligible direct reports and destination SBUs
@@ -1214,7 +1321,7 @@ paths:
   /auth/login:
     post:
       tags: [Auth]
-      summary: Login with email and password
+      summary: Login with the configured authentication method
       security: []
       requestBody:
         required: true
@@ -1231,46 +1338,6 @@ paths:
                 $ref: '#/components/schemas/LoginResponse'
         '401':
           description: Invalid credentials
-
-  /auth/user:
-    post:
-      tags: [Auth]
-      summary: Login via LDAP / Active Directory
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/LdapLoginRequest'
-      responses:
-        '200':
-          description: Login successful
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/LoginResponse'
-        '401':
-          description: AD Authentication failed
-
-  /auth/google/callback:
-    post:
-      tags: [Auth]
-      summary: Google OAuth callback
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/GoogleCallbackRequest'
-      responses:
-        '200':
-          description: Login successful
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/LoginResponse'
 
   /auth/me:
     get:
@@ -1312,11 +1379,20 @@ paths:
   # ═══════════════════════════════════════════════════════════════════════════
   # EMPLOYEES  (/api/v1/employees/...)
   # ═══════════════════════════════════════════════════════════════════════════
+  /audit-logs:
+    get:
+      tags: [Audit]
+      summary: List audit event metadata
+      description: Requires VIEW_AUDIT_LOGS. Free-text descriptions are excluded.
+      responses:
+        '200':
+          description: Paginated audit event metadata
+
   /employees:
     get:
       tags: [Employees]
       summary: List all employees (HR)
-      description: Requires LIST_EMPLOYEES permission or admin role.
+      description: Requires LIST_EMPLOYEES permission.
       responses:
         '200':
           description: List of employees
@@ -1346,10 +1422,19 @@ paths:
     get:
       tags: [Employees]
       summary: Get employee directory (HR)
-      description: Requires LIST_EMPLOYEES permission or admin role.
+      description: Requires LIST_EMPLOYEES permission.
       responses:
         '200':
           description: Employee directory
+
+  /employees/audit-directory:
+    get:
+      tags: [Employees]
+      summary: Get the basic employee directory for Audit
+      description: Requires LIST_EMPLOYEE_DIRECTORY. Returns employee IDs, names and department names only.
+      responses:
+        '200':
+          description: Paginated basic employee directory
 
   /employees/loans:
     get:

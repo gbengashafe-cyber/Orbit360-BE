@@ -189,7 +189,7 @@ export class DashboardRepository {
   static getPendingLeaveApprovals(scope: HrScopeCoverage, filters: DashboardStatsParams, supervisorEmployeeId?: number) {
     if (!supervisorEmployeeId) return Promise.resolve(0);
     return Leave.count({
-      where: { status: 'pending' },
+      where: { status: 'PENDING_APPROVAL' },
       include: [
         {
           model: Employee,

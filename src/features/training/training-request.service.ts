@@ -1,5 +1,4 @@
 import { ApiError } from '../../utils/api-error';
-import { logger } from '../../utils/logger';
 import { Employee } from '../employee/employee.model';
 import { DEFAULT_EMPLOYEE_INCLUDE_FIELDS, EmployeeRepository } from '../employee/employee.repository';
 import { NotificationService } from '../notifications/notification.service';
@@ -30,6 +29,7 @@ export class TrainingRequestService {
       include: [
         {
           model: Employee,
+          as: 'employee',
           attributes: DEFAULT_EMPLOYEE_INCLUDE_FIELDS,
           required: true,
           where: employeeWhere as WhereOptions,
@@ -87,6 +87,7 @@ export class TrainingRequestService {
     if (approved) {
       await this.persistTransition(request, 'PENDING_SUPERVISOR_APPROVAL', {
         status: 'PENDING_HR_REVIEW',
+        ...(supervisorNote ? { supervisorNote } : {}),
         supervisorApprovedAt: new Date(),
         supervisorApprovedBy: supervisorId,
       });
@@ -108,7 +109,6 @@ export class TrainingRequestService {
       });
 
       await NotificationService.notify('TRAINING_REJECTED', this.notificationPayload(request, supervisorId));
-      this.sendRejectionNotifications(request, 'supervisor_rejected', supervisorNote);
     }
 
     return request;
@@ -124,6 +124,7 @@ export class TrainingRequestService {
     if (approved === 'APPROVE') {
       await this.persistTransition(request, 'PENDING_HR_REVIEW', {
         status: 'PENDING_HR_APPROVAL',
+        ...(rejectionReason ? { hrReviewerNote: rejectionReason } : {}),
         hrReviewedAt: new Date(),
         hrReviewedBy: hrOfficerId,
       });
@@ -134,7 +135,7 @@ export class TrainingRequestService {
         userId: hrOfficerId,
       });
     } else {
-      if (!rejectionReason || rejectionReason === '') {
+      if (!rejectionReason || !rejectionReason.trim()) {
         throw ApiError.badRequest('Rejection reason is required');
       }
 
@@ -145,14 +146,23 @@ export class TrainingRequestService {
       });
 
       await NotificationService.notify('TRAINING_REJECTED', this.notificationPayload(request, hrOfficerId));
-      this.sendRejectionNotifications(request, 'hr_rejected', rejectionReason);
     }
 
     return request;
   }
 
-  static async finalApproval(requestId: string, hrManagerId: number, approved: boolean, rejectionReason?: string) {
+  static async finalApproval(
+    requestId: string,
+    hrManagerId: number,
+    hrManagerEmployeeId: number | undefined,
+    approved: boolean,
+    rejectionReason?: string,
+  ) {
     const request = await this.getRequestById(requestId);
+
+    if (hrManagerEmployeeId !== undefined && request.employeeId === hrManagerEmployeeId) {
+      throw ApiError.forbidden('You cannot approve or reject your own training request');
+    }
 
     if (request.status !== 'PENDING_HR_APPROVAL') {
       throw ApiError.badRequest(`Request cannot be finalized from ${request.status} status`);
@@ -161,12 +171,12 @@ export class TrainingRequestService {
     if (approved) {
       await this.persistTransition(request, 'PENDING_HR_APPROVAL', {
         status: 'APPROVED',
+        ...(rejectionReason ? { finalNote: rejectionReason } : {}),
         finalApprovedAt: new Date(),
         finalApprovedBy: hrManagerId,
       });
 
       await NotificationService.notify('TRAINING_APPROVED', this.notificationPayload(request, hrManagerId));
-      await this.sendFinalApprovalNotification(request);
     } else {
       if (!rejectionReason || rejectionReason.trim() === '') {
         throw ApiError.badRequest('Rejection reason is required');
@@ -179,7 +189,6 @@ export class TrainingRequestService {
       });
 
       await NotificationService.notify('TRAINING_REJECTED', this.notificationPayload(request, hrManagerId));
-      this.sendFinalRejectionNotification(request, rejectionReason);
     }
 
     return request;
@@ -215,31 +224,4 @@ export class TrainingRequestService {
     submittedAt: request.createdAt,
     ...(actorUserId ? { actorUserId } : {}),
   });
-
-  private static async sendRejectionNotifications(request: TrainingRequest, stage: string, reason: string) {
-    try {
-      // TODO: Implement email service calls
-      logger.info(`[sendRejectionNotifications] Rejection notifications queued for request ${request.id} at stage ${stage}`);
-    } catch (error) {
-      logger.error(`Error sending rejection notifications: ${error}`);
-    }
-  }
-
-  private static async sendFinalApprovalNotification(request: TrainingRequest) {
-    try {
-      // TODO: Send email to requester and team members
-      logger.info(`[sendFinalApprovalNotification] Final approval notification queued for request ${request.id}`);
-    } catch (error) {
-      logger.error(`Error sending final approval notification: ${error}`);
-    }
-  }
-
-  private static async sendFinalRejectionNotification(request: TrainingRequest, reason: string) {
-    try {
-      // TODO: Send email to requester
-      logger.info(`[sendFinalRejectionNotification] Final rejection notification queued for request ${request.id}`);
-    } catch (error) {
-      logger.error(`Error sending final rejection notification: ${error}`);
-    }
-  }
 }

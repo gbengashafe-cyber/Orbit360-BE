@@ -4,7 +4,8 @@ import { Company } from '../features/company/company.model';
 import { Department } from '../features/department/department.model';
 import { JobRole } from '../features/job-role/job-role.model';
 import { LoanType } from '../features/loans/loan-types/loan-types.model';
-import { JobRolePermissions } from '../features/permissions/permission.model';
+import { Permission, JobRolePermissions } from '../features/permissions/permission.model';
+import { PERMISSION_CATALOG } from '../features/permissions';
 import { User } from '../features/users/user.model';
 import { ApiError } from '../utils/api-error';
 import { logger } from '../utils/logger';
@@ -142,8 +143,6 @@ const seedOrganizationalStructure = async () => {
       Department.findOne({ where: { name: "MD's Office - MFB" } }),
     ]);
 
-    await JobRole.create({ title: 'admin', departmentId: hrDepartment?.id }, { ignoreDuplicates: true });
-
     return { hrDepartment, operationsDepartment, itDepartment, mdsDepartment };
   } catch (error) {
     logger.error('Unable to create organization structure');
@@ -168,12 +167,16 @@ const setupSystemConfiguration = async () => {
       hrOperations: await JobRole.findOne({ where: { title: 'Compensation and Benefits Officer' } }),
       employee: await JobRole.findOne({ where: { title: 'Cash/Teller' } }),
       employeeSupervisor: await JobRole.findOne({ where: { title: 'Head - Customer Care' } }),
-      admin: await JobRole.findOne({ where: { title: 'admin' } }),
     };
 
     if (!roles.hrOperations || !roles.hrManager || !roles.employee || !roles.employeeSupervisor || !roles.md) {
       throw ApiError.badRequest('Missing one or more job roles set up');
     }
+
+    await Permission.bulkCreate(
+      Object.entries(PERMISSION_CATALOG).map(([code, description]) => ({ code, description })),
+      { updateOnDuplicate: ['description'] },
+    );
 
     await JobRolePermissions.truncate();
     await JobRolePermissions.bulkCreate(
@@ -204,7 +207,7 @@ const setupSystemConfiguration = async () => {
         { permission: 'APPROVE_EMPLOYEES', jobRoleId: roles.hrManager.id },
         { permission: 'APPROVE_DOCUMENT_DELETION', jobRoleId: roles.hrManager.id },
         { permission: 'APPROVE_EXITS', jobRoleId: roles.hrManager.id },
-        { permission: 'APPROVE_RECRUITMENT', jobRoleId: roles.hrManager.id },
+        { permission: 'APPROVE_RECRUITMENTS', jobRoleId: roles.hrManager.id },
         { permission: 'APPROVE_JOB_POSTINGS', jobRoleId: roles.hrManager.id },
         { permission: 'APPROVE_TRAINING_REQUESTS', jobRoleId: roles.hrManager.id },
         { permission: 'LIST_LOANS', jobRoleId: roles.hrManager.id },
@@ -252,7 +255,7 @@ async function seed() {
     }
 
     const roles = await setupSystemConfiguration();
-    if (!roles.hrOperations || !roles.hrManager || !roles.admin) {
+    if (!roles.hrOperations || !roles.hrManager) {
       throw ApiError.badRequest('Missing one or more job roles set up');
     }
 
@@ -262,31 +265,28 @@ async function seed() {
       await User.bulkCreate(
         [
           {
-            role: 'admin',
+            profileType: 'ADMIN',
+            permissionSet: 'USER_ADMIN',
             firstName: 'User',
             lastName: 'Admin',
             password: hashedPassword,
             status: 'ACTIVE',
             email: 'admin@orbit360.com',
-            jobRoleId: roles.admin.id,
-            departmentId: hrDepartment.id,
           },
           {
             firstName: 'Maker',
             lastName: 'Migration',
-            role: 'admin',
+            profileType: 'ADMIN',
+            permissionSet: 'USER_ADMIN',
             email: 'migration-maker@orbit360.com',
-            jobRoleId: roles.hrOperations.id,
-            departmentId: hrDepartment.id,
             password: hashedPassword,
           },
           {
             firstName: 'Checker',
             lastName: 'Migration',
-            role: 'admin',
+            profileType: 'ADMIN',
+            permissionSet: 'USER_ADMIN',
             email: 'migration-checker@orbit360.com',
-            departmentId: hrDepartment.id,
-            jobRoleId: roles.hrManager.id,
             password: hashedPassword,
           },
         ],

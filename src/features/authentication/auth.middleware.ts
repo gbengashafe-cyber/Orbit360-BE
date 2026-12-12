@@ -2,10 +2,11 @@ import { NextFunction, Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error';
 import { logger } from '../../utils/logger';
 import { EmployeeRepository } from '../employee/employee.repository';
+import { getElevatedPermissions } from '../permissions';
 import { JobRoleRepository } from '../job-role/job-role.repository';
-import { UserRepository } from '../users/user.repository';
 import { AuthUtil, TOKEN_FINGERPRINT_COOKIE_NAME } from './auth.utils';
 import { TokenUtil } from './token.util';
+import { userRepository } from '../users/user.repository.provider';
 
 const validateAuthToken = async (req: Request, res: Response, next: NextFunction) => {
   const { authorization } = req.headers;
@@ -38,24 +39,40 @@ const validateAuthToken = async (req: Request, res: Response, next: NextFunction
     throw ApiError.unauthenticated('Authentication failed');
   }
 
-  const user = await UserRepository.readById(decodedToken.sub);
+  const user = await userRepository.readById(decodedToken.sub);
 
   if (!user) {
     logger.error(`${req.requestId}: Authentication failed. User not found.`);
     throw ApiError.unauthenticated('Authentication failed');
   }
 
-  const permissions = await JobRoleRepository.getJobRolePermissions(user.jobRoleId);
+  if (user.status !== 'ACTIVE') {
+    throw ApiError.unauthenticated('User is inactive');
+  }
+  if (decodedToken.ver !== user.accessVersion) {
+    throw ApiError.unauthenticated('Authentication failed');
+  }
 
-  req.user = { ...user, permissions: permissions };
-  const userEmployeeSearch = await EmployeeRepository.readWithNoCompanyMini({
-    rows: 1,
-    page: 1,
-    filters: { search: user.email },
-  });
+  const userEmployeeRecord = user.employeeId ? await EmployeeRepository.readMiniById(user.employeeId) : null;
+  const isSupervisorSearchResult = userEmployeeRecord?.id
+    ? await EmployeeRepository.readWithNoCompany({
+        filters: { supervisorId: userEmployeeRecord.id },
+        rows: 1,
+        page: 1,
+      })
+    : null;
+  const jobRolePermissions = userEmployeeRecord?.jobRoleId
+    ? await JobRoleRepository.getJobRolePermissions(userEmployeeRecord.jobRoleId)
+    : [];
+  const elevatedPermissions = getElevatedPermissions(user.profileType, user.permissionSet);
+  const permissions = [...new Set([...jobRolePermissions, ...elevatedPermissions])];
 
-  if (userEmployeeSearch) {
-    req.user.employeeRecord = userEmployeeSearch.rows[0];
+  const isUserAdmin = user.profileType === 'ADMIN' && String(user.permissionSet) === 'USER_ADMIN';
+
+  req.user = { ...user, permissions, isSupervisor: !!isSupervisorSearchResult?.rows[0], isUserAdmin: !!isUserAdmin };
+
+  if (userEmployeeRecord) {
+    req.user.employeeRecord = userEmployeeRecord;
   }
   next();
 };
@@ -67,7 +84,7 @@ const isActive = async (req: Request, _res: Response, next: NextFunction) => {
     throw ApiError.unauthenticated('Authentication failed');
   }
 
-  const user = await UserRepository.readById(userId);
+  const user = await userRepository.readById(userId);
 
   if (!user) {
     throw ApiError.notFound('User not found');

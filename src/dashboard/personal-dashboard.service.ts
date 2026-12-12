@@ -11,7 +11,7 @@ import { Department } from '../features/department/department.model';
 import { Company } from '../features/company/company.model';
 
 const pending = {
-  leave: ['pending'],
+  leave: ['PENDING_APPROVAL'],
   loan: ['PENDING_REVIEW', 'PENDING_APPROVAL'],
   training: ['PENDING_SUPERVISOR_APPROVAL', 'PENDING_HR_REVIEW', 'PENDING_HR_APPROVAL'],
   exit: ['submitted', 'under_review', 'clearance_pending'],

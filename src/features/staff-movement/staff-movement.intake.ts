@@ -79,14 +79,14 @@ export const SUPERVISORY_PERMISSION = 'SUPERVISE_EMPLOYEES';
 export async function supervisoryEligibility(employee: Employee, transaction: Transaction) {
   if (employee.status !== 'ACTIVE') return { eligible: false, reason: 'not active' } as const;
   const users = await User.findAll({
-    where: { email: employee.email, status: 'ACTIVE' },
-    attributes: ['id', 'jobRoleId'],
+    where: { employeeId: employee.id, status: 'ACTIVE' },
+    attributes: ['id'],
     limit: 2,
     transaction,
   });
   if (users.length !== 1) return { eligible: false, reason: 'account' } as const;
   const permitted = await JobRolePermissions.findOne({
-    where: { jobRoleId: users[0].jobRoleId, permission: SUPERVISORY_PERMISSION },
+    where: { jobRoleId: employee.jobRoleId, permission: SUPERVISORY_PERMISSION },
     attributes: ['id'],
     transaction,
   });

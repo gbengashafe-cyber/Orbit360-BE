@@ -1,5 +1,6 @@
 import { NotificationService } from '../notifications/notification.service';
 import { NextFunction, Request, Response } from 'express';
+import path from 'node:path';
 import { ApiError } from '../../utils/api-error';
 import { ApiResponse } from '../../utils/api-response';
 import { logger } from '../../utils/logger';
@@ -19,12 +20,35 @@ const DEFAULT_FOLDERS = [
 ];
 
 export class HRDocumentController {
+  static async allowPublicFile(req: Request, _res: Response, next: NextFunction) {
+    const fileName = decodeURIComponent(req.path.slice(1));
+    if (!fileName || path.basename(fileName) !== fileName) throw ApiError.notFound('Document not found');
+    const documents = await HRDocumentService.getFileAccessLevels(`/documents/${fileName}`);
+    if (!documents.length || documents.some((document) => document.access_level !== 'public')) {
+      throw ApiError.notFound('Document not found');
+    }
+    next();
+  }
+
+  static async downloadDocument(req: Request, res: Response, next: NextFunction) {
+    const document = await HRDocumentService.getDocumentById(req.params.id);
+    if (document.access_level !== 'public' && !req.user?.permissions?.includes('MANAGE_DOCUMENTS')) {
+      throw ApiError.forbidden('You do not have permission to access this document');
+    }
+    if (!document.file_url.startsWith('/documents/')) throw ApiError.badRequest('This document is not stored locally');
+    const fileName = decodeURIComponent(document.file_url.slice('/documents/'.length));
+    if (!fileName || path.basename(fileName) !== fileName) throw ApiError.notFound('Document not found');
+    return res.download(path.resolve('public/documents', fileName), fileName, (error) => {
+      if (error) next(error);
+    });
+  }
+
   // ============ INITIALIZATION ============
 
   static async initializeDefaultFolders(req: Request, res: Response, next: NextFunction) {
     try {
-      const userRole = req.user?.role;
-      logger.info(`[initializeDefaultFolders] Called by user with role: ${userRole}`);
+      const profileType = req.user?.profileType;
+      logger.info(`[initializeDefaultFolders] Called by user with profile type: ${profileType}`);
 
       // Check if folders already exist
       const existingFolders = await HRFolderService.getFolders();
@@ -128,7 +152,7 @@ export class HRDocumentController {
 
   static async getDocuments(req: Request, res: Response, next: NextFunction) {
     try {
-      logger.info(`[getDocuments] Request received. User: ${req.user?.id}, Role: ${req.user?.role}`);
+      logger.info(`[getDocuments] Request received. User: ${req.user?.id}, Profile type: ${req.user?.profileType}`);
 
       const { folder_id, search, document_type } = req.query;
       const userPermissions = req.user?.permissions || [];
@@ -160,17 +184,19 @@ export class HRDocumentController {
       });
       // Only use it if it has no parent (is a root folder)
       const onboardingFolderId =
-        onboardingFolder?.parent_folder_id === null || onboardingFolder?.parent_folder_id === undefined
+        onboardingFolder?.parent_folder_id == null || onboardingFolder?.parent_folder_id == undefined
           ? onboardingFolder?.id
           : null;
 
-      // Get onboarding documents (which are "public" company documents)
-      const onboardingDocuments = await Onboarding.findAll({
-        where: { status: 'submitted' },
-        attributes: ['id', 'documentType', 'documentName', 'documentUrl', 'submittedAt'],
-        limit: 100,
-        order: [['submittedAt', 'DESC']],
-      });
+      // Onboarding records are employee documents, not public company documents.
+      const onboardingDocuments = hasManageDocsPermission
+        ? await Onboarding.findAll({
+            where: { status: 'submitted' },
+            attributes: ['id', 'documentType', 'documentName', 'documentUrl', 'submittedAt'],
+            limit: 100,
+            order: [['submittedAt', 'DESC']],
+          })
+        : [];
 
       // Transform onboarding documents to match HR document format
       const transformedOnboardingDocs = onboardingDocuments.map((doc: any) => ({
@@ -179,7 +205,7 @@ export class HRDocumentController {
         document_type: doc.documentType.toLowerCase().replace(/\s+/g, '_'),
         file_url: doc.documentUrl,
         folder_id: onboardingFolderId || null,
-        access_level: 'public',
+        access_level: 'private',
         created_at: doc.submittedAt,
         source: 'onboarding',
       }));
@@ -292,7 +318,7 @@ export class HRDocumentController {
 
   static async getFolders(req: Request, res: Response, next: NextFunction) {
     try {
-      const userJobRole = req.user?.jobRoleId;
+      const userJobRole = req.user?.employeeRecord?.jobRoleId;
       const userPermissions = req.user?.permissions || [];
       const hasManageDocsPermission = userPermissions.includes('MANAGE_DOCUMENTS');
       logger.info(`[getFolders] User jobRoleId: ${userJobRole}, hasManageDocsPermission: ${hasManageDocsPermission}`);
@@ -312,7 +338,7 @@ export class HRDocumentController {
         folders = await HRFolderService.getRootFolders();
 
         // Auto-initialize if no folders exist
-        if (!folders || folders.length === 0) {
+        if ((!folders || folders.length === 0) && hasManageDocsPermission) {
           logger.info('[getFolders] No folders found. Auto-initializing default folders...');
           for (const folderName of DEFAULT_FOLDERS) {
             await HRFolderService.createFolder(folderName);

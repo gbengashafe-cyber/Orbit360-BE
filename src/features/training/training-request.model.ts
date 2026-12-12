@@ -167,8 +167,8 @@ TrainingRequest.init(
   },
 );
 
-TrainingRequest.belongsTo(Employee, { foreignKey: 'employeeId' });
-Employee.hasMany(TrainingRequest, { foreignKey: 'employeeId' });
+TrainingRequest.belongsTo(Employee, { foreignKey: 'employeeId', as: 'employee' });
+Employee.hasMany(TrainingRequest, { foreignKey: 'employeeId', as: 'trainingRequests' });
 
 TrainingRequest.belongsTo(User, { foreignKey: 'supervisorApprovedBy', as: 'supervisorApprover' });
 User.hasMany(TrainingRequest, { foreignKey: 'supervisorApprovedBy' });

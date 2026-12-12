@@ -121,6 +121,9 @@ Employee.hasMany(Employee, {
   as: 'subordinates',
 });
 
+User.belongsTo(Employee, { foreignKey: { name: 'employeeId', allowNull: true }, as: 'employee' });
+Employee.hasOne(User, { foreignKey: { name: 'employeeId', allowNull: true }, as: 'user' });
+
 Employee.belongsTo(Department, {
   foreignKey: { name: 'departmentId', allowNull: false },
   as: 'department',

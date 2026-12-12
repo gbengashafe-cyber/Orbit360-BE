@@ -10,6 +10,7 @@ import morgan from 'morgan';
 import { randomUUID } from 'node:crypto';
 import path from 'path';
 import swaggerUi from 'swagger-ui-express';
+import { auditLogRoutes } from './audit-log/audit-log.routes';
 import { swaggerSpec } from './config/swagger';
 import { dashboardRoutes } from './dashboard/dashboard.routes';
 import { hrDashboardRoutes } from './dashboard/hr-dashboard/dashboard.routes';
@@ -20,6 +21,7 @@ import { departmentRoutes } from './features/department/department.routes';
 import { employeeRoutes } from './features/employee/employee.routes';
 import { exitRoutes } from './features/exit/exit.routes';
 import { hrDocumentRoutes } from './features/hr-document/hr-document.routes';
+import { HRDocumentController } from './features/hr-document/hr-document.controller';
 import { jobRoleRoutes } from './features/job-role/job-role.routes';
 import { leaveRoutes } from './features/leave/leave.routes';
 import { loanTypeRoutes } from './features/loans/loan-types/loan-types.routes';
@@ -36,7 +38,7 @@ import { authorizationRoutes } from './pending-authorization/pending-authorizati
 import { ApiError } from './utils/api-error';
 import { globalErrorHandler } from './utils/global-error-handler';
 import { logger } from './utils/logger';
-import { parsePageAndLimitNumber, parseQueryParams } from './utils/request-query-parser';
+import { parsePageAndLimitNumber, parseQueryParams, parseSearchQuery } from './utils/request-query-parser';
 
 const app = express();
 
@@ -90,10 +92,7 @@ app.use(
 
 app.use(cookieParser());
 
-const PAYROLL_REPORT_FOLDER = config.get<string>('payrollReport.storagePath');
-app.use(`/${PAYROLL_REPORT_FOLDER}`, express.static(path.join(process.cwd(), PAYROLL_REPORT_FOLDER)));
-
-app.use('/documents', express.static(path.join(process.cwd(), 'public/documents')));
+app.use('/documents', HRDocumentController.allowPublicFile, express.static(path.join(process.cwd(), 'public/documents')));
 
 app.use(
   express.json({
@@ -124,6 +123,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   const { page, rows } = req.query;
   req.pagination = parsePageAndLimitNumber(page, rows);
   req.parsedQuery = parseQueryParams(req.query);
+  req.parsedSearchQuery = parseSearchQuery(req.query);
 
   next();
 });
@@ -144,6 +144,7 @@ app.use('/api/v1/departments', departmentRoutes);
 app.use('/api/v1/job-roles', jobRoleRoutes);
 app.use('/api/v1/employees', employeeRoutes);
 app.use('/api/v1/users', userRoutes);
+app.use('/api/v1/audit-logs', auditLogRoutes);
 app.use('/api/v1/loans/types', loanTypeRoutes);
 app.use('/api/v1/loans', loanRoutes);
 app.use('/api/v1/hr-dashboard', hrDashboardRoutes);

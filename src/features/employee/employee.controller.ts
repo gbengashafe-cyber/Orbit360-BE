@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error';
+import { ApprovalUtil } from '../../utils/approval.util';
 import { ApiResponse } from '../../utils/api-response';
 import { PayrollRepository } from '../payroll/payroll.repository';
 import { TrainingRequestService } from '../training/training-request.service';
@@ -7,6 +8,19 @@ import { EmployeeRepository } from './employee.repository';
 import { EmployeeService } from './employee.service';
 
 export class EmployeeController {
+  static readonly getAuditDirectory = async (req: Request, res: Response) => {
+    const { page, rows } = req.pagination;
+    const result = await EmployeeRepository.findAuditDirectory({ page, rows, filters: req.parsedQuery });
+
+    return res.json(
+      ApiResponse({
+        data: result.rows,
+        message: 'Employee directory fetched successfully',
+        pagination: { total: result.count, page, rows, pages: Math.ceil(result.count / rows) },
+      }),
+    );
+  };
+
   static async getAll(req: Request, res: Response) {
     const { page, rows } = req.pagination;
 
@@ -31,14 +45,11 @@ export class EmployeeController {
   }
 
   static async getUserEmployeeRecord(req: Request, res: Response) {
-    const search = req.user?.email;
-
-    if (!search) {
-      throw ApiError.badRequest('User email address not provided');
+    if (!req.user?.employeeRecord) {
+      throw ApiError.notFound('No employee record found for user');
     }
-    const employee = await EmployeeRepository.readWithNoCompanyMini({ rows: 1, page: 1, filters: { search } });
 
-    res.json(ApiResponse({ data: employee.rows[0], message: 'Employee fetched successfully' }));
+    res.json(ApiResponse({ data: req.user?.employeeRecord, message: 'Employee fetched successfully' }));
   }
 
   static async getEmployeePayrollRecords(req: Request, res: Response) {
@@ -193,9 +204,9 @@ export class EmployeeController {
   static readonly approve = async (req: Request, res: Response) => {
     const { id } = req.params;
     const checkerId = req.user?.id as number;
-    const { reason } = req.body;
+    const comment = ApprovalUtil.parseComment(req.body, 'APPROVED');
 
-    await EmployeeService.approveMaintenance(Number(id), checkerId, reason);
+    await EmployeeService.approveMaintenance(Number(id), checkerId, comment ?? '');
 
     res.status(200).json(
       ApiResponse({
@@ -208,9 +219,9 @@ export class EmployeeController {
   static readonly reject = async (req: Request, res: Response) => {
     const id = req.params?.id;
     const checkerId = req.user?.id as number;
-    const { reason } = req.body;
+    const comment = ApprovalUtil.parseComment(req.body, 'REJECTED');
 
-    await EmployeeService.rejectMaintenance(Number(id), checkerId, reason);
+    await EmployeeService.rejectMaintenance(Number(id), checkerId, comment!);
 
     res.status(200).json(
       ApiResponse({

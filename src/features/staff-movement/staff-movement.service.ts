@@ -106,9 +106,13 @@ export class StaffMovementService {
       });
       return { departmentId: { [Op.in]: departments.map((d) => d.id) } };
     }
-    if (resource === 'workflows' && this.actor.user.role === 'admin')
-      return { [Op.or]: [{ companyId: this.companyId }, { companyId: null }] };
+    if (resource === 'workflows') return { [Op.or]: [{ companyId: this.companyId }, { companyId: null }] };
     return { companyId: this.companyId };
+  }
+  private requireGlobalManager() {
+    const isUserAdministrator =
+      String(this.actor.user.profileType) === 'ADMIN' && String(this.actor.user.permissionSet) === 'USER_ADMIN';
+    if (!isUserAdministrator) throw ApiError.forbidden('Global configuration requires a platform administrator');
   }
   async list(resource: string) {
     return configurationModels[resource].findAll({
@@ -125,12 +129,8 @@ export class StaffMovementService {
     if (!record) throw ApiError.notFound('Configuration record not found');
     return record;
   }
-  private requireGlobalManager() {
-    if (this.actor.user.role !== 'admin') throw ApiError.forbidden('Global configuration requires a platform administrator');
-  }
   private async workflow(id: number) {
     const workflow = await this.get('workflows', id);
-    if (workflow.get('companyId') == null) this.requireGlobalManager();
     return workflow;
   }
   private async audit(row: Model, action: string, changes?: object) {
@@ -166,7 +166,6 @@ export class StaffMovementService {
       throw ApiError.badRequest('Updates are not supported for this resource');
     if (values.name !== undefined && !values.name.trim()) throw ApiError.badRequest('Name is required');
     const record = await this.get(resource, id);
-    if (resource === 'workflows' && record.get('companyId') == null) this.requireGlobalManager();
     return this.change(record, {
       ...(values.name !== undefined ? { name: values.name.trim() } : {}),
       ...(values.active !== undefined ? { active: values.active } : {}),
@@ -301,7 +300,6 @@ export class StaffMovementService {
   }
 
   async updateCategory(id: number, values: { name?: string; active?: boolean; settings?: Record<string, unknown> }) {
-    this.requireGlobalManager();
     const category = await this.get('categories', id);
     if (!category) throw ApiError.notFound('Movement category not found');
     if (values.name !== undefined && !values.name.trim()) throw ApiError.badRequest('Name is required');
@@ -385,7 +383,7 @@ export class StaffMovementService {
     const employee = await Employee.findByPk(input.employeeId, { transaction });
     if (!dept || !employee || !['ACTIVE', 'ON_LEAVE'].includes(employee.status) || employee.departmentId !== input.departmentId)
       throw ApiError.badRequest('Eligible employee in department required');
-    const users = await User.findAll({ where: { email: employee.email }, limit: 2, ...this.options });
+    const users = await User.findAll({ where: { employeeId: employee.id }, limit: 2, ...this.options });
     const account = users.length === 1 && (await identity(users[0].id, transaction, permissionFor('CURRENT_HOD')));
     if (!account || account.employee.companyId !== this.companyId || users[0].id === this.actor.user.id)
       throw ApiError.forbidden('Independent eligible HOD required');
@@ -468,7 +466,10 @@ export class StaffMovementService {
   /** D20 grants. Managers see grants for their own SBU; platform administrators also see other SBUs and group-wide grants. */
   async listHrScopes() {
     return MovementHrScope.findAll({
-      where: this.actor.user.role === 'admin' ? {} : { companyId: this.companyId },
+      where:
+        String(this.actor.user.profileType) === 'ADMIN' && String(this.actor.user.permissionSet) === 'USER_ADMIN'
+          ? {}
+          : { companyId: this.companyId },
       order: [['id', 'ASC']],
       transaction: this.transaction,
     });

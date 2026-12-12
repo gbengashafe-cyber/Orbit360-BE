@@ -9,6 +9,9 @@ import { LeaveBalance } from '../leave-balance.model';
 import { LeaveController } from '../leave.controller';
 
 const SUBMITTED_AT = new Date('2026-12-02T10:00:00.000Z');
+const futureDate = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+const FUTURE_START = futureDate(30);
+const FUTURE_END = futureDate(32);
 const TX = { id: 'leave-test-transaction' } as any;
 const afterCommitCalls: { transaction: unknown; eventType: string; payload: unknown }[] = [];
 
@@ -29,9 +32,9 @@ const leaveRecord = (overrides: Record<string, unknown> = {}) =>
   Leave.build({
     id: 501,
     employeeId: 21,
-    status: 'pending',
-    startDate: new Date('2026-12-10T00:00:00.000Z'),
-    endDate: new Date('2026-12-12T00:00:00.000Z'),
+    status: 'PENDING_APPROVAL',
+    startDate: new Date(`${FUTURE_START}T00:00:00.000Z`),
+    endDate: new Date(`${FUTURE_END}T00:00:00.000Z`),
     createdAt: SUBMITTED_AT,
     covering_employee_id: 33,
     ...overrides,
@@ -68,8 +71,8 @@ describe('leave notification integration', () => {
 
     const req = {
       body: {
-        startDate: '2026-12-10',
-        endDate: '2026-12-12',
+        startDate: FUTURE_START,
+        endDate: FUTURE_END,
         type: 'annual',
         covering_employee_id: 33,
       },
@@ -106,12 +109,12 @@ describe('leave notification integration', () => {
       dispatchOrder.push(`notify:${eventType}`);
     });
 
-    await LeaveController.approveOrDecline(
-      { params: { id: '501' }, body: { action: 'approved' }, user: { id: 91, employeeRecord: { id: 8 } } } as any,
+    await LeaveController.approve(
+      { params: { id: '501' }, body: {}, user: { id: 91, employeeRecord: { id: 8 } } } as any,
       response(),
     );
 
-    assert.deepEqual(dispatchOrder, ['leave:pending', 'notify:LEAVE_APPROVED', 'notify:RELIEVER_ASSIGNED']);
+    assert.deepEqual(dispatchOrder, ['leave:PENDING_APPROVAL', 'notify:LEAVE_APPROVED', 'notify:RELIEVER_ASSIGNED']);
     assert.deepEqual(
       afterCommitCalls.map(({ transaction, eventType, payload }) => ({ transaction, eventType, payload })),
       [
@@ -127,8 +130,8 @@ describe('leave notification integration', () => {
             leaveId: 501,
             relieverEmployeeId: 33,
             onLeaveEmployeeName: 'Ada Obi',
-            startDate: new Date('2026-12-10T00:00:00.000Z'),
-            endDate: new Date('2026-12-12T00:00:00.000Z'),
+            startDate: leave.startDate,
+            endDate: leave.endDate,
             actorUserId: 91,
           },
         },
@@ -145,8 +148,8 @@ describe('leave notification integration', () => {
     mock.method(Leave, 'update', async () => [1] as any);
     mock.method(Employee, 'update', async () => [1] as any);
 
-    await LeaveController.approveOrDecline(
-      { params: { id: '501' }, body: { action: 'approved' }, user: { id: 91, employeeRecord: { id: 8 } } } as any,
+    await LeaveController.approve(
+      { params: { id: '501' }, body: {}, user: { id: 91, employeeRecord: { id: 8 } } } as any,
       response(),
     );
 
@@ -163,12 +166,12 @@ describe('leave notification integration', () => {
     mock.method(Leave, 'findByPk', async () => leave as any);
     mock.method(Employee, 'findByPk', async () => ({ id: 21, supervisorId: 8 }) as any);
     mock.method(Leave, 'update', async (_values: unknown, options: any) => {
-      assert.deepEqual(options.where, { id: 501, status: 'pending' });
+      assert.deepEqual(options.where, { id: 501, status: 'PENDING_APPROVAL' });
       return [1] as any;
     });
 
-    await LeaveController.approveOrDecline(
-      { params: { id: '501' }, body: { action: 'rejected' }, user: { id: 91, employeeRecord: { id: 8 } } } as any,
+    await LeaveController.reject(
+      { params: { id: '501' }, body: { comment: 'Rejected' }, user: { id: 91, employeeRecord: { id: 8 } } } as any,
       response(),
     );
     assert.deepEqual(
@@ -185,8 +188,8 @@ describe('leave notification integration', () => {
     mock.method(Leave, 'update', async () => [0] as any);
 
     await assert.rejects(
-      LeaveController.approveOrDecline(
-        { params: { id: '501' }, body: { action: 'approved' }, user: { id: 91, employeeRecord: { id: 8 } } } as any,
+      LeaveController.approve(
+        { params: { id: '501' }, body: {}, user: { id: 91, employeeRecord: { id: 8 } } } as any,
         response(),
       ),
       { code: 409 },
@@ -237,7 +240,7 @@ describe('leave notification integration', () => {
 
     await assert.rejects(
       LeaveController.cancel({ params: { id: '501' }, user: { id: 92, employeeRecord: { id: 22 } } } as any, response()),
-      { code: 403, message: 'You can only cancel your own leave request' },
+      { code: 403, message: 'Only the employee or an authorized HR user can cancel this leave request' },
     );
     assert.equal(deleted, false);
   });
@@ -299,7 +302,7 @@ describe('leave notification integration', () => {
     let where: any;
     mock.method(Employee, 'findAll', async () => [{ id: 31 }, { id: 32 }] as any);
     mock.method(Leave, 'findAndCountAll', async (options: any) => {
-      where = options.where;
+      where = options.include[0].where;
       return { count: 0, rows: [] } as any;
     });
 
@@ -308,12 +311,12 @@ describe('leave notification integration', () => {
       response(),
     );
 
-    assert.deepEqual(where.employeeId[Op.in], [21, 31, 32]);
+    assert.deepEqual(where[Op.or], [{ id: 21 }, { supervisorId: 21 }]);
   });
 
   it('prevents cross-employee leave history reads outside the reporting line', async () => {
     let leaveQueryRan = false;
-    mock.method(Employee, 'findByPk', async () => ({ supervisorId: 8 }) as any);
+    mock.method(Employee, 'findOne', async () => null);
     mock.method(Leave, 'findAndCountAll', async () => {
       leaveQueryRan = true;
       return { count: 0, rows: [] } as any;
@@ -328,7 +331,7 @@ describe('leave notification integration', () => {
         } as any,
         response(),
       ),
-      { code: 404 },
+      { code: 403 },
     );
     assert.equal(leaveQueryRan, false);
   });

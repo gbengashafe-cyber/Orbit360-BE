@@ -4,6 +4,7 @@ import z from 'zod';
 import { AuditLog } from '../../audit-log/audit-log.model';
 import { db } from '../../db';
 import { ApiError } from '../../utils/api-error';
+import { ApprovalUtil } from '../../utils/approval.util';
 import { ApiResponse } from '../../utils/api-response';
 import { logger } from '../../utils/logger';
 import { Employee } from '../employee/employee.model';
@@ -13,8 +14,6 @@ import { PayrollRepository } from './payroll.repository';
 import { PayrollService } from './payroll.service';
 import { PayPeriod } from './payroll.utils';
 import { payrollIdParamSchema } from './payroll.validators';
-
-const approverNoteSchema = z.object({ approverNote: z.string('Approver note should be a string of texts') });
 
 export class PayrollController {
   currentPeriod = new Date(new Date().setDate(1));
@@ -187,15 +186,20 @@ export class PayrollController {
     }
   }
 
-  static async markAsApproved(req: Request, res: Response) {
+  static async approve(req: Request, res: Response) {
+    return PayrollController.approveWithComment(req, res, ApprovalUtil.parseComment(req.body, 'APPROVED'));
+  }
+
+  static async reject(req: Request, res: Response) {
+    return PayrollController.rejectWithComment(req, res, ApprovalUtil.parseComment(req.body, 'REJECTED')!);
+  }
+
+  private static async approveWithComment(req: Request, res: Response, comment: string | null) {
     const checkerId = req.user?.id;
 
     const { id } = payrollIdParamSchema.parse(req.params);
 
-    const validationResult = req.body?.approverNote
-      ? approverNoteSchema.parse(req.body)
-      : approverNoteSchema.parse({ approverNote: '' });
-    const approverNote = validationResult?.approverNote || '';
+    const approverNote = comment ?? '';
 
     if (!checkerId) {
       throw ApiError.forbidden('Checker ID is not provided');
@@ -205,11 +209,8 @@ export class PayrollController {
     res.json(ApiResponse({ data: result, message: 'Payroll marked as approved' }));
   }
 
-  static async markAsRejected(req: Request, res: Response) {
+  private static async rejectWithComment(req: Request, res: Response, approverNote: string) {
     const { id } = payrollIdParamSchema.parse(req.params);
-
-    const validationResult = approverNoteSchema.parse(req.body);
-    const approverNote = validationResult.approverNote;
 
     const checkerId = req.user?.id;
 

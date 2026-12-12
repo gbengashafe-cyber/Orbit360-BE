@@ -1,6 +1,7 @@
 import { Transaction } from 'sequelize';
 import { logger } from '../../utils/logger';
 import { LeaveBalance } from './leave-balance.model';
+import { Employee } from '../employee/employee.model';
 
 // Default leave entitlements per year
 const DEFAULT_LEAVE_ENTITLEMENTS: { [key: string]: number } = {
@@ -20,8 +21,6 @@ export class LeaveBalanceService {
    */
   static async initializeLeaveBalances(employeeId: number, year: number = new Date().getFullYear(), transaction?: Transaction) {
     try {
-      const { Employee } = await import('../employee/employee.model');
-
       // Get the employee's leave entitlement if not provided
       const employee = await Employee.findByPk(employeeId, { transaction });
       const annualLeaveDays = employee?.leaveEntitlement || DEFAULT_LEAVE_ENTITLEMENTS.annual;

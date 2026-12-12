@@ -91,7 +91,9 @@ describe('personal dashboard', () => {
     const url = server.baseUrl.replace('/notifications', '/dashboard/me');
     try {
       assert.equal((await fetch(url)).status, 401);
-      const response = await fetch(`${url}?employeeId=${second.employeeId}`, { headers: authHeadersFor(first.userId) });
+      const response = await fetch(`${url}?employeeId=${second.employeeId}`, {
+        headers: authHeadersFor(first.userId, first.accessVersion),
+      });
       assert.equal(response.status, 200);
       const body = (await response.json()) as any;
       assert.equal(body.data.employee.id, first.employeeId);

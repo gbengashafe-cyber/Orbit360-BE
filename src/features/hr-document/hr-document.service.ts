@@ -6,6 +6,9 @@ import { ApiError } from '../../utils/api-error';
 import { logger } from '../../utils/logger';
 
 export class HRDocumentService {
+  static readonly getFileAccessLevels = (fileUrl: string) =>
+    HRDocument.findAll({ where: { file_url: fileUrl }, attributes: ['access_level'] });
+
   /**
    * Create a document
    */

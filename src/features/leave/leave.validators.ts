@@ -67,13 +67,6 @@ const employeeIdParamSchema = z.object({
     .transform(Number),
 });
 
-const approveDeclineSchema = z.object({
-  action: z.preprocess(
-    (val) => (typeof val === 'string' ? val.toLowerCase() : val),
-    z.enum(['approved', 'rejected'], { message: "Action must be either 'approved' or 'rejected'" }),
-  ),
-});
-
 const validate =
   (schema: z.ZodObject<any>, source: 'body' | 'params' | 'query' = 'body') =>
   (req: Request, res: Response, next: NextFunction) => {
@@ -84,6 +77,5 @@ const validate =
 const validateCreateLeave = validate(createLeaveSchema, 'body');
 const validateLeaveIdParam = validate(leaveIdParamSchema, 'params');
 const validateEmployeeIdParam = validate(employeeIdParamSchema, 'params');
-const validateApproveDecline = validate(approveDeclineSchema, 'body');
 
-export { validateApproveDecline, validateCreateLeave, validateEmployeeIdParam, validateLeaveIdParam };
+export { validateCreateLeave, validateEmployeeIdParam, validateLeaveIdParam };

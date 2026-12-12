@@ -95,12 +95,12 @@ test('mounted configuration paths require authentication and current movement pe
         }).on('error', reject);
       });
     assert.equal(await status(), 401);
-    const [user] = await db.query<{ id: number }>(
-      "SELECT u.id FROM users u WHERE u.deleted_at IS NULL AND u.status = 'ACTIVE' AND NOT EXISTS (SELECT 1 FROM job_role_permissions p WHERE p.job_role_id = u.job_role_id AND p.permission = 'MANAGE_STAFF_MOVEMENT_CONFIGURATION') LIMIT 1",
+    const [user] = await db.query<{ id: number; accessVersion: number }>(
+      "SELECT u.id, u.access_version AS accessVersion FROM users u LEFT JOIN employees e ON e.id = u.employee_id WHERE u.deleted_at IS NULL AND u.status = 'ACTIVE' AND NOT EXISTS (SELECT 1 FROM job_role_permissions p WHERE p.job_role_id = e.job_role_id AND p.permission = 'MANAGE_STAFF_MOVEMENT_CONFIGURATION') LIMIT 1",
       { type: QueryTypes.SELECT },
     );
     assert.ok(user);
-    assert.equal(await status(authHeadersFor(user.id)), 403);
+    assert.equal(await status(authHeadersFor(user.id, user.accessVersion)), 403);
   } finally {
     await server.close();
   }

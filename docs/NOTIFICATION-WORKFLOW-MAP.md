@@ -30,7 +30,7 @@ The remaining discovery content is historical. It must not be read as a statemen
 
 **Performance security update:** a local unauthenticated HTTP probe reached a mocked goal lookup and returned 200. No real performance record was read. Its test process then encountered a Windows libuv shutdown assertion; the finding and test limitation are recorded in the role-based plan. Performance notifications remain deferred pending separate security remediation.
 
-**Discovery snapshot:** 24 November 2026  
+**Discovery snapshot:** 24 November 2026
 **Scope:** Existing backend and frontend workflow code, with a targeted investigation of the duplicate training toast. This is a discovery report, not an implementation plan approved for every candidate event. Notification event registration alone does not prove that a workflow dispatches it.
 
 ## Executive findings

@@ -21,6 +21,26 @@ export const DEFAULT_EMPLOYEE_INCLUDE_FIELDS = ['id', 'firstName', 'lastName', '
 export type ReadAllPropsWithNoCompany = Omit<ReadAllProps, 'companyId'>;
 
 export class EmployeeRepository {
+  static readonly findAuditDirectory = ({ page, rows, filters }: ReadAllPropsWithNoCompany) => {
+    const where: any = { status: { [Op.notIn]: ['EXITED', 'PENDING_APPROVAL', 'CANCELLED'] } };
+    if (filters.search) {
+      where[Op.or] = [{ firstName: { [Op.like]: `%${filters.search}%` } }, { lastName: { [Op.like]: `%${filters.search}%` } }];
+    }
+
+    return Employee.findAndCountAll({
+      where,
+      attributes: ['id', 'firstName', 'lastName'],
+      include: [{ model: Department, as: 'department', attributes: ['name'] }],
+      limit: rows,
+      offset: (page - 1) * rows,
+      order: [
+        ['lastName', 'ASC'],
+        ['firstName', 'ASC'],
+        ['id', 'ASC'],
+      ],
+    });
+  };
+
   private static readonly includes = [
     { model: JobRole, as: 'jobRole', attributes: ['id', 'title', 'description'] },
     { model: Department, as: 'department', attributes: ['id', 'name', 'description'] },
@@ -204,6 +224,18 @@ export class EmployeeRepository {
     });
   };
 
+  static readonly readMiniById = (id: number) => {
+    return Employee.findByPk(id, {
+      attributes: ['id', 'firstName', 'lastName', 'staffId', 'email', 'supervisorId', 'departmentId', 'jobRoleId'],
+      include: this.includes,
+    });
+  };
+
+  static readonly readIdByEmail = async (email: string) => {
+    const employee = await Employee.findOne({ where: { email }, attributes: ['id'] });
+    return employee?.id ?? null;
+  };
+
   static readonly update = (id: number | string, employee: InferAttributes<Employee>) => {
     return Employee.update(employee, { where: { id }, paranoid: false });
   };
@@ -237,7 +269,12 @@ export class EmployeeRepository {
 
     return Employee.findAndCountAll({
       where,
-      include: [...this.includes, { association: 'supervisor', attributes: ['id', 'firstName', 'lastName', 'email'] }],
+      attributes: ['id', 'firstName', 'lastName', 'email', 'status', 'hireDate'],
+      include: [
+        { model: Company, as: 'company', attributes: ['name'] },
+        { model: Department, as: 'department', attributes: ['name'] },
+        { model: JobRole, as: 'jobRole', attributes: ['title'] },
+      ],
       limit: rows,
       offset: (page - 1) * rows,
       order: [[orderBy, orderDirection]],

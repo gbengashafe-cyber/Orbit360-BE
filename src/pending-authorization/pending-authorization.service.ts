@@ -1,23 +1,48 @@
 import { EmployeeRepository } from '../features/employee/employee.repository';
+import { userAdminModules } from '../features/users/user-change-request.service';
+import { BaseRepositoryParams } from '../types/repository-params.type';
 import { ApiError } from '../utils/api-error';
 import { AuthorizationRepository } from './pending-authorization.repository';
+import { hrEmployeeWhere, optionalHrEmployeeWhere } from '../dashboard/hr-dashboard/hr-workflow-scope';
 
 export type PendingModuleItemsProps = {
   moduleName: string;
-  page: number;
-  rows: number;
   userId: number;
   userEmployeeId: number;
-  supervisorId: number;
-  canApproveTraining?: boolean;
+  isUserAdmin: boolean;
+  userIsSupervisor: boolean;
+  limitToDirectReports: boolean;
+  usersPermissions: string[];
 };
 
 export class AuthorizationService {
-  static readonly getGroupedPending = async (page = 1, rows = 25) => {
+  static readonly getGroupedPending = async ({
+    page,
+    rows,
+    permissions,
+    employeeId,
+    userId,
+  }: {
+    page: number;
+    rows: number;
+    permissions: string[];
+    employeeId?: number;
+    userId?: number;
+  }) => {
+    const canApproveLoans = permissions.includes('APPROVE_LOANS');
+    const loanEmployeeWhere = canApproveLoans && userId ? await optionalHrEmployeeWhere(userId) : null;
+    const canApproveEmployees = permissions.includes('APPROVE_EMPLOYEES') && permissions.includes('MANAGE_EMPLOYEES');
     const [loans, leaves, employees] = await Promise.all([
-      AuthorizationRepository.getPendingLoans(rows),
-      AuthorizationRepository.getPendingLeaves(rows),
-      AuthorizationRepository.getPendingEmployees(rows),
+      canApproveLoans && userId && loanEmployeeWhere
+        ? AuthorizationRepository.getPendingLoans({
+            limit: rows,
+            userId,
+            userEmployeeId: employeeId,
+            employeeWhere: loanEmployeeWhere,
+          })
+        : [],
+      employeeId ? AuthorizationRepository.getPendingLeaves({ limit: rows, supervisorId: employeeId }) : [],
+      canApproveEmployees ? AuthorizationRepository.getPendingEmployees(rows) : [],
     ]);
 
     const allItems = [
@@ -51,32 +76,52 @@ export class AuthorizationService {
     };
   };
 
-  static readonly getBadgeCounts = async (userPermissions: string[], userId: number, userEmployeeId: number) => {
-    const authorizedModules = userPermissions
+  static readonly getBadgeCounts = async (
+    userPermissions: string[],
+    userId: number,
+    userEmployeeId: number,
+    isUserAdmin = false,
+  ) => {
+    let authorizedModules = userPermissions
       .filter((perm) => perm.startsWith('APPROVE_'))
-      .map((perm) => perm.replace('APPROVE_', ''));
+      .map((perm) => perm.replace('APPROVE_', ''))
+      .filter((module) => !userAdminModules.includes(module));
+    if (isUserAdmin) authorizedModules.push(...userAdminModules);
+
+    const loanEmployeeWhere = authorizedModules.includes('LOANS') ? await optionalHrEmployeeWhere(userId) : null;
+    if (authorizedModules.includes('LOANS') && !loanEmployeeWhere) {
+      authorizedModules = authorizedModules.filter((module) => module !== 'LOANS');
+    }
 
     // If the user is a supervisor, add leaves module
-    const supervisorSearch = await EmployeeRepository.readWithNoCompany({
-      filters: { supervisorId: userEmployeeId },
-      rows: 1,
-      page: 1,
-    });
+    const supervisorSearch = userEmployeeId
+      ? await EmployeeRepository.readWithNoCompany({
+          filters: { supervisorId: userEmployeeId },
+          rows: 1,
+          page: 1,
+        })
+      : null;
 
-    if (userEmployeeId && supervisorSearch.count) {
+    if (supervisorSearch?.count) {
       authorizedModules.push('LEAVES');
-      authorizedModules.push('TRAINING REQUESTS');
+      authorizedModules.push('TRAINING_REQUESTS');
     }
 
     if (authorizedModules.length === 0) {
       return { total: 0, breakdown: {} };
     }
 
+    const trainingScope = {
+      supervisorEmployeeId: supervisorSearch?.count ? userEmployeeId : undefined,
+      includeHrApprovals: userPermissions.includes('APPROVE_TRAINING_REQUESTS'),
+    };
+
     const results = await AuthorizationRepository.getCountsByModules(
       authorizedModules,
       userId,
       userEmployeeId,
-      userPermissions.includes('APPROVE_TRAINING_REQUESTS'),
+      trainingScope,
+      loanEmployeeWhere ? { employeeWhere: loanEmployeeWhere, userId, userEmployeeId } : undefined,
     );
 
     const breakdown: Record<string, number> = {};
@@ -111,22 +156,61 @@ export class AuthorizationService {
   };
 
   static readonly getPendingModuleItems = async ({
-    moduleName,
-    page,
-    rows,
+    moduleName: requestedModuleName,
     userId,
     userEmployeeId,
-    supervisorId,
-    canApproveTraining,
-  }: PendingModuleItemsProps) => {
+    isUserAdmin,
+    usersPermissions,
+    userIsSupervisor,
+    page,
+    rows,
+  }: BaseRepositoryParams & Omit<PendingModuleItemsProps, 'limitToDirectReports'>) => {
+    const moduleName = requestedModuleName.toUpperCase();
+    const isAdminModule = userAdminModules.includes(moduleName);
+    if (isAdminModule && !isUserAdmin) {
+      throw ApiError.forbidden('Only user administrators can review these requests');
+    }
+
+    const isNotAdminModuleAndNotAnEmployee = !isAdminModule && !userEmployeeId;
+
+    if (isNotAdminModuleAndNotAnEmployee) {
+      throw ApiError.forbidden('Only employees can review these requests');
+    }
+
+    let limitToDirectReports = true;
+    if (moduleName === 'LEAVES') {
+      limitToDirectReports = !usersPermissions?.includes('APPROVE_EMPLOYEES');
+    }
+
+    if (moduleName === 'TRAINING REQUESTS') {
+      limitToDirectReports = !usersPermissions?.includes('APPROVE_TRAINING_REQUESTS');
+    }
+
+    const trainingScope = {
+      supervisorEmployeeId: userIsSupervisor ? userEmployeeId : undefined,
+      includeHrApprovals: usersPermissions.includes('APPROVE_TRAINING_REQUESTS'),
+    };
+
+    const supervisorsCanAccess = ['TRAINING REQUESTS', 'LEAVES'].includes(moduleName);
+    if (supervisorsCanAccess && userIsSupervisor) {
+      usersPermissions.push('APPROVE_TRAINING_REQUESTS');
+      usersPermissions.push('APPROVE_LEAVES');
+    }
+
+    if (!isAdminModule && !this.hasModuleApprovalPermission({ moduleName, usersPermissions })) {
+      throw ApiError.forbidden(`You do not have permission to approve ${moduleName}.`);
+    }
+
+    const employeeWhere = moduleName === 'LOANS' ? await hrEmployeeWhere(userId) : undefined;
     const result = await AuthorizationRepository.getPendingByModule({
       moduleName,
       page,
       rows,
       userEmployeeId,
-      supervisorId,
-      canApproveTraining,
       userId,
+      limitToDirectReports,
+      trainingScope,
+      employeeWhere,
     });
 
     if (!result) {
@@ -142,5 +226,19 @@ export class AuthorizationService {
         pages: Math.ceil(result.count / rows),
       },
     };
+  };
+
+  static readonly hasModuleApprovalPermission = ({
+    moduleName,
+    usersPermissions,
+  }: {
+    moduleName: string;
+    usersPermissions: string[];
+  }): boolean => {
+    const requiredPermission = `APPROVE_${moduleName.split(' ').join('_').toUpperCase()}`;
+
+    const hasPermission = usersPermissions.includes(requiredPermission);
+
+    return hasPermission;
   };
 }

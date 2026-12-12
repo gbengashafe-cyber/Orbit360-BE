@@ -68,7 +68,7 @@ The Phase 2 categories remain intact. `COMPLAINT` retains its approved identity 
 
 ## Implemented Phase 3 workflow integrations
 
-The business integrations below are implemented in the named backend workflows. Every event uses the central event registry and recipient resolver. Employee recipient references are resolved through the existing employee-to-user email relationship; missing accounts are skipped rather than guessed.
+The business integrations below are implemented in the named backend workflows. Every event uses the central event registry and recipient resolver. Employee recipient references are resolved through the explicit unique `users.employee_id` relationship; missing or inactive linked accounts are skipped rather than guessed.
 
 | Workflow transition | Event/category | Recipient | Dispatch timing and behavior |
 | --- | --- | --- | --- |
@@ -109,7 +109,7 @@ Exit controller writes are not wrapped in Sequelize transactions, so these event
 
 ## Notification Preferences and independent channels
 
-Preferences are stored by authenticated `users.id` and category in `notification_preferences`; they are not shared by users with the same role. The notification recipient is also a user account, resolved through the existing employee email relationship, so preference ownership uses the same identity as delivery.
+Preferences are stored by authenticated `users.id` and category in `notification_preferences`; they are not shared by users with the same role. Notification delivery resolves employees through `users.employee_id`. The preference endpoint's employee-context helper still performs an email lookup and is recorded as identity technical debt; it must not be treated as the authorization or delivery identity contract.
 
 ### Category availability
 
@@ -148,7 +148,7 @@ These endpoints are backend APIs only; no frontend preference interface or polli
 
 ### Recipient resolution
 
-Event definitions identify a recipient as an employee or user. Employee references are resolved through the established `employees.email` to `users.email` relationship, with trimmed, case-insensitive email matching. Explicit user references are checked against existing, non-deleted users. The resolver deduplicates resolved user IDs, never guesses a missing match, and logs unresolved IDs without logging names or email addresses. An unresolved employee/account is skipped and reported in the service outcome.
+Event definitions identify a recipient as an employee or user. Employee references are resolved by exact `users.employee_id`; email is not a delivery fallback. Explicit user references are checked against existing, non-deleted active users. The resolver deduplicates user IDs, never guesses a missing match, and logs unresolved IDs without logging names or email addresses. An unresolved employee/account is skipped and reported in the service outcome.
 
 Events normally have a maximum recipient count of one. The internal `GENERAL_NOTIFICATION` event supports an explicit list, but no public announcement or broadcast creation endpoint exists.
 
@@ -194,7 +194,7 @@ These approved decisions remain authoritative for the implementation and future 
 - Complaint notifications always have a null actor and metadata restricted to the allow-list (`reference`, `status`, `submittedAt`). The service applies this as defense in depth.
 - Exit notifications go only to the employee referenced by the persisted Exit record. Their message contains the last working date and outcome; do not include reviewer names, reviewer notes, clearance comments, or other Exit form details.
 - Do not log notification message text, complaint content, secrets, names, or email addresses. Follow the feature's existing ID-only logging patterns.
-- Every queue recipient must still have the present-time workflow permission. Notifications remain snapshots and never grant record access or bypass route authorization.
+- Every queue recipient must still have the present-time workflow permission and, where applicable, organizational coverage of the subject record. Notifications remain snapshots and never grant record access or bypass route authorization. Loan review and authorization events use the subject employee ID to apply the existing effective `hr_organizational_scopes` filter before delivery; missing identity/scope fails closed. The same organizational and maker/checker predicates are applied to loan list/detail/decision routes and Authorization Center counts/queues.
 
 ## Permanent Notification Integration Standard
 

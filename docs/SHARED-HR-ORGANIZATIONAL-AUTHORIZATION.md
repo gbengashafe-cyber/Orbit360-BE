@@ -1,9 +1,10 @@
 # Shared HR Organizational Authorization Architecture
 
-**Status:** Proposed implementation specification for developer review. No application code or database change is authorized by this document.  
-**Prepared:** 7 December 2026  
-**Owner:** Amelia  
-**Consumers in the initial implementation:** Staff Movement and HR Analytics  
+**Status:** Approved architecture decisions D1 and D3-D10; D2 (tenant/group boundary) remains pending lead-developer confirmation. No implementation is authorized by this document.
+**Prepared:** 7 December 2026
+**Verified against integrated working tree:** 12 December 2026
+**Owner:** Amelia
+**Consumers in the initial implementation:** Staff Movement and HR Analytics
 **Future consumer:** Disciplinary Action; other HR modules require separately owned adoption work.
 
 ## 1. Objective and approved direction
@@ -24,7 +25,7 @@ The shared foundation must:
 - require coverage of every involved SBU for cross-SBU operations; and
 - preserve effective dates, grant/revoke attribution and an auditable history.
 
-This specification does **not** approve a competing Disciplinary Action assignment model, a broad retrofit of existing HR modules, or the alternative HR Analytics D1 behaviour described in section 9.
+The approved D1 behaviour is D1-B: HR Officers may access all and only explicitly assigned SBUs. The integrated checkpoint still implements the earlier current-SBU lock; D1-B is future shared-architecture work and was deliberately not implemented during integration closeout. This specification does **not** approve a competing Disciplinary Action assignment model or a broad retrofit of existing HR modules.
 
 ## 2. Current architecture
 
@@ -46,17 +47,17 @@ Administration currently runs through the Staff Movement configuration resource 
 
 The schema already contains the essential organizational assignment facts. Its feature-specific table and code names are the problem; the data must not be duplicated merely to obtain neutral naming.
 
-### 2.2 Uncommitted HR Analytics proposal
+### 2.2 Applied HR Analytics assignment store
 
-The current working tree proposes:
+The integrated working tree contains:
 
 - `hr_organizational_scopes` through `20261205120000-hr-organizational-scopes.cjs`;
 - `HrOrganizationalScope` and `HrOrganizationalScopeService`; and
 - HR Analytics and selected workflow consumers of that service.
 
-That proposal is not an authoritative branch-level source yet. Its table omits `authority`, so it cannot safely distinguish an HR Officer with broad assignments from an HR Manager. Its current dashboard logic instead infers behaviour from whether a `NULL company_id` row exists. That inference must not become the shared contract.
+The migration is recorded as applied in local `orbit360_dev`. The table omits `authority`, so it cannot safely distinguish an HR Officer assignment from an HR Manager assignment and cannot become the shared contract.
 
-The uncommitted work must be preserved until implementation begins. During implementation it must be reconciled into the shared service rather than deployed as an independent store.
+At the closeout audit both assignment tables contained zero rows after test cleanup, so there was no local grant data to reconcile and no local all-SBU grant. Other environments remain unknown. Preserve both tables and applied migration history; reconcile through an approved forward-only implementation. `sm_hr_scopes` remains the approved initial physical source behind a neutral model/service.
 
 ### 2.3 Authoritative organizational relationships
 
@@ -298,19 +299,15 @@ For Staff Movement this normally includes current/source and proposed/destinatio
 
 ## 6. Identity, dates and fail-closed behaviour
 
-### 6.1 Exact user-to-employee identity
+### 6.1 Explicit user-to-employee identity (verified 11 December 2026)
 
-The current authentication middleware searches employees with a fuzzy `LIKE` query and accepts the first row. This must not be used to establish organizational authorization.
+Migration `20261123130000-add-employee-id-to-users.js` introduced nullable `users.employee_id`, backfilled exact email matches, added a unique index and an FK to `employees.id` (`ON UPDATE CASCADE`, `ON DELETE SET NULL`). `User.belongsTo(Employee)` and `Employee.hasOne(User)` use this key. Authentication middleware and `/auth/me` resolve the employee by `user.employeeId`; they do not use fuzzy identity matching. Inactive users are denied. Accounts without an employee link remain valid only where the feature does not require employee identity and receive an empty employee payload from the current-user endpoint.
 
-Initial remediation:
+The local audit found 11 users: 8 linked, 3 active unlinked, no invalid links, no linked email mismatches, no unlinked exact-email matches, no employee without a user, and no duplicate normalized user or employee email. The three unlinked accounts require environment-specific classification before production, but they are not ambiguous matches.
 
-- resolve employee identity using exact normalized email equality;
-- require exactly one eligible employee row for HR authorities that require an employee identity;
-- reject missing or ambiguous identity;
-- do not fall back from a missing employee identity to a sole SBU assignment; and
-- do not rely on an unverified `req.user.employeeRecord` for scope enforcement.
+Employee provisioning and approval create the user with `employee_id`; maintenance may update user/employee email while preserving the FK. Staff Movement changes organization fields without changing the relationship. Therefore D6 is revised and approved as follows: `users.employee_id` is the authoritative employee identity for authorization; a missing, invalid or inactive relationship fails closed whenever employee identity is required; exact or fuzzy email matching is not an authorization fallback; and platform/service administrators without an employee link remain a separately classified account type whose explicit non-employee powers must never imply HR organizational coverage. Remaining email-dependent consumers (`personal-dashboard.service.ts` and notification-preference employee lookup) are technical debt and must not be copied into the shared service.
 
-Preferred long-term remediation is an explicit unique user-to-employee foreign key or mapping table. That requires a separately reviewed migration and reconciliation of existing accounts. Until approved, exact unique email matching is the fail-closed compatibility mechanism.
+Production readiness still requires: a documented policy for legitimately unlinked elevated/service accounts, reconciliation reports in every environment, monitoring for null/invalid relationships, and provisioning controls that create and preserve the employee FK before granting employee-scoped authority. Existing environments must be reconciled before adoption; no new identity migration is approved during this closeout.
 
 ### 6.2 Effective dates and accounts
 
@@ -415,16 +412,16 @@ Staff Movement must preserve:
 
 HR Analytics must continue to require `VIEW_HR_ANALYTICS`. It must request either `HR_OFFICER` or `HR_MANAGER` coverage explicitly; it must not infer authority from an all-SBU row.
 
-Current D1 remains controlling until changed:
+The integrated checkpoint remains unchanged during closeout:
 
 - officer analytics uses an exact actor employee identity;
 - the employee's current SBU must be in effective `HR_OFFICER` coverage;
 - the server forces that SBU and rejects override attempts; and
 - managers see only SBUs covered by effective `HR_MANAGER` assignments, with all-SBU behaviour available only through an explicit bounded all-SBU assignment.
 
-## 9. HR Analytics D1 clarification
+## 9. HR Analytics D1 decision
 
-No alternative below is approved by this specification.
+D1-B is approved for the upcoming shared implementation. The options below remain as decision history; the current integrated Analytics checkpoint continues to behave as D1-A until the shared service is implemented and verified.
 
 ### Option A — retain current-SBU lock
 
@@ -483,14 +480,10 @@ An HR Officer may view all and only the SBUs in effective `HR_OFFICER` coverage.
 - Better represents shared-service responsibility and multiple-SBU operations.
 - Requires more query, UX and regression coverage and is a material change to approved D1.
 
-### Decision required
+### Decision
 
-The developer/product owner must approve either:
-
-- **D1-A:** retain current-SBU officer lock; or
-- **D1-B:** allow all explicitly assigned officer SBUs with the bounded filter behaviour above.
-
-Until that approval, implementation must preserve D1-A.
+- **Approved D1-B:** allow all and only explicitly assigned officer SBUs with the bounded filter behaviour above.
+- Closeout constraint: do not implement D1-B in the controlled integration; preserve and accurately document the D1-A checkpoint until Phase B.
 
 ## 10. Security findings and ownership
 
@@ -659,7 +652,7 @@ Automated unit/integration tests, live API checks, browser checks and product-ow
 
 ## 13. Proposed implementation sequence
 
-1. Approve the product decisions in section 14, especially D1-A versus D1-B and the tenant/group boundary.
+1. Confirm the remaining D2 tenant/group boundary; D1-B and D3-D10 are approved.
 2. Freeze independent assignment-store work; preserve the current uncommitted Analytics work for reconciliation.
 3. Introduce the neutral shared code model/service mapped to `sm_hr_scopes`.
 4. Implement exact fail-closed identity and active-account resolution for the shared service.
@@ -676,12 +669,12 @@ Automated unit/integration tests, live API checks, browser checks and product-ow
 
 ## 14. Required decisions before implementation
 
-1. **HR Analytics D1:** D1-A current-SBU lock or D1-B all explicitly assigned officer SBUs?
-2. **Tenant/group boundary:** Is one database deployment definitively one tenant/group, or must an explicit tenant/group model be introduced?
-3. **Physical naming:** Keep `sm_hr_scopes` initially behind a neutral code model, or approve a later controlled migration to `hr_organizational_assignments`?
+1. **D1 (approved):** D1-B, all and only explicitly assigned officer SBUs.
+2. **D2 (pending):** Is one database deployment definitively one tenant/group, or must an explicit tenant/group model be introduced?
+3. **D3 (approved):** Keep `sm_hr_scopes` initially behind a neutral code model; any later physical rename requires a separately approved forward migration.
 4. **Administration permission:** Approve a dedicated `MANAGE_HR_ORGANIZATIONAL_ASSIGNMENTS` permission and who receives it.
 5. **All-SBU grant authority:** Confirm which administrator class may grant/revoke it and whether two-person approval is required.
-6. **Identity end state:** Is exact email matching acceptable for the initial release, with an explicit user/employee FK deferred?
+6. **D6 (revised and approved):** use verified `users.employee_id` as authoritative employee identity; fail closed for a missing/invalid/inactive link; never use exact/fuzzy email as an authorization fallback; classify non-employee platform/service administrators separately; reconcile every environment; and require provisioning to establish/preserve the FK before employee-scoped authority is granted.
 7. **Employee eligibility:** Confirm statuses eligible to hold HR authority; proposed compatibility baseline is `ACTIVE` and `ON_LEAVE`.
 8. **Assignment/permission administration:** May an assignment be provisioned before any corresponding feature permission is granted?
 9. **Dual authority:** Confirm that one user may hold both officer and manager assignments while maker/checker rules remain per record.

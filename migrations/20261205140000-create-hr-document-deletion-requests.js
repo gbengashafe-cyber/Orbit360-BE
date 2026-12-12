@@ -3,7 +3,16 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.down = exports.up = void 0;
 const sequelize_1 = require("sequelize");
 async function up(queryInterface) {
-    await queryInterface.createTable('hr_document_deletion_requests', {
+    const tableName = 'hr_document_deletion_requests';
+    let tableExists = true;
+    try {
+        await queryInterface.describeTable(tableName);
+    }
+    catch {
+        tableExists = false;
+    }
+    if (!tableExists) {
+        await queryInterface.createTable(tableName, {
         id: {
             type: sequelize_1.DataTypes.INTEGER,
             autoIncrement: true,
@@ -32,7 +41,7 @@ async function up(queryInterface) {
                 model: 'users',
                 key: 'id',
             },
-            onDelete: 'SET NULL',
+            onDelete: 'RESTRICT',
         },
         reviewedBy: {
             type: sequelize_1.DataTypes.INTEGER,
@@ -70,13 +79,17 @@ async function up(queryInterface) {
             allowNull: true,
             field: 'reviewed_date',
         },
-    });
-    // Add indexes
-    await queryInterface.addIndex('hr_document_deletion_requests', ['document_or_folder_id']);
-    await queryInterface.addIndex('hr_document_deletion_requests', ['requested_by']);
-    await queryInterface.addIndex('hr_document_deletion_requests', ['reviewed_by']);
-    await queryInterface.addIndex('hr_document_deletion_requests', ['status']);
-    await queryInterface.addIndex('hr_document_deletion_requests', ['deletion_type']);
+        });
+    }
+    const indexFields = ['document_or_folder_id', 'requested_by', 'reviewed_by', 'status', 'deletion_type'];
+    const existingIndexes = await queryInterface.showIndex(tableName);
+    for (const field of indexFields) {
+        const indexName = `${tableName}_${field}`;
+        if (!existingIndexes.some((index) => index.name === indexName)) {
+            await queryInterface.addIndex(tableName, [field], { name: indexName });
+            existingIndexes.push({ name: indexName });
+        }
+    }
 }
 exports.up = up;
 async function down(queryInterface) {

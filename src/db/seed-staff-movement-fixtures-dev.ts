@@ -59,20 +59,53 @@ async function main() {
     const companies = await Company.findAll({ where: { name: { [Op.in]: COMPANIES } }, ...opt });
     if (remove) {
       if (!companies.length) return console.log('No Staff Movement fixtures present.');
-      const r = { companies: companies.map((c) => c.id), emails: PEOPLE.map(([k]) => EMAIL(k)) };
+      const companyIds = companies.map((company) => company.id);
+      const fixtureEmployees = await Employee.findAll({
+        where: {
+          [Op.or]: [{ companyId: { [Op.in]: companyIds } }, { email: { [Op.in]: PEOPLE.map(([key]) => EMAIL(key)) } }],
+        },
+        attributes: ['email'],
+        ...opt,
+      });
+      const r = {
+        companies: companyIds,
+        emails: [...new Set([...PEOPLE.map(([key]) => EMAIL(key)), ...fixtureEmployees.map(({ email }) => email)])],
+        requestIds: [] as number[],
+      };
       const q = (sql: string) => db.query(sql, { replacements: r, transaction });
       const emps = 'SELECT id FROM employees WHERE email IN (:emails)';
-      const reqs = `SELECT id FROM sm_requests WHERE employee_id IN (${emps})`;
       const users = 'SELECT id FROM users WHERE email IN (:emails)';
+      const affectedRequests = await db.query<{ id: number }>(
+        `SELECT DISTINCT request_id AS id
+           FROM (
+             SELECT r.id AS request_id
+               FROM sm_requests r
+               LEFT JOIN sm_request_details d ON d.id = r.id
+              WHERE r.employee_id IN (${emps})
+                 OR r.initiated_by IN (${users})
+                 OR d.current_supervisor_id IN (${emps})
+                 OR d.receiving_supervisor_id IN (${emps})
+             UNION
+             SELECT request_id FROM sm_approval_decisions WHERE actor_user_id IN (${users})
+             UNION
+             SELECT request_id FROM sm_resumptions
+              WHERE confirmed_by_user_id IN (${users}) OR confirmed_by_employee_id IN (${emps})
+           ) affected`,
+        { replacements: r, transaction, type: QueryTypes.SELECT },
+      );
+      r.requestIds = affectedRequests.map(({ id }) => id);
+      const reqs = r.requestIds.length
+        ? 'SELECT id FROM sm_requests WHERE id IN (:requestIds)'
+        : 'SELECT id FROM sm_requests WHERE 1 = 0';
       await q(`DELETE FROM sm_resumptions WHERE request_id IN (${reqs})`);
       await q(`DELETE FROM sm_approval_decisions WHERE request_id IN (${reqs})`);
       await q(`DELETE FROM sm_assignment_snapshots WHERE request_id IN (${reqs})`);
       await q(`DELETE FROM sm_audit_events WHERE actor_user_id IN (${users})`);
       await q(`DELETE FROM sm_request_details WHERE id IN (${reqs})`);
       await q(`DELETE FROM sm_requests WHERE id IN (SELECT id FROM (${reqs}) x)`);
-      await q(`DELETE FROM sm_hr_scopes WHERE user_id IN (${users})`);
+      await q(`DELETE FROM sm_hr_scopes WHERE user_id IN (${users}) OR company_id IN (:companies)`);
       await q(`DELETE FROM employee_assignment_history WHERE employee_id IN (${emps})`);
-      await q(`DELETE FROM notifications WHERE recipient_user_id IN (${users})`);
+      await q(`DELETE FROM notifications WHERE recipient_user_id IN (${users}) OR actor_user_id IN (${users})`);
       await q(`DELETE FROM notification_preferences WHERE user_id IN (${users})`);
       await q(`DELETE FROM refresh_tokens WHERE user_id IN (${users})`);
       await q(`DELETE FROM payrolls WHERE employee_id IN (${emps}) OR company_id IN (:companies)`);
@@ -117,8 +150,6 @@ async function main() {
           firstName: first,
           lastName: rest.join(' '),
           password,
-          departmentId: dept[d].id,
-          jobRoleId: role[r],
           status: 'ACTIVE',
         },
         opt,
@@ -142,6 +173,7 @@ async function main() {
         },
       );
       ids[key] = { user: user.id, employee: (await Employee.findOne({ where: { email: EMAIL(key) }, ...opt }))!.id };
+      await user.update({ employeeId: ids[key].employee }, opt);
     }
     const grant = (key: string, authority: string, companyId: number) =>
       MovementHrScope.create(

@@ -1,14 +1,20 @@
 import { listRequests } from '../features/staff-movement/staff-movement.requests';
 import { Request, Response } from 'express';
 import { ApiResponse } from '../utils/api-response';
-import { AuthorizationService } from './pending-authorization.service';
 import { ApiError } from '../utils/api-error';
+import { AuthorizationService } from './pending-authorization.service';
 
 export class AuthorizationController {
   static readonly getDashboard = async (req: Request, res: Response) => {
     const { page, rows } = req.pagination;
 
-    const result = await AuthorizationService.getGroupedPending(page, rows);
+    const result = await AuthorizationService.getGroupedPending({
+      page,
+      rows,
+      permissions: req.user?.permissions || [],
+      employeeId: req.user?.employeeRecord?.id,
+      userId: req.user?.id,
+    });
     res.json(ApiResponse({ ...result, message: '' }));
   };
 
@@ -16,8 +22,9 @@ export class AuthorizationController {
     const permissions = req.user?.permissions || [];
     const userId = req.user?.id as number;
     const userEmployeeId = req.user?.employeeRecord?.id as number;
+    const isUserAdmin = req.user?.profileType === 'ADMIN' && req.user?.permissionSet === 'USER_ADMIN';
 
-    const data = await AuthorizationService.getBadgeCounts(permissions, userId, userEmployeeId);
+    const data = await AuthorizationService.getBadgeCounts(permissions, userId, userEmployeeId, isUserAdmin);
 
     if (userEmployeeId && permissions.some((p) => ['REVIEW_STAFF_MOVEMENT', 'APPROVE_STAFF_MOVEMENT'].includes(p))) {
       try {
@@ -36,7 +43,6 @@ export class AuthorizationController {
     const { page, rows } = req.pagination;
     const userId = req.user?.id as number;
     const userEmployeeId = req.user?.employeeRecord?.id as number;
-    const supervisorId = userEmployeeId;
 
     if (moduleName.toUpperCase() === 'STAFF MOVEMENT') {
       const result = await listRequests(userId, { view: 'assigned', page, rows });
@@ -47,9 +53,6 @@ export class AuthorizationController {
         }),
       );
     }
-    if (!['LEAVES', 'TRAINING REQUESTS'].includes(moduleName.toLocaleUpperCase())) {
-      hasModuleApprovalPermission({ moduleName, req });
-    }
 
     const result = await AuthorizationService.getPendingModuleItems({
       moduleName,
@@ -57,8 +60,9 @@ export class AuthorizationController {
       rows,
       userId,
       userEmployeeId,
-      supervisorId,
-      canApproveTraining: req.user?.permissions?.includes('APPROVE_TRAINING_REQUESTS') ?? false,
+      userIsSupervisor: req.user?.isSupervisor || false,
+      isUserAdmin: req.user?.isUserAdmin || false,
+      usersPermissions: req.user?.permissions || [],
     });
 
     return res.json(
@@ -69,13 +73,3 @@ export class AuthorizationController {
     );
   };
 }
-
-const hasModuleApprovalPermission = ({ moduleName, req }) => {
-  const requiredPermission = `APPROVE_${moduleName.split(' ').join('_').toUpperCase()}`;
-
-  const hasPermission = req.user?.permissions?.includes(requiredPermission);
-
-  if (!hasPermission) {
-    throw ApiError.forbidden(`You do not have permission to approve ${moduleName}.`);
-  }
-};

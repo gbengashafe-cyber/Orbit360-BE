@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, afterEach, describe, it, mock } from 'node:test';
 import { QueryTypes } from 'sequelize';
 import { db } from '../../../db';
+import { HrOrganizationalScopeService } from '../../../dashboard/hr-dashboard/hr-organizational-scope.service';
 import { Employee } from '../../employee/employee.model';
 import { JobRolePermissions } from '../../permissions/permission.model';
 import { User } from '../../users/user.model';
@@ -24,8 +25,8 @@ describe('workflow review delivery', () => {
       return [{ jobRoleId: 14 }] as any;
     });
     mock.method(User, 'findAll', async (options: any) => {
-      assert.deepEqual(options.where, { status: 'ACTIVE', jobRoleId: [14] });
-      return [1, 2, 3, 4].map((id) => ({ id, email: id + '@test.invalid' })) as any;
+      assert.deepEqual(options.where, { status: 'ACTIVE' });
+      return [1, 2, 3, 4].map((id) => ({ id, employeeId: id + 10 })) as any;
     });
     mock.method(
       Employee,
@@ -33,7 +34,7 @@ describe('workflow review delivery', () => {
       async () =>
         [1, 2, 3, 4].map((id) => ({
           id: id + 10,
-          email: id + '@test.invalid',
+          jobRoleId: 14,
           status: id === 3 ? 'SUSPENDED' : 'ACTIVE',
         })) as any,
     );
@@ -55,9 +56,56 @@ describe('workflow review delivery', () => {
 
   it('does not notify permission holders without an employee mapping', async () => {
     mock.method(JobRolePermissions, 'findAll', async () => [{ jobRoleId: 14 }] as any);
-    mock.method(User, 'findAll', async () => [{ id: 1, email: 'unmapped@test.invalid' }] as any);
+    mock.method(User, 'findAll', async () => [{ id: 1, employeeId: null }] as any);
     mock.method(Employee, 'findAll', async () => [] as any);
     const result = await NotificationRecipients.resolve([{ kind: 'workflow', permission: 'MANAGE_LOANS' }]);
+    assert.deepEqual(result.userIds, []);
+  });
+
+  it('matches loan reviewer delivery to permission, active employment, maker-checker and effective SBU scope', async () => {
+    mock.method(JobRolePermissions, 'findAll', async () => [{ jobRoleId: 14 }] as any);
+    mock.method(User, 'findAll', async (options: any) => {
+      assert.deepEqual(options.where, { status: 'ACTIVE' });
+      return [1, 2, 3, 4, 5, 6, 7, 8].map((id) => ({ id, employeeId: 100 + id })) as any;
+    });
+    mock.method(
+      Employee,
+      'findAll',
+      async () =>
+        [1, 2, 3, 4, 5, 6, 7, 8].map((id) => ({
+          id: 100 + id,
+          jobRoleId: id === 4 ? 99 : 14,
+          status: id === 5 ? 'SUSPENDED' : 'ACTIVE',
+        })) as any,
+    );
+    mock.method(Employee, 'findByPk', async (employeeId: number) => {
+      assert.equal(employeeId, 107);
+      return { id: 107, companyId: 10 } as any;
+    });
+    mock.method(HrOrganizationalScopeService, 'resolve', async (userId: number) => {
+      if (userId === 1 || [5, 6, 7].includes(userId)) return { groupWide: false, companyIds: [10] };
+      if (userId === 2 || userId === 4) return { groupWide: false, companyIds: [20] };
+      if (userId === 8) return { groupWide: true, companyIds: [] };
+      return null;
+    });
+
+    const event = getNotificationEvent('LOAN_REVIEW')!;
+    const payload = { recordId: 90, employeeId: 107, userId: 6 };
+    const refs = event.recipients(payload);
+    assert.equal(refs[0].kind, 'workflow');
+    assert.equal(refs[0].kind === 'workflow' && refs[0].requiresHrScope, true);
+    assert.deepEqual((await NotificationRecipients.resolve(refs)).userIds, [1, 8]);
+  });
+
+  it('fails closed when no permitted loan reviewer has an effective scope for the requester SBU', async () => {
+    mock.method(JobRolePermissions, 'findAll', async () => [{ jobRoleId: 14 }] as any);
+    mock.method(User, 'findAll', async () => [{ id: 2, employeeId: 102 }] as any);
+    mock.method(Employee, 'findAll', async () => [{ id: 102, jobRoleId: 14, status: 'ACTIVE' }] as any);
+    mock.method(Employee, 'findByPk', async () => ({ id: 107, companyId: 10 }) as any);
+    mock.method(HrOrganizationalScopeService, 'resolve', async () => ({ groupWide: false, companyIds: [20] }));
+
+    const event = getNotificationEvent('LOAN_REVIEW')!;
+    const result = await NotificationRecipients.resolve(event.recipients({ recordId: 90, employeeId: 107 }));
     assert.deepEqual(result.userIds, []);
   });
 

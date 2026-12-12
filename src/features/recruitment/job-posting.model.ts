@@ -2,7 +2,7 @@ import { CreationOptional, DataTypes, ForeignKey, InferAttributes, InferCreation
 import { db } from '../../db';
 import { User } from '../users/user.model';
 
-export const JOB_POSTING_STATUS = ['draft', 'pending_approval', 'active', 'closed', 'on_hold', 'rejected'] as const;
+export const JOB_POSTING_STATUS = ['DRAFT', 'PENDING_APPROVAL', 'ACTIVE', 'CLOSED', 'ON_HOLD', 'REJECTED'] as const;
 
 export class JobPosting extends Model<InferAttributes<JobPosting>, InferCreationAttributes<JobPosting>> {
   declare id: CreationOptional<number>;
@@ -20,6 +20,7 @@ export class JobPosting extends Model<InferAttributes<JobPosting>, InferCreation
   declare approved_by: CreationOptional<ForeignKey<User['id']>>;
   declare approved_date: CreationOptional<Date>;
   declare closedDate: CreationOptional<Date>;
+  declare reviewerComment: CreationOptional<string | null>;
 }
 
 JobPosting.init(
@@ -69,7 +70,7 @@ JobPosting.init(
     },
     status: {
       type: DataTypes.ENUM(...JOB_POSTING_STATUS),
-      defaultValue: 'draft',
+      defaultValue: 'DRAFT',
     },
     created_by: {
       type: DataTypes.INTEGER,
@@ -84,6 +85,7 @@ JobPosting.init(
       type: DataTypes.DATE,
       allowNull: true,
     },
+    reviewerComment: { type: DataTypes.TEXT, allowNull: true },
     closedDate: {
       type: DataTypes.DATE,
       allowNull: true,

@@ -7,6 +7,7 @@ export class JobRole extends Model<InferAttributes<JobRole>, InferCreationAttrib
   declare title: string;
   declare description: CreationOptional<string | null>;
   declare departmentId: ForeignKey<Department['id']>;
+  declare isActive: CreationOptional<boolean>;
 }
 
 JobRole.init(
@@ -25,6 +26,7 @@ JobRole.init(
       allowNull: true,
     },
     departmentId: { type: DataTypes.INTEGER, allowNull: false, references: { model: Department, key: 'id' } },
+    isActive: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
   },
   {
     sequelize: db,

@@ -48,8 +48,6 @@ async function person(name: string, company: number, dept: number, r: string, su
     firstName: 'Rev3',
     lastName: name,
     password: 'not-a-login-hash', // NOSONAR: synthetic fixture account, never used to sign in
-    departmentId: dept,
-    jobRoleId: role[r],
     status: 'ACTIVE',
   });
   users.push(user.id);
@@ -70,6 +68,7 @@ async function person(name: string, company: number, dept: number, r: string, su
     },
   );
   p[name] = { user: user.id, employee: (await Employee.findOne({ where: { email } }))!.id };
+  await user.update({ employeeId: p[name].employee });
 }
 const setStatus = (who: string, status: string) =>
   db.query('UPDATE employees SET status = ? WHERE id = ?', { replacements: [status, p[who].employee] });
@@ -228,7 +227,7 @@ test('acceptance and decline: designated receiver only, no employee change, decl
   assert.deepEqual(await emp('s1'), before);
   // D17 setup: a pending leave decided by the current supervisor.
   await db.query(
-    "INSERT INTO leaves (employee_id, start_date, end_date, type, status, created_at, updated_at) VALUES (?, ?, ?, 'annual', 'pending', NOW(), NOW())",
+    "INSERT INTO leaves (employee_id, start_date, end_date, type, status, created_at, updated_at) VALUES (?, ?, ?, 'annual', 'PENDING_APPROVAL', NOW(), NOW())",
     {
       replacements: [p.s1.employee, addDays(today, 30), addDays(today, 31)],
     },
@@ -254,9 +253,8 @@ test('acceptance and decline: designated receiver only, no employee change, decl
   for (const field of ['id', 'staffId', 'jobRoleId', 'annualBasicSalary', 'hireDate', 'email', 'status'])
     assert.deepEqual(after[field], before[field], field);
   const userAfter = await User.findByPk(p.s1.user, { raw: true });
-  assert.equal(userAfter!.departmentId, org.a2);
+  assert.equal(userAfter!.employeeId, userBefore!.employeeId);
   assert.equal(userAfter!.password, userBefore!.password);
-  assert.equal(userAfter!.jobRoleId, userBefore!.jobRoleId);
   const history = await db.query<Record<string, unknown>>(
     "SELECT * FROM employee_assignment_history WHERE employee_id = ? AND source = 'STAFF_MOVEMENT'",
     { replacements: [p.s1.employee], type: QueryTypes.SELECT },
