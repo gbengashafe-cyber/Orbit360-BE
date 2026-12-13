@@ -20,6 +20,10 @@ const TEST_PERMISSIONS = {
   officer: ['INITIATE_DISCIPLINARY', 'MANAGE_DISCIPLINARY', 'LIST_EMPLOYEES'],
   manager: ['VIEW_DISCIPLINARY', 'APPROVE_DISCIPLINARY'],
 } as const;
+const KPI_TEST_PERMISSIONS = {
+  officer: ['VIEW_KPI_KPI_LIBRARY', 'MANAGE_KPI_LIBRARY'],
+  manager: ['VIEW_KPI_KPI_LIBRARY', 'APPROVE_KPI_LIBRARY'],
+} as const;
 const LOCAL_CONFIGURATION = [
   {
     group: 'DC Decisions',
@@ -136,6 +140,16 @@ async function seedAccount(
   if (!jobRole) throw new Error(`Required job role not found: ${account.jobRole}`);
 
   for (const permission of account.disciplinaryPermissions) {
+    await JobRolePermissions.findOrCreate({
+      where: { jobRoleId: jobRole.id, permission },
+      defaults: { jobRoleId: jobRole.id, permission },
+      transaction,
+    });
+  }
+  let kpiPermissions: readonly string[] = [];
+  if (account.label === 'HR Officer') kpiPermissions = KPI_TEST_PERMISSIONS.officer;
+  if (account.label === 'HR Manager') kpiPermissions = KPI_TEST_PERMISSIONS.manager;
+  for (const permission of kpiPermissions) {
     await JobRolePermissions.findOrCreate({
       where: { jobRoleId: jobRole.id, permission },
       defaults: { jobRoleId: jobRole.id, permission },

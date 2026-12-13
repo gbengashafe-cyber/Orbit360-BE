@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import { isActive, validateAuthToken } from '../authentication/auth.middleware';
-import { hasRequiredPermission } from '../../utils/check-permission';
 import {
   PERFORMANCE_PERMISSIONS,
   requireCompanyScopedCycleAccess,
   requireCompanyScopedDashboardAccess,
 } from './performance.auth';
 import { PerformanceDashboardController, GoalController, AppraisalController } from './performance.controller';
+import { KpiController } from './kpi.controller';
+import { requireKpiCompanyAccess } from './performance.auth';
 import {
   validateCreateGoal,
   validateUpdateGoal,
@@ -20,10 +21,72 @@ import {
   validateUpdateAppraisal,
   validateAppraisalIdParam,
 } from './performance.validators';
+import { hasRequiredPermission } from '../../utils/check-permission';
 
 const router = Router();
 
 router.use(validateAuthToken, isActive);
+
+router.get(
+  '/kpis',
+  requireKpiCompanyAccess,
+  hasRequiredPermission('VIEW_KPI_KPI_LIBRARY', { allowAdmin: true }),
+  KpiController.list,
+);
+router.get(
+  '/kpis/:id',
+  requireKpiCompanyAccess,
+  hasRequiredPermission('VIEW_KPI_KPI_LIBRARY', { allowAdmin: true }),
+  KpiController.detail,
+);
+router.post(
+  '/kpis',
+  requireKpiCompanyAccess,
+  hasRequiredPermission('MANAGE_KPI_LIBRARY', { allowAdmin: true }),
+  KpiController.create,
+);
+router.put(
+  '/kpis/:id/versions/:versionId',
+  requireKpiCompanyAccess,
+  hasRequiredPermission('MANAGE_KPI_LIBRARY', { allowAdmin: true }),
+  KpiController.update,
+);
+router.post(
+  '/kpis/:id/versions/:versionId/submit',
+  requireKpiCompanyAccess,
+  hasRequiredPermission('MANAGE_KPI_LIBRARY', { allowAdmin: true }),
+  KpiController.submit,
+);
+router.post(
+  '/kpis/:id/versions/:versionId/return',
+  requireKpiCompanyAccess,
+  hasRequiredPermission('APPROVE_KPI_LIBRARY', { allowAdmin: true }),
+  KpiController.returnForCorrection,
+);
+router.post(
+  '/kpis/:id/versions/:versionId/publish',
+  requireKpiCompanyAccess,
+  hasRequiredPermission('APPROVE_KPI_LIBRARY', { allowAdmin: true }),
+  KpiController.publish,
+);
+router.post(
+  '/kpis/:id/versions/:versionId/deactivate',
+  requireKpiCompanyAccess,
+  hasRequiredPermission('MANAGE_KPI_LIBRARY', { allowAdmin: true }),
+  KpiController.deactivate,
+);
+router.post(
+  '/kpis/:id/versions/:versionId/archive',
+  requireKpiCompanyAccess,
+  hasRequiredPermission('MANAGE_KPI_LIBRARY', { allowAdmin: true }),
+  KpiController.archive,
+);
+router.post(
+  '/kpis/:id/versions',
+  requireKpiCompanyAccess,
+  hasRequiredPermission('MANAGE_KPI_LIBRARY', { allowAdmin: true }),
+  KpiController.createVersion,
+);
 
 // ============ Performance Dashboard ============
 router.get(

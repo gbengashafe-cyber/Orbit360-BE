@@ -24,6 +24,7 @@ export const NOTIFICATION_CATEGORIES = [
   'DOCUMENTS',
   'ONBOARDING',
   'DISCIPLINARY',
+  'KPI',
 ] as const;
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 
@@ -51,6 +52,7 @@ export const NOTIFICATION_ENTITY_TYPES = [
   'deletion_request',
   'onboarding',
   'disciplinary_case',
+  'kpi',
 ] as const;
 export type NotificationEntityType = (typeof NOTIFICATION_ENTITY_TYPES)[number];
 

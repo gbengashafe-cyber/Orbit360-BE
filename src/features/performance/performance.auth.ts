@@ -93,3 +93,14 @@ export const requireCompanyScopedCycleAccess = () => {
 export const requireCompanyScopedDashboardAccess = () => {
   throw ApiError.forbidden('Performance aggregates require an approved company-scoped authorization contract');
 };
+
+export const kpiCompanyId = async (req: Request) => {
+  const requester = await requesterEmployee(req);
+  if (!requester?.companyId) throw ApiError.forbidden('KPI access requires verified organizational authorization');
+  return requester.companyId;
+};
+
+export const requireKpiCompanyAccess = async (req: Request, _res: Response, next: NextFunction) => {
+  await kpiCompanyId(req);
+  next();
+};

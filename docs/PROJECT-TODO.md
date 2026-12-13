@@ -40,16 +40,19 @@ Implemented: personal dashboard summary endpoint, owner-scoped request counts an
 
 ## KPI management
 
-**Status:** Security foundation partially implemented; KPI Library backend is blocked at schema approval. The recovered KPI library, templates, assignment, approval and amendment screens still use shared frontend performance records. Performance routes now require an authenticated active user and explicit feature permissions; legacy goal/appraisal record-scope checks are in place where employee relationships exist. Backend KPI persistence, reporting scope, live frontend integration and authenticated acceptance remain outstanding.
+**Status:** KPI Library vertical milestone implemented and verified on isolated local development data. Templates, assignments, scorecards and appraisals remain out of scope and continue to use shared frontend performance records. No competing SBU authorization model was introduced.
 
-- [ ] Define KPI library, creation, management, assignment, tracking and reporting.
-- [ ] Approve the KPI definition/version/history schema and migration/upgrade plan. See `docs/PERFORMANCE-KPI-LIBRARY-SCHEMA-PROPOSAL.md`; no migration was executed.
+- [x] Define and implement KPI Library definition/version/history schema, normalized applicability mappings and migration record. See `docs/PERFORMANCE-KPI-LIBRARY-SCHEMA-PROPOSAL.md`.
+- [x] Execute and verify only isolated local `orbit360_dev` migrations `20261213150000` and `20261213151000`; no shared/staging/production migration was run.
 - [x] Add authentication, active-user checks and explicit performance permission constants to the existing performance router.
 - [x] Add server-derived identity and employee/manager/company scope checks to legacy goal and appraisal reads/mutations; deny non-admin cycle access until company-scoped cycle authorization exists.
-- [ ] Add focused unauthenticated, cross-employee, unauthorized-manager and permitted-role regression tests.
-- [ ] Implement KPI definition/version/history persistence and API after schema approval.
-- [ ] Replace the KPI Library mock adapter with authenticated API calls after the backend contract and migration are available.
-- [ ] Implement and verify only after an approved specification and plan.
+- [x] Implement company-scoped KPI APIs, optimistic record versions, immutable published rows, independent review, effective-date publication and append-only history.
+- [x] Replace the KPI Library mock adapter with authenticated API calls; retain mock data only for existing objective/context display.
+- [x] Add KPI permissions and Notification Center events for submission, return and publication.
+- [x] Verify focused API acceptance with isolated fictional accounts and synthetic records: authentication, permission separation, independent review, publication immutability, stale writes, version creation, detail/history and cleanup passed.
+- [x] Verify live login, KPI navigation and live list loading; correct a client normalization defect for empty select/date values. Interactive Chrome save/refresh verification remains limited by local dev-origin handoff and is not claimed as full browser acceptance.
+- [ ] Keep organizational/SBU access denied until Amelia’s shared authorization service is available; do not add a parallel SBU model.
+- [ ] Implement templates, assignments, scorecards, achievements and appraisals only in the next approved milestone.
 
 **Product decisions:** ownership, measures, targets, scoring, review periods, access and approval rules.
 
