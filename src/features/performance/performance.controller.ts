@@ -4,12 +4,15 @@ import { Goal } from './goal.model';
 import { AppraisalCycle, Appraisal } from './appraisal.model';
 import { ApiError } from '../../utils/api-error';
 import { logger } from '../../utils/logger';
+import { assertEmployeeAccess, assertManagerIdentity, assertRequesterIdentity, isPerformanceAdmin } from './performance.auth';
 
 // ============ Performance Dashboard Controller ============
 export class PerformanceDashboardController {
   static async getDashboard(req: Request, res: Response, next: NextFunction) {
     try {
       const { employee_id } = req.query;
+
+      if (employee_id) await assertEmployeeAccess(req, Number(employee_id));
 
       // Get active appraisal cycles
       const activeAppraisalCycles = await AppraisalCycle.count({
@@ -34,9 +37,12 @@ export class PerformanceDashboardController {
       });
 
       // Get active goals
-      let activeGoalsQuery: any = { status: ['in_progress', 'not_started'] };
+      const activeGoalsQuery: any = { status: ['in_progress', 'not_started'] };
       if (employee_id) {
         activeGoalsQuery.employee_id = employee_id;
+      } else if (!isPerformanceAdmin(req)) {
+        assertRequesterIdentity(req, req.user?.employeeRecord?.id, 'employee_id');
+        activeGoalsQuery.employee_id = req.user!.employeeRecord!.id;
       }
 
       const activeGoals = await Goal.count({
@@ -105,7 +111,13 @@ export class GoalController {
 
       const whereClause: any = {};
       if (status) whereClause.status = status;
-      if (employee_id) whereClause.employee_id = employee_id;
+      if (employee_id) {
+        await assertEmployeeAccess(req, Number(employee_id));
+        whereClause.employee_id = employee_id;
+      } else if (!isPerformanceAdmin(req)) {
+        assertRequesterIdentity(req, req.user?.employeeRecord?.id, 'employee_id');
+        whereClause.employee_id = req.user!.employeeRecord!.id;
+      }
 
       const { count, rows: goals } = await Goal.findAndCountAll({
         where: whereClause,
@@ -130,6 +142,7 @@ export class GoalController {
       const goal = await Goal.findByPk(id);
 
       if (!goal) throw ApiError.notFound('Goal not found');
+      await assertEmployeeAccess(req, goal.employee_id);
       res.json({ data: goal });
     } catch (error) {
       logger.error(`Error fetching goal: ${error}`);
@@ -139,7 +152,8 @@ export class GoalController {
 
   static async create(req: Request, res: Response, next: NextFunction) {
     try {
-      const { employee_id, title, description, target_value, start_date, end_date, assigned_by } = req.body;
+      const { employee_id, title, description, target_value, start_date, end_date } = req.body;
+      await assertEmployeeAccess(req, employee_id, { write: true });
 
       const goal = await Goal.create({
         employee_id,
@@ -150,7 +164,7 @@ export class GoalController {
         status: 'not_started',
         start_date,
         end_date,
-        assigned_by,
+        assigned_by: String(req.user!.id),
         completion_percentage: 0,
       });
 
@@ -167,6 +181,7 @@ export class GoalController {
       const goal = await Goal.findByPk(id);
 
       if (!goal) throw ApiError.notFound('Goal not found');
+      await assertEmployeeAccess(req, goal.employee_id, { write: true });
 
       await goal.update(req.body);
       res.json({ data: goal, message: 'Goal updated successfully' });
@@ -183,6 +198,7 @@ export class GoalController {
       const goal = await Goal.findByPk(id);
 
       if (!goal) throw ApiError.notFound('Goal not found');
+      await assertEmployeeAccess(req, goal.employee_id, { write: true });
 
       await goal.update({
         current_progress: current_progress ?? goal.current_progress,
@@ -203,6 +219,7 @@ export class GoalController {
       const goal = await Goal.findByPk(id);
 
       if (!goal) throw ApiError.notFound('Goal not found');
+      await assertEmployeeAccess(req, goal.employee_id, { write: true });
 
       await goal.destroy();
       res.json({ message: 'Goal deleted successfully' });
@@ -331,7 +348,13 @@ export class AppraisalController {
       const whereClause: any = {};
       if (status) whereClause.status = status;
       if (appraisal_cycle_id) whereClause.appraisal_cycle_id = appraisal_cycle_id;
-      if (employee_id) whereClause.employee_id = employee_id;
+      if (employee_id) {
+        await assertEmployeeAccess(req, Number(employee_id));
+        whereClause.employee_id = employee_id;
+      } else if (!isPerformanceAdmin(req)) {
+        assertRequesterIdentity(req, req.user?.employeeRecord?.id, 'employee_id');
+        whereClause.employee_id = req.user!.employeeRecord!.id;
+      }
 
       const { count, rows: appraisals } = await Appraisal.findAndCountAll({
         where: whereClause,
@@ -356,6 +379,7 @@ export class AppraisalController {
       const appraisal = await Appraisal.findByPk(id);
 
       if (!appraisal) throw ApiError.notFound('Appraisal not found');
+      await assertEmployeeAccess(req, appraisal.employee_id);
       res.json({ data: appraisal });
     } catch (error) {
       logger.error(`Error fetching appraisal: ${error}`);
@@ -365,12 +389,14 @@ export class AppraisalController {
 
   static async submitAppraisal(req: Request, res: Response, next: NextFunction) {
     try {
-      const { appraisal_cycle_id, employee_id, manager_id, performance_summary, strengths, areas_for_improvement } = req.body;
+      const { appraisal_cycle_id, employee_id, performance_summary, strengths, areas_for_improvement } = req.body;
+      const employee = await assertManagerIdentity(req, employee_id, req.body.manager_id);
+      if (!employee.supervisorId) throw ApiError.forbidden('The employee has no verified manager relationship');
 
       const appraisal = await Appraisal.create({
         appraisal_cycle_id,
         employee_id,
-        manager_id,
+        manager_id: employee.supervisorId,
         performance_summary,
         strengths,
         areas_for_improvement,
@@ -391,6 +417,7 @@ export class AppraisalController {
       const appraisal = await Appraisal.findByPk(id);
 
       if (!appraisal) throw ApiError.notFound('Appraisal not found');
+      await assertManagerIdentity(req, appraisal.employee_id, appraisal.manager_id);
 
       await appraisal.update(req.body);
       res.json({ data: appraisal, message: 'Appraisal updated successfully' });
@@ -406,6 +433,7 @@ export class AppraisalController {
       const appraisal = await Appraisal.findByPk(id);
 
       if (!appraisal) throw ApiError.notFound('Appraisal not found');
+      await assertManagerIdentity(req, appraisal.employee_id, appraisal.manager_id);
 
       await appraisal.update({ status: 'submitted', submitted_date: new Date() });
       res.json({ data: appraisal, message: 'Appraisal submitted for review' });
@@ -422,6 +450,7 @@ export class AppraisalController {
       const appraisal = await Appraisal.findByPk(id);
 
       if (!appraisal) throw ApiError.notFound('Appraisal not found');
+      await assertManagerIdentity(req, appraisal.employee_id, appraisal.manager_id);
 
       await appraisal.update({
         overall_rating,
@@ -443,6 +472,7 @@ export class AppraisalController {
       const appraisal = await Appraisal.findByPk(id);
 
       if (!appraisal) throw ApiError.notFound('Appraisal not found');
+      await assertEmployeeAccess(req, appraisal.employee_id, { write: true });
 
       await appraisal.destroy();
       res.json({ message: 'Appraisal deleted successfully' });

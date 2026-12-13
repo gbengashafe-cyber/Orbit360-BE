@@ -1,4 +1,11 @@
 import { Router } from 'express';
+import { isActive, validateAuthToken } from '../authentication/auth.middleware';
+import { hasRequiredPermission } from '../../utils/check-permission';
+import {
+  PERFORMANCE_PERMISSIONS,
+  requireCompanyScopedCycleAccess,
+  requireCompanyScopedDashboardAccess,
+} from './performance.auth';
 import { PerformanceDashboardController, GoalController, AppraisalController } from './performance.controller';
 import {
   validateCreateGoal,
@@ -16,32 +23,138 @@ import {
 
 const router = Router();
 
+router.use(validateAuthToken, isActive);
+
 // ============ Performance Dashboard ============
-router.get('/dashboard', PerformanceDashboardController.getDashboard);
+router.get(
+  '/dashboard',
+  requireCompanyScopedDashboardAccess,
+  hasRequiredPermission(PERFORMANCE_PERMISSIONS.viewDashboard, { allowAdmin: true }),
+  PerformanceDashboardController.getDashboard,
+);
 
 // ============ Goals ============
-router.get('/goals', GoalController.getAll);
-router.get('/goals/:id', validateGoalIdParam, GoalController.getById);
-router.post('/goals', validateCreateGoal, GoalController.create);
-router.put('/goals/:id', validateGoalIdParam, validateUpdateGoal, GoalController.update);
-router.patch('/goals/:id/progress', validateGoalIdParam, validateUpdateGoalProgress, GoalController.updateProgress);
-router.delete('/goals/:id', validateGoalIdParam, GoalController.delete);
+router.get('/goals', hasRequiredPermission(PERFORMANCE_PERMISSIONS.viewGoals, { allowAdmin: true }), GoalController.getAll);
+router.get(
+  '/goals/:id',
+  hasRequiredPermission(PERFORMANCE_PERMISSIONS.viewGoals, { allowAdmin: true }),
+  validateGoalIdParam,
+  GoalController.getById,
+);
+router.post(
+  '/goals',
+  hasRequiredPermission(PERFORMANCE_PERMISSIONS.manageGoals, { allowAdmin: true }),
+  validateCreateGoal,
+  GoalController.create,
+);
+router.put(
+  '/goals/:id',
+  hasRequiredPermission(PERFORMANCE_PERMISSIONS.manageGoals, { allowAdmin: true }),
+  validateGoalIdParam,
+  validateUpdateGoal,
+  GoalController.update,
+);
+router.patch(
+  '/goals/:id/progress',
+  hasRequiredPermission(PERFORMANCE_PERMISSIONS.manageGoals, { allowAdmin: true }),
+  validateGoalIdParam,
+  validateUpdateGoalProgress,
+  GoalController.updateProgress,
+);
+router.delete(
+  '/goals/:id',
+  hasRequiredPermission(PERFORMANCE_PERMISSIONS.manageGoals, { allowAdmin: true }),
+  validateGoalIdParam,
+  GoalController.delete,
+);
 
 // ============ Appraisal Cycles ============
-router.get('/cycles', AppraisalController.getAllCycles);
-router.get('/cycles/:id', validateAppraisalCycleIdParam, AppraisalController.getCycleById);
-router.post('/cycles', validateCreateAppraisalCycle, AppraisalController.createCycle);
-router.put('/cycles/:id', validateAppraisalCycleIdParam, validateUpdateAppraisalCycle, AppraisalController.updateCycle);
-router.post('/cycles/:id/activate', validateAppraisalCycleIdParam, AppraisalController.activateCycle);
-router.post('/cycles/:id/close', validateAppraisalCycleIdParam, AppraisalController.closeCycle);
+router.get(
+  '/cycles',
+  requireCompanyScopedCycleAccess,
+  hasRequiredPermission(PERFORMANCE_PERMISSIONS.viewCycles, { allowAdmin: true }),
+  AppraisalController.getAllCycles,
+);
+router.get(
+  '/cycles/:id',
+  requireCompanyScopedCycleAccess,
+  hasRequiredPermission(PERFORMANCE_PERMISSIONS.viewCycles, { allowAdmin: true }),
+  validateAppraisalCycleIdParam,
+  AppraisalController.getCycleById,
+);
+router.post(
+  '/cycles',
+  requireCompanyScopedCycleAccess,
+  hasRequiredPermission(PERFORMANCE_PERMISSIONS.manageCycles, { allowAdmin: true }),
+  validateCreateAppraisalCycle,
+  AppraisalController.createCycle,
+);
+router.put(
+  '/cycles/:id',
+  requireCompanyScopedCycleAccess,
+  hasRequiredPermission(PERFORMANCE_PERMISSIONS.manageCycles, { allowAdmin: true }),
+  validateAppraisalCycleIdParam,
+  validateUpdateAppraisalCycle,
+  AppraisalController.updateCycle,
+);
+router.post(
+  '/cycles/:id/activate',
+  requireCompanyScopedCycleAccess,
+  hasRequiredPermission(PERFORMANCE_PERMISSIONS.approveCycles, { allowAdmin: true }),
+  validateAppraisalCycleIdParam,
+  AppraisalController.activateCycle,
+);
+router.post(
+  '/cycles/:id/close',
+  requireCompanyScopedCycleAccess,
+  hasRequiredPermission(PERFORMANCE_PERMISSIONS.approveCycles, { allowAdmin: true }),
+  validateAppraisalCycleIdParam,
+  AppraisalController.closeCycle,
+);
 
 // ============ Appraisals ============
-router.get('/appraisals', AppraisalController.getAppraisals);
-router.get('/appraisals/:id', validateAppraisalIdParam, AppraisalController.getAppraisalById);
-router.post('/appraisals', validateSubmitAppraisal, AppraisalController.submitAppraisal);
-router.put('/appraisals/:id', validateAppraisalIdParam, validateUpdateAppraisal, AppraisalController.updateAppraisal);
-router.post('/appraisals/:id/submit', validateAppraisalIdParam, AppraisalController.submitForReview);
-router.post('/appraisals/:id/review', validateAppraisalIdParam, validateReviewAppraisal, AppraisalController.reviewAppraisal);
-router.delete('/appraisals/:id', validateAppraisalIdParam, AppraisalController.deleteAppraisal);
+router.get(
+  '/appraisals',
+  hasRequiredPermission(PERFORMANCE_PERMISSIONS.viewAppraisals, { allowAdmin: true }),
+  AppraisalController.getAppraisals,
+);
+router.get(
+  '/appraisals/:id',
+  hasRequiredPermission(PERFORMANCE_PERMISSIONS.viewAppraisals, { allowAdmin: true }),
+  validateAppraisalIdParam,
+  AppraisalController.getAppraisalById,
+);
+router.post(
+  '/appraisals',
+  hasRequiredPermission(PERFORMANCE_PERMISSIONS.manageAppraisals, { allowAdmin: true }),
+  validateSubmitAppraisal,
+  AppraisalController.submitAppraisal,
+);
+router.put(
+  '/appraisals/:id',
+  hasRequiredPermission(PERFORMANCE_PERMISSIONS.manageAppraisals, { allowAdmin: true }),
+  validateAppraisalIdParam,
+  validateUpdateAppraisal,
+  AppraisalController.updateAppraisal,
+);
+router.post(
+  '/appraisals/:id/submit',
+  hasRequiredPermission(PERFORMANCE_PERMISSIONS.manageAppraisals, { allowAdmin: true }),
+  validateAppraisalIdParam,
+  AppraisalController.submitForReview,
+);
+router.post(
+  '/appraisals/:id/review',
+  hasRequiredPermission(PERFORMANCE_PERMISSIONS.approveAppraisals, { allowAdmin: true }),
+  validateAppraisalIdParam,
+  validateReviewAppraisal,
+  AppraisalController.reviewAppraisal,
+);
+router.delete(
+  '/appraisals/:id',
+  hasRequiredPermission(PERFORMANCE_PERMISSIONS.manageAppraisals, { allowAdmin: true }),
+  validateAppraisalIdParam,
+  AppraisalController.deleteAppraisal,
+);
 
 export const performanceRoutes = router;

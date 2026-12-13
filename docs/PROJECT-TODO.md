@@ -40,10 +40,15 @@ Implemented: personal dashboard summary endpoint, owner-scoped request counts an
 
 ## KPI management
 
-**Status:** Frontend development in progress. The recovered KPI library, templates, assignment, approval and amendment screens use shared frontend performance records. Backend persistence, reporting scope and authenticated acceptance remain outstanding.
+**Status:** Security foundation partially implemented; KPI Library backend is blocked at schema approval. The recovered KPI library, templates, assignment, approval and amendment screens still use shared frontend performance records. Performance routes now require an authenticated active user and explicit feature permissions; legacy goal/appraisal record-scope checks are in place where employee relationships exist. Backend KPI persistence, reporting scope, live frontend integration and authenticated acceptance remain outstanding.
 
 - [ ] Define KPI library, creation, management, assignment, tracking and reporting.
-- [ ] Establish the data model and integration with goals/appraisals; verify any existing reusable capability.
+- [ ] Approve the KPI definition/version/history schema and migration/upgrade plan. See `docs/PERFORMANCE-KPI-LIBRARY-SCHEMA-PROPOSAL.md`; no migration was executed.
+- [x] Add authentication, active-user checks and explicit performance permission constants to the existing performance router.
+- [x] Add server-derived identity and employee/manager/company scope checks to legacy goal and appraisal reads/mutations; deny non-admin cycle access until company-scoped cycle authorization exists.
+- [ ] Add focused unauthenticated, cross-employee, unauthorized-manager and permitted-role regression tests.
+- [ ] Implement KPI definition/version/history persistence and API after schema approval.
+- [ ] Replace the KPI Library mock adapter with authenticated API calls after the backend contract and migration are available.
 - [ ] Implement and verify only after an approved specification and plan.
 
 **Product decisions:** ownership, measures, targets, scoring, review periods, access and approval rules.
@@ -58,9 +63,12 @@ Implemented: backend goal CRUD/progress and dashboard routes; frontend goal and 
 
 - [ ] Verify goals/OKRs and feedback persistence, routes and permissions end to end.
 - [ ] Specify and implement check-ins, recognition and performance reports; do not count placeholders as functionality.
-- [ ] Audit access and ownership enforcement for performance endpoints before exposure; workflow map notes routes lack local authentication middleware, and app-level protection must be checked.
-- [ ] High priority: secure performance routes and enforce record-level ownership/permissions. Local code inspection found no global or route authentication; an unauthenticated HTTP request reached a mocked goal lookup and returned 200. The probe hit a Windows libuv shutdown assertion after its assertion passed, so repeat it in a stable test environment and verify deployment controls. Do not expose performance/appraisal notifications before remediation.
-- [ ] Remediation proposal: authenticate the performance router, define explicit permissions for cycle administration and reporting, and enforce owner or assigned-manager checks on each goal and appraisal read and mutation. Confirm manager identity and approval policy before implementation; add unauthenticated, cross-employee, unauthorized-manager and permitted-role regression tests. Current controllers look up records by ID and mutate them without a requester ownership check, so authentication alone is insufficient.
+- [x] Audit access and ownership enforcement for performance endpoints; the router now requires local authentication and active status.
+- [x] Secure legacy performance routes with explicit permissions, server-derived goal creator identity, employee ownership/manager checks and company checks where the employee relationship exists. Legacy cycle and aggregate dashboard routes fail closed for all callers because their current records do not carry company scope.
+- [x] Complete focused security verification against local synthetic accounts and records: unauthenticated and inactive requests returned 401; missing permission returned 403; employee own access and assigned-manager access succeeded; peer, unassigned-manager, cross-company and unauthorized mutation attempts returned 403; list responses were self-scoped; caller-supplied creator/manager identifiers did not bypass checks; dashboard and cycle aggregates fail closed; an administrative request without an employee/company context could not bypass record or cycle boundaries.
+- [x] Restore the local fixture state after verification: employee status ACTIVE, synthetic goals removed and temporary performance permission rows removed.
+- [ ] Complete targeted regression test coverage in the repository and verify deployment controls in a stable environment.
+- [ ] Add a company-scoped cycle and aggregate authorization contract before enabling non-admin cycle/dashboard access. Do not create a separate SBU assignment architecture.
 
 **Product decisions:** goal/OKR ownership, visibility, feedback privacy, review and reporting audiences.
 
