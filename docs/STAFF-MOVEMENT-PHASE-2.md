@@ -15,14 +15,14 @@ Product confirmed a separate independent HR reviewer for HR-originated requests,
 
 ### Implemented API
 
-| Method and path (under `/api/v1`) | Operation |
-| --- | --- |
-| `POST /staff-movement/requests` | Reserve the employee slot and create a draft from employeeId, categoryId, path and form. |
-| `GET /staff-movement/requests` | Page through accessible, initiated, employee-owned or assigned requests. Filters include status and reference/ID search. |
-| `GET /staff-movement/requests/{id}` | Return permitted actions, current stage and role-appropriate detail. The current reviewer can inspect findings, prior submissions and request audit. |
-| `PATCH /staff-movement/requests/{id}` | Replace the form with the expected revision during an authorized edit. |
-| `POST /staff-movement/requests/{id}/actions` | Submit the expected revision, action, comments and applicable structured evidence or HR appointment. The response supplies the next revision. |
-| `GET /pending-authorization/STAFF%20MOVEMENT` | Return the authenticated reviewer's assigned queue. The counts endpoint uses the same assignment checks. |
+| Method and path (under `/api/v1`)             | Operation                                                                                                                                            |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /staff-movement/requests`               | Reserve the employee slot and create a draft from employeeId, categoryId, path and form.                                                             |
+| `GET /staff-movement/requests`                | Page through accessible, initiated, employee-owned or assigned requests. Filters include status and reference/ID search.                             |
+| `GET /staff-movement/requests/{id}`           | Return permitted actions, current stage and role-appropriate detail. The current reviewer can inspect findings, prior submissions and request audit. |
+| `PATCH /staff-movement/requests/{id}`         | Replace the form with the expected revision during an authorized edit.                                                                               |
+| `POST /staff-movement/requests/{id}/actions`  | Submit the expected revision, action, comments and applicable structured evidence or HR appointment. The response supplies the next revision.        |
+| `GET /pending-authorization/STAFF%20MOVEMENT` | Return the authenticated reviewer's assigned queue. The counts endpoint uses the same assignment checks.                                             |
 
 The [OpenAPI contract](../src/swagger/index.yaml) lists form fields, stage evidence and action names. Business validation returns 400, failed authority checks return 403, unavailable private reads return 404, and stale revisions, active-slot collisions and lock contention return 409. Reload the current request before deciding whether to retry.
 
@@ -34,14 +34,14 @@ Manual acceptance requires a representative company with employee-linked account
 
 ### Change inventory
 
-| Location | Files |
-| --- | --- |
-| `src/features/staff-movement/` | New `staff-movement.intake.ts`, `staff-movement.participants.ts`, `staff-movement.requests.ts` and `staff-movement.routes.ts`. Updated `staff-movement.models.ts` and `staff-movement.transitions.ts`. |
-| `src/features/staff-movement/__tests__/` | New `staff-movement.workflow.test.ts`; updated schema expectation in `staff-movement.database.test.ts`. |
-| API and Authorization Center | `src/app.ts`, `src/pending-authorization/pending-authorization.controller.ts`, `src/swagger/index.yaml`. |
-| Notification Center | `src/features/notifications/notification.events.ts`, `src/features/notifications/notification.model.ts`. |
-| Migration | `migrations/20261127120000-staff-movement-workflow.cjs`. |
-| Documentation | This plan, `STAFF-MOVEMENT-SPEC.md`, `PROJECT-TODO.md`, `NOTIFICATIONS.md` and `NOTIFICATION-WORKFLOW-MAP.md` in `docs/`. |
+| Location                                 | Files                                                                                                                                                                                                  |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/features/staff-movement/`           | New `staff-movement.intake.ts`, `staff-movement.participants.ts`, `staff-movement.requests.ts` and `staff-movement.routes.ts`. Updated `staff-movement.models.ts` and `staff-movement.transitions.ts`. |
+| `src/features/staff-movement/__tests__/` | New `staff-movement.workflow.test.ts`; updated schema expectation in `staff-movement.database.test.ts`.                                                                                                |
+| API and Authorization Center             | `src/app.ts`, `src/pending-authorization/pending-authorization.controller.ts`, `src/swagger/index.yaml`.                                                                                               |
+| Notification Center                      | `src/features/notifications/notification.events.ts`, `src/features/notifications/notification.model.ts`.                                                                                               |
+| Migration                                | `migrations/20261127120000-staff-movement-workflow.cjs`.                                                                                                                                               |
+| Documentation                            | This plan, `STAFF-MOVEMENT-SPEC.md`, `NOTIFICATIONS.md` and `NOTIFICATION-WORKFLOW-MAP.md` in `docs/`.                                                                                                 |
 
 ### Verification on 27 November 2026
 

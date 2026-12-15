@@ -14,7 +14,7 @@ Local issues use the default triage vocabulary. See `docs/agents/triage-labels.m
 
 This repository uses a single-context layout. See `docs/agents/domain.md`.
 
-Follow the imported project instructions and consult the canonical backlog at `docs/PROJECT-TODO.md` before feature development. Reuse approved specifications and handovers; do not create another implementation plan when requirements are already established.
+Reuse approved specifications and handovers; do not create another implementation plan when requirements are already established.
 
 When a proposed requirement contradicts an established and verified business decision, explicitly identify the contradiction, explain the implications, challenge the assumption and obtain clarification before implementing a fundamental workflow change. Do not blindly agree with contradictory requirements.
 

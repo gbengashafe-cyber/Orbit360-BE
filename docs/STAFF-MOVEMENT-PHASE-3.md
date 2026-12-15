@@ -1,11 +1,11 @@
 # Staff Movement portal implementation and acceptance
 
-| Screen | Audience and source |
-| --- | --- |
-| Portal landing | Employee personal initiated and incoming lists; HR accessible requests; assigned queue for eligible reviewers; configuration for eligible managers. Query scoped totals independently of page size. |
-| New request and draft | Eligible employee selects their own voluntary path; scoped HR and HOD paths use current assignments. Choose employee, assignment, dates and justification, compare and confirm before submission. |
-| Request details | Re-fetch the authorized request, render snapshots, permitted actions, current stage and redacted or internal history as returned. Decisions use the displayed revision, structured evidence and required reasons. |
-| Configuration | Company configuration permission and active linked identity. Maintain available master data, headcounts, versioned stages, principal assignments and time-bound delegates via existing configuration endpoints. |
+| Screen                | Audience and source                                                                                                                                                                                               |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Portal landing        | Employee personal initiated and incoming lists; HR accessible requests; assigned queue for eligible reviewers; configuration for eligible managers. Query scoped totals independently of page size.               |
+| New request and draft | Eligible employee selects their own voluntary path; scoped HR and HOD paths use current assignments. Choose employee, assignment, dates and justification, compare and confirm before submission.                 |
+| Request details       | Re-fetch the authorized request, render snapshots, permitted actions, current stage and redacted or internal history as returned. Decisions use the displayed revision, structured evidence and required reasons. |
+| Configuration         | Company configuration permission and active linked identity. Maintain available master data, headcounts, versioned stages, principal assignments and time-bound delegates via existing configuration endpoints.   |
 
 Use shared shell, contextual tabs, responsive form sections and tables, shared statuses and Lagos dates. The request collection handles drafts, filtered lists, detail, patch and revisioned commands. A narrow read-only portal context supplies authoritative intake choices without granting configuration access. Keep input after validation failures; handle stale revisions by reloading and requiring a fresh decision. Show distinct loading, unavailable and empty states. Prevent concurrent clicks. Notification links open an authenticated request detail. Public HR documents lack movement-specific access control, so movement document selection and file access stay disabled.
 
@@ -13,12 +13,12 @@ Acceptance covers the five initiation paths, scoped tabs and options, comparison
 
 ## Implemented routes and API mapping
 
-| Route | Backend |
-| --- | --- |
-| `/staff-movement` | `GET /api/v1/staff-movement/requests/options` returns current scope and selection data. The request list supports accessible, assigned, initiated, incoming and personal drafts views. Each summary uses its own authorized list total. |
-| `/staff-movement/new` | Create a draft with POST on the collection. The four-step form preserves state between steps and saves through the normal draft endpoint. Submit from the saved revision with any required initiating HOD evidence. |
-| `/staff-movement/:id` | GET details, PATCH form and POST revisioned actions. Assignment snapshots and review evidence follow the detail response. Unavailable or revoked access produces an error. |
-| Configuration tab | Existing configuration routes provide category updates for platform administrators, company reference data, position headcount checks, dated assignments, delegations and version publication or retirement. A separately assigned independent HR reviewer is a request action. |
+| Route                 | Backend                                                                                                                                                                                                                                                                         |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/staff-movement`     | `GET /api/v1/staff-movement/requests/options` returns current scope and selection data. The request list supports accessible, assigned, initiated, incoming and personal drafts views. Each summary uses its own authorized list total.                                         |
+| `/staff-movement/new` | Create a draft with POST on the collection. The four-step form preserves state between steps and saves through the normal draft endpoint. Submit from the saved revision with any required initiating HOD evidence.                                                             |
+| `/staff-movement/:id` | GET details, PATCH form and POST revisioned actions. Assignment snapshots and review evidence follow the detail response. Unavailable or revoked access produces an error.                                                                                                      |
+| Configuration tab     | Existing configuration routes provide category updates for platform administrators, company reference data, position headcount checks, dated assignments, delegations and version publication or retirement. A separately assigned independent HR reviewer is a request action. |
 
 ### Supporting documents
 
@@ -45,7 +45,6 @@ Headless Chrome exercised the production bundle at 1280px and 390px with isolate
 
 ```text
  M docs/NOTIFICATION-WORKFLOW-MAP.md
- M docs/PROJECT-TODO.md
  M docs/STAFF-MOVEMENT-SPEC.md
  M src/features/staff-movement/__tests__/staff-movement.workflow.test.ts
  M src/features/staff-movement/staff-movement.requests.ts
@@ -100,14 +99,14 @@ Lookup verification through the authenticated portal-options service returned al
 
 Each result below is recorded separately. The full backend suite (`npm test`) and full frontend build were not re-run in this pass.
 
-| Check | Result |
-| --- | --- |
-| Backend focused tests (`staff-movement.workflow.test.ts`, real MySQL) | 7 of 7 passed. Covers a draft saved without a published workflow, reopening and editing it with the saved step, submission blocked when none is published, blocked with two conflicting published workflows, and the workflow version frozen at a valid submission. |
-| Backend TypeScript (`npx.cmd tsc --noEmit`) | No errors. |
-| Frontend unit tests (`node --test src/pages/staff-movement/contract.test.js`) | 6 of 6 passed. |
-| Frontend ESLint (`src/pages/staff-movement`, `Stepper.jsx`) | No errors or warnings. |
-| Live browser test | Passed. See below. |
-| Product-owner acceptance | Pending. |
+| Check                                                                         | Result                                                                                                                                                                                                                                                              |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend focused tests (`staff-movement.workflow.test.ts`, real MySQL)         | 7 of 7 passed. Covers a draft saved without a published workflow, reopening and editing it with the saved step, submission blocked when none is published, blocked with two conflicting published workflows, and the workflow version frozen at a valid submission. |
+| Backend TypeScript (`npx.cmd tsc --noEmit`)                                   | No errors.                                                                                                                                                                                                                                                          |
+| Frontend unit tests (`node --test src/pages/staff-movement/contract.test.js`) | 6 of 6 passed.                                                                                                                                                                                                                                                      |
+| Frontend ESLint (`src/pages/staff-movement`, `Stepper.jsx`)                   | No errors or warnings.                                                                                                                                                                                                                                              |
+| Live browser test                                                             | Passed. See below.                                                                                                                                                                                                                                                  |
+| Product-owner acceptance                                                      | Pending.                                                                                                                                                                                                                                                            |
 
 The live run used headless Chrome against the local backend (port 3000) and Vite frontend (port 5173). From Orbit360-BE in PowerShell, set `$env:SM_LIVE_BROWSER='1'` and point `$env:BROWSER_BIN` at a Chrome executable. Then run `node -r ts-node/register/transpile-only --test --test-force-exit --test-name-pattern="live portal" src/features/staff-movement/__tests__/staff-movement.workflow.test.ts`. The test creates isolated companies and accounts, then deletes them. It signs in through the visible login page and passed in 103 seconds:
 
@@ -140,7 +139,6 @@ Still pending: manual configuration of the real local companies (steps above) an
  M AGENTS.md
  M CLAUDE.md
  M docs/NOTIFICATION-WORKFLOW-MAP.md
- M docs/PROJECT-TODO.md
  M docs/STAFF-MOVEMENT-SPEC.md
  M package.json
  M src/features/staff-movement/__tests__/staff-movement.workflow.test.ts

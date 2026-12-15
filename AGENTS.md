@@ -2,8 +2,7 @@
 
 ## Rules of Engagement
 
-- **Zero Assumptions:** Make absolutely zero assumptions about the codebase, architectural intent, or user preferences.
-- **Ask First:** If a requirement is ambiguous, data is missing, or multiple implementation paths exist, you must halt and ask for clarification before writing or modifying code.
+- **Investigate First:** Inspect the codebase and available evidence to resolve factual questions. Ask for decisions when requirements remain materially ambiguous.
 - **Verify Execution:** Always run the test suite and lint checks locally before declaring a task complete.
 
 ## Project Stack & Architecture
@@ -13,14 +12,14 @@
 - **Data Flow:** Request → Middleware → Route → Controller → Service/validation → Repository/Model → JSON Response.
 - **Boundaries:**
   - Routes and Controllers must be thin and free of business logic.
-  - **Dependency Injection:** Inject all dependencies explicitly via class constructors. Never hardcode or globally instantiate services, repositories, or HTTP clients inside modules.
+  - **Dependency Injection:** Use explicit dependencies at seams where they improve testability and maintainability; follow established project patterns.
   - Never pass Express `req` or `res` objects into services.
   - Encapsulate outbound HTTP calls in `src/clients/`; do not scatter them in controllers.
   - Keep services testable without booting the HTTP server.
 
 ## Code Style & Node.js Conventions
 
-- **Programming Paradigm:** Prefer Object-Oriented Programming (OOP) patterns as much as possible. Organize application logic using strongly-typed classes, explicit interfaces, encapsulation, and formal domain models over loose procedural functions.
+- **Programming Paradigm:** Choose classes or functions to suit the domain and keep interfaces clear and cohesive.
 - **Minimal Exports:** Only export code (classes, interfaces, functions, constants) that is explicitly used in another file. Keep internal helper functions, local utilities, and private sub-components strictly unexported to minimize public module surface area.
 - **Syntax:** Use `const` by default (`let` only if reassigned); never use `var`.
 - **Async:** Use `async`/`await` with explicit promise rejection handling; avoid sync blocking APIs.
