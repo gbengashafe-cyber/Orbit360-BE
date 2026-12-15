@@ -1,11 +1,23 @@
 # Shared HR Organizational Authorization Architecture
 
-**Status:** Approved architecture decisions D1 and D3-D10; D2 (tenant/group boundary) remains pending lead-developer confirmation. No implementation is authorized by this document.
+**Status:** Implementation paused pending lead-developer coordination. Approved architecture decisions D1 and D3-D10 remain recorded; D2 (tenant/group boundary) and dedicated database isolation remain unresolved. No implementation is authorized by this document.
 **Prepared:** 7 December 2026
 **Verified against integrated working tree:** 12 December 2026
-**Owner:** Amelia
+**Implementation ownership:** The lead developer intends to implement the shared mechanism and introduce user/employee organizational scope fields. Amelia must not resume the preserved review implementation until ownership and architecture coordination is complete.
 **Consumers in the initial implementation:** Staff Movement and HR Analytics
 **Future consumer:** Disciplinary Action; other HR modules require separately owned adoption work.
+
+## Preservation and restoration checkpoint
+
+On 15 December 2026, the paused work was preserved in both repositories on `review/shared-hr-authorization`:
+
+- backend review checkpoint: `0953f3e`;
+- frontend review checkpoint: `1954314`; and
+- classification: incomplete, unapproved and not live-browser verified.
+
+These commits are review checkpoints only and must not be described as a completed shared-authorization implementation. The guarded restoration of the local `orbit360_dev` database completed successfully after preservation. The review migration was rolled back with its residual index and permission-catalog entry explicitly removed, unrelated migration history and existing data were preserved, and compatibility with backend development checkpoint `53c8f70` was confirmed.
+
+The existing verified `users.employee_id` relationship remains the authoritative employee identity and must not be replaced with an email fallback. Client infrastructure will be customer-provided, but that does not yet confirm dedicated database isolation; D2 therefore remains open and unrestricted all-SBU interpretation must continue to fail closed. Engineering governance is Amelia's next workstream and has not started.
 
 ## 1. Objective and approved direction
 

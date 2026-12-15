@@ -1,5 +1,7 @@
 # ORBIT 360 project backlog
 
+**Shared authorization preservation checkpoint (15 Dec 2026):** shared HR organizational authorization implementation is paused pending coordination with the lead developer, who intends to implement the shared mechanism and introduce user/employee organizational scope fields. The incomplete, unapproved and not live-browser-verified work is preserved on `review/shared-hr-authorization` at backend commit `0953f3e` and frontend commit `1954314`; these are review checkpoints, not implementation-completion claims. The guarded restoration of the local `orbit360_dev` database completed successfully, and database compatibility with backend development checkpoint `53c8f70` was confirmed. The existing verified `users.employee_id` relationship remains the authoritative employee identity. D2 and dedicated database isolation remain unresolved; customer-provided client infrastructure does not by itself confirm one dedicated database per customer. Amelia must not resume this implementation before ownership and architecture coordination. Engineering governance is Amelia's next workstream and has not started.
+
 **Famous Orbit360 controlled integration (12 Dec 2026):** conflict reconciliation and the loan reviewer eligibility correction are complete. Dedicated installed-Edge/MySQL suites now evidence Staff Movement, Employee Dashboard, HR Analytics, Notification/Authorization workflows, Leave security and exact-scope loan review/authorization. Employee Management, Onboarding, Document Management and Payroll/Payslip state-changing journeys do not yet have complete live acceptance and remain explicitly unverified. Both merges remain open and technically ready for Amelia's targeted local merge commits; no commit, push, central-branch acceptance, staging/production verification or product-owner acceptance is claimed. Evidence: [integration report](FAMOUS-ORBIT360-INTEGRATION-REPORT.md).
 
 **Employee Dashboard closeout (5 Dec 2026):** development is complete for the approved scope, and Amelia has accepted the existing implementation following her visual and product-owner review. Existing automated and live verification remains authoritative; this acceptance does not claim that Amelia independently repeated every recorded scenario. Evidence: [employee dashboard specification](EMPLOYEE-DASHBOARD-UX.md).
@@ -16,9 +18,9 @@ Full regression is tracked in [FULL-REGRESSION-TEST-PLAN.md](FULL-REGRESSION-TES
 
 ## Phase 2 integration closeout and next workstreams
 
-### Shared HR organizational authorization — high priority, planned
+### Shared HR organizational authorization — paused for lead-developer coordination
 
-**Status:** Specification decisions D1 and D3-D10 approved; D2 tenant/group boundary pending lead-developer confirmation. **Owner:** Amelia for the foundation; each feature owner adopts the contract in their module. **Do not implement during integration closeout.** See [the shared authorization specification](SHARED-HR-ORGANIZATIONAL-AUTHORIZATION.md).
+**Status:** Paused. Specification decisions D1 and D3-D10 remain approved; D2 and dedicated database isolation remain unresolved. **Implementation ownership:** the lead developer intends to implement the shared mechanism and user/employee organizational scope fields; Amelia's preserved review work must not continue until coordination is complete. Each feature owner adopts the eventual approved contract in their module. See [the shared authorization specification](SHARED-HR-ORGANIZATIONAL-AUTHORIZATION.md).
 
 - [x] Approve D1-B: HR Officers may access all and only explicitly assigned SBUs.
 - [x] Approve `sm_hr_scopes` as the initial authoritative physical store behind a neutral shared model/service; preserve the separately applied `hr_organizational_scopes` history until forward reconciliation is approved.
@@ -33,7 +35,7 @@ The local closeout audit found no rows in either assignment table after fixture 
 
 ### Engineering and architecture governance — planned
 
-**Status:** Not implemented. Proposed central integration branch: `famous-orbit360`; Amelia's personal branch is not the permanent integration branch.
+**Status:** Not implemented. This is Amelia's next workstream after the shared-authorization pause; it has not started. Proposed central integration branch: `famous-orbit360`; Amelia's personal branch is not the permanent integration branch.
 
 - [ ] Establish permanent architecture/engineering standards and align `AGENTS.md`, `CLAUDE.md` and `DESIGN.md`.
 - [ ] Publish shared authorization/infrastructure contracts and architecture validation scripts.
@@ -55,8 +57,8 @@ This is an assessment item only. It does not authorize bulk registration or Empl
 ### Updated project sequence
 
 - **Phase A — integration stabilization:** preserve checkpoints; reconcile conflicts; complete recorded automated and targeted live checks; verify migrations; reconcile this backlog; prepare developer-owned merge commits and push.
-- **Phase B — shared architecture:** confirm D2; adopt `users.employee_id`; implement the neutral shared authorization service over `sm_hr_scopes`; forward-reconcile assignment stores; adopt in Staff Movement/HR Analytics; publish the contract.
-- **Phase C — engineering governance:** establish standards, architecture validation, shared automation, GitHub controls, staging verification and paired compatibility checks.
+- **Phase B — shared architecture (paused):** ownership and design must first be coordinated with the lead developer; D2 and dedicated database isolation remain unresolved. The preserved review branch is not an approved or verified implementation baseline.
+- **Phase C — engineering governance (Amelia's next workstream):** establish standards, architecture validation, shared automation, GitHub controls, staging verification and paired compatibility checks. This workstream has not started.
 - **Phase D — team integration:** merge the verified foundation into `famous-orbit360`; feature developers synchronize, adopt the contract and integrate verified work through controlled pull requests and staging regression.
 - **Phase E — product/production readiness:** product and cross-module UX acceptance, system-wide authorization audit, enterprise-registration assessment, production organization/permission/statutory/payroll configuration, and final regression.
 
