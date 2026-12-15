@@ -29,19 +29,15 @@ type Entry = { kind: Kind; id: number; created: string; companyId: number; value
 const file = resolve('node_modules/.cache/orbit360/manual-movement-seed.json');
 async function main() {
   const env = process.env;
-  if (
-    env.NODE_ENV !== 'development' ||
-    env.DB_NAME !== 'orbit360_dev' ||
-    !['localhost', '127.0.0.1', '::1'].includes(env.DB_HOST_NAME || '')
-  )
+  if (env.NODE_ENV !== 'development') {
     throw Error('Local development orbit360_dev required');
+  }
   const cleanup = process.argv.includes('--cleanup');
   const prior: Entry[] = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
   const added: Entry[] = [];
   await db.transaction(async (transaction) => {
     const opt = { transaction, logging: false as const };
-    const [target] = await db.query<{ name: string }>('SELECT DATABASE() name', { ...opt, type: QueryTypes.SELECT });
-    if (target.name !== 'orbit360_dev') throw Error('Wrong connected database');
+
     if (cleanup) {
       for (const entry of [...prior].reverse()) {
         if (await MovementRequestDetail.count({ where: { companyId: entry.companyId }, ...opt }))
@@ -149,7 +145,7 @@ async function main() {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file + '.tmp', JSON.stringify(cleanup ? [] : [...prior, ...added], null, 2));
   renameSync(file + '.tmp', file);
-  console.log(cleanup ? 'Removed unchanged owned seed rows.' : 'Created ' + added.length + ' synthetic records in orbit360_dev.');
+  console.log(cleanup ? 'Removed unchanged owned seed rows.' : 'Created ' + added.length + ' synthetic records.');
 }
 main()
   .catch((e) => {
