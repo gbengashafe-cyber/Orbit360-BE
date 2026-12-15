@@ -1,6 +1,6 @@
 # ORBIT 360 project backlog
 
-**Shared authorization preservation checkpoint (15 Dec 2026):** shared HR organizational authorization implementation is paused pending coordination with the lead developer, who intends to implement the shared mechanism and introduce user/employee organizational scope fields. The incomplete, unapproved and not live-browser-verified work is preserved on `review/shared-hr-authorization` at backend commit `0953f3e` and frontend commit `1954314`; these are review checkpoints, not implementation-completion claims. The guarded restoration of the local `orbit360_dev` database completed successfully, and database compatibility with backend development checkpoint `53c8f70` was confirmed. The existing verified `users.employee_id` relationship remains the authoritative employee identity. D2 and dedicated database isolation remain unresolved; customer-provided client infrastructure does not by itself confirm one dedicated database per customer. Amelia must not resume this implementation before ownership and architecture coordination. Engineering governance is Amelia's next workstream and has not started.
+**Shared authorization preservation checkpoint (15 Dec 2026):** shared HR organizational authorization implementation is paused pending coordination with the lead developer, who intends to implement the shared mechanism and introduce user/employee organizational scope fields. The incomplete, unapproved and not live-browser-verified work is preserved on `review/shared-hr-authorization` at backend commit `0953f3e` and frontend commit `1954314`; these are review checkpoints, not implementation-completion claims. The guarded restoration of the local `orbit360_dev` database completed successfully, and database compatibility with backend development checkpoint `53c8f70` was confirmed. The existing verified `users.employee_id` relationship remains the authoritative employee identity. D2 and dedicated database isolation remain unresolved; customer-provided client infrastructure does not by itself confirm one dedicated database per customer. Amelia must not resume this implementation before ownership and architecture coordination. Engineering governance is now active: G1 is the documentation-only foundation, while G2 and later stages remain unstarted.
 
 **Famous Orbit360 controlled integration (12 Dec 2026):** conflict reconciliation and the loan reviewer eligibility correction are complete. Dedicated installed-Edge/MySQL suites now evidence Staff Movement, Employee Dashboard, HR Analytics, Notification/Authorization workflows, Leave security and exact-scope loan review/authorization. Employee Management, Onboarding, Document Management and Payroll/Payslip state-changing journeys do not yet have complete live acceptance and remain explicitly unverified. Both merges remain open and technically ready for Amelia's targeted local merge commits; no commit, push, central-branch acceptance, staging/production verification or product-owner acceptance is claimed. Evidence: [integration report](FAMOUS-ORBIT360-INTEGRATION-REPORT.md).
 
@@ -15,6 +15,46 @@ Canonical backlog for both repositories. Evidence is a source-code/documentation
 Statuses: **Completed**, **Partially implemented**, **Pending**, **Blocked**, **Requires product decision**, **Requires verification**. Priorities below are proposed sequencing, not approved scope. Product decisions and permissions remain unchanged.
 
 Full regression is tracked in [FULL-REGRESSION-TEST-PLAN.md](FULL-REGRESSION-TEST-PLAN.md); execution is incomplete. The confirmed Leave cancellation IDOR and related Leave read scoping gap were remediated and focused-live-verified on 4 Dec 2026; see the [security record](LEAVE-MANAGEMENT-SECURITY-REMEDIATION.md).
+
+## Coordinated active roadmap
+
+The three workstreams below run in coordination. Sequence indicates current priority, not permission to bypass ownership, product decisions, security gates or verification.
+
+### A. Engineering Governance
+
+- [x] **G0 — Preserve shared authorization and restore baseline:** preserve the incomplete review checkpoints, return both repositories to `amelia/phase-2`, restore local database compatibility with backend checkpoint `53c8f70`, and record revised ownership.
+- [x] **G1 — Engineering foundation and agent instructions:** establish [architecture](ARCHITECTURE.md), [engineering standards](ENGINEERING-STANDARDS.md), [integration strategy](INTEGRATION-STRATEGY.md) and [regression policy](REGRESSION-TEST-PLAN.md); align `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` in both repositories. Documentation only; no application or enforcement change.
+- [ ] **G2 — Automated architecture, security, migration and regression checks:** implement approved local enforcement and repeatable evidence tooling from the G1 automation candidates. Do not encode unresolved product or infrastructure decisions.
+- [ ] **G3 — GitHub Actions and CI:** run the approved G2 checks in paired-repository CI with explicit baselines and secret-safe configuration.
+- [ ] **G4 — Pull requests, CODEOWNERS and branch protection:** obtain repository-owner approval, establish ownership/review policy and protect the approved integration/release branches.
+- [ ] **G5 — Staging and release verification:** verify environment configuration, migrations, permissions/grants, database isolation, security regression, observability, backup/restore and release authority.
+
+### B. Product Design and UX
+
+`Orbit360-FE/DESIGN.md` remains the authoritative design-system reference. Design-system completion does not mean product UX work is complete.
+
+- [ ] **UX1 — HR Analytics product acceptance:** complete Amelia's review of the development-verified dashboard without adopting the paused shared-authorization review implementation.
+- [ ] **UX2 — Comprehensive application-wide UI/UX audit:** cover navigation, information architecture, visual hierarchy, forms, tables, dashboards, interaction patterns, feedback states, accessibility, responsiveness, microcopy and perceived performance.
+- [ ] **UX3 — Design-system refinement and component completeness:** address approved reusable gaps centrally while preserving `DESIGN.md` authority.
+- [ ] **UX4 — Workflow usability, forms, approvals and employee self-service improvements:** prioritize verified issues and approved improvements; do not silently change accepted workflows.
+- [ ] **UX5 — Responsive design and accessibility:** complete role-aware keyboard, focus, semantic, narrow-width and assistive-technology review.
+- [ ] **UX6 — Enterprise employee registration assessment:** assess bulk registration, progressive onboarding, secure account activation and payroll configuration; this does not authorize implementation.
+- [ ] **UX7 — Product and design review of other developers' modules:** coordinate with module owners; review does not transfer implementation ownership.
+- [ ] **UX8 — Final product-wide experience acceptance:** conclude after integration, staging and outstanding workflow evidence are complete.
+
+### C. Functional Verification and Integration
+
+- [ ] Retain and execute the outstanding cases in [FULL-REGRESSION-TEST-PLAN.md](FULL-REGRESSION-TEST-PLAN.md) under the evidence rules in [REGRESSION-TEST-PLAN.md](REGRESSION-TEST-PLAN.md).
+- [ ] Preserve the Performance/Appraisal authentication and record-level authorization blocker under Gbenga's ownership.
+- [ ] Complete owned live state-changing verification for Employee Management, Onboarding, Document Management and Payroll/Payslips.
+- [ ] Verify non-local migrations, role grants, permissions, organizational assignments and environment configuration.
+- [ ] Resume shared HR organizational-authorization adoption only after lead-developer coordination, D2/isolation decisions and an approved contract; do not adopt the preserved review branch.
+- [ ] Integrate Recruitment, User Management and Gbenga-owned modules only from published, owner-verified checkpoints with approved security/workflow contracts.
+- [ ] Preserve completed feature statuses and product acceptance; do not reopen them without an identified defect, dependency or approved improvement.
+
+### Flexible execution sequence
+
+Current sequence: **G1 -> UX1 -> G2 -> UX2 -> G3 -> prioritized UX3-UX5 -> G4 -> UX6**. Coordinate UX7 and functional regression with developer availability and architectural dependencies. Conclude with G5, UX8 and full system acceptance. This is a flexible priority order, not a rigid dependency chain or authorization to start the next item automatically.
 
 ## Phase 2 integration closeout and next workstreams
 
@@ -33,13 +73,13 @@ Full regression is tracked in [FULL-REGRESSION-TEST-PLAN.md](FULL-REGRESSION-TES
 
 The local closeout audit found no rows in either assignment table after fixture cleanup and therefore no local conflict or all-SBU grant to reconcile. Non-local state remains unknown. The loan-specific integration gap is corrected at the current D1-A checkpoint: review/authorization recipients and Authorization Center queues now compose feature permission, account/employment eligibility, workflow stage, maker/checker and exact existing `hr_organizational_scopes` coverage. This does not implement D1-B, reconcile the two stores or authorize the planned shared service.
 
-### Engineering and architecture governance — planned
+### Engineering and architecture governance — G1 complete; G2-G5 planned
 
-**Status:** Not implemented. This is Amelia's next workstream after the shared-authorization pause; it has not started. Proposed central integration branch: `famous-orbit360`; Amelia's personal branch is not the permanent integration branch.
+**Status:** G1 documentation foundation completed on 15 Dec 2026; no enforcement, CI or repository governance was implemented. G2 is the next engineering-governance stage after UX1. Proposed central integration branch: `famous-orbit360`; Amelia's personal branch is not the permanent integration branch and the permanent policy remains unapproved.
 
-- [ ] Establish permanent architecture/engineering standards and align `AGENTS.md`, `CLAUDE.md` and `DESIGN.md`.
-- [ ] Publish shared authorization/infrastructure contracts and architecture validation scripts.
-- [ ] Add automated security/regression coverage, GitHub Actions, branch protection, CODEOWNERS and pull-request standards with repository-owner authorization.
+- [x] Establish permanent architecture/engineering documentation and align `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` in both repositories while preserving frontend `DESIGN.md` authority.
+- [ ] Publish the lead-developer-approved shared authorization/infrastructure contracts and add architecture validation scripts in G2; G1 does not publish the paused review implementation.
+- [ ] Add automated security/regression coverage in G2, GitHub Actions in G3, and branch protection/CODEOWNERS/pull-request standards in G4 with repository-owner authorization.
 - [ ] Enforce changed-source backend lint against a verified baseline and paired frontend/backend compatibility checks.
 - [ ] Establish shared regression coverage, staging configuration/deployment verification and developer synchronization/adoption.
 
@@ -54,15 +94,15 @@ Current proposed CI baseline: backend automated tests, TypeScript check and buil
 
 This is an assessment item only. It does not authorize bulk registration or Employee Management redesign.
 
-### Updated project sequence
+### Legacy phase mapping
 
-- **Phase A — integration stabilization:** preserve checkpoints; reconcile conflicts; complete recorded automated and targeted live checks; verify migrations; reconcile this backlog; prepare developer-owned merge commits and push.
-- **Phase B — shared architecture (paused):** ownership and design must first be coordinated with the lead developer; D2 and dedicated database isolation remain unresolved. The preserved review branch is not an approved or verified implementation baseline.
-- **Phase C — engineering governance (Amelia's next workstream):** establish standards, architecture validation, shared automation, GitHub controls, staging verification and paired compatibility checks. This workstream has not started.
-- **Phase D — team integration:** merge the verified foundation into `famous-orbit360`; feature developers synchronize, adopt the contract and integrate verified work through controlled pull requests and staging regression.
-- **Phase E — product/production readiness:** product and cross-module UX acceptance, system-wide authorization audit, enterprise-registration assessment, production organization/permission/statutory/payroll configuration, and final regression.
+- **Phase A — integration stabilization:** G0 and the recorded integration closeout establish the preserved baseline; outstanding functional verification remains active.
+- **Phase B — shared architecture:** paused under lead-developer coordination; D2 and dedicated database isolation remain unresolved, and the review branch is not an approved baseline.
+- **Phase C — engineering governance:** represented by G1-G5 above.
+- **Phase D — team integration:** owner-verified checkpoints integrate through the future approved branch/review process.
+- **Phase E — product/production readiness:** represented by UX8, G5 and final system acceptance.
 
-These phases are sequencing proposals, not approval to start work beyond Phase A closeout.
+This mapping preserves earlier references; the coordinated three-workstream roadmap is the current sequencing authority.
 
 ## Stabilization ownership and workstreams
 

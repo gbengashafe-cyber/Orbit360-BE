@@ -17,7 +17,7 @@ On 15 December 2026, the paused work was preserved in both repositories on `revi
 
 These commits are review checkpoints only and must not be described as a completed shared-authorization implementation. The guarded restoration of the local `orbit360_dev` database completed successfully after preservation. The review migration was rolled back with its residual index and permission-catalog entry explicitly removed, unrelated migration history and existing data were preserved, and compatibility with backend development checkpoint `53c8f70` was confirmed.
 
-The existing verified `users.employee_id` relationship remains the authoritative employee identity and must not be replaced with an email fallback. Client infrastructure will be customer-provided, but that does not yet confirm dedicated database isolation; D2 therefore remains open and unrestricted all-SBU interpretation must continue to fail closed. Engineering governance is Amelia's next workstream and has not started.
+The existing verified `users.employee_id` relationship remains the authoritative employee identity and must not be replaced with an email fallback. Client infrastructure will be customer-provided, but that does not yet confirm dedicated database isolation; D2 therefore remains open and unrestricted all-SBU interpretation must continue to fail closed. Amelia's engineering-governance workstream is active at G1; it does not resume or approve this implementation.
 
 ## 1. Objective and approved direction
 
