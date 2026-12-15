@@ -95,7 +95,7 @@ const act = (who: string, r: { id: number; revision: number }, action: string, e
 const status = async (id: number) => (await MovementRequest.findByPk(id))!.get('status');
 
 before(async () => {
-  assert.equal(env.DB_NAME, 'orbit360_dev');
+  assert.equal(env.DB_NAME, 'orbit_core_test');
   assert.ok(['localhost', '127.0.0.1', '::1'].includes(env.DB_HOST_NAME));
   mock.method(NotificationService, 'notify', async (...args: unknown[]) => {
     notified.push(args);

@@ -54,7 +54,8 @@ afterEach(() => {
 after(() => db.close());
 
 describe('leave notification integration', () => {
-  it('notifies the requester after leave submission succeeds', async () => {
+  it('notifies the requester after leave submission succeeds', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-02T10:00:00Z') });
     mockTransaction();
     const employee = { id: 21, email: 'ada@example.com' };
     const created = leaveRecord({ id: 501, createdAt: SUBMITTED_AT });

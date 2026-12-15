@@ -58,13 +58,15 @@ test('decision routes use separate operations and deliver consistent notes', { t
     status: 'PENDING_APPROVAL',
     reviewerDecision: 'APPROVE',
     nextStep: 'ACTIVE',
-    update: async (value) => {
-      events.push({
-        type: value.status === 'PENDING_DISBURSEMENT' ? 'loan-approval' : 'loan-rejection',
-        note: value.approverNote,
-      });
-    },
   });
+  const { Loan } = require('../../src/features/loans/loan.model');
+  Loan.update = async (value) => {
+    events.push({
+      type: value.status === 'PENDING_DISBURSEMENT' ? 'loan-approval' : 'loan-rejection',
+      note: value.approverNote,
+    });
+    return [1];
+  };
   const { AuditLog } = require('../../src/audit-log/audit-log.model');
   AuditLog.create = async () => ({});
   const { PayrollBatch } = require('../../src/features/payroll/payroll-batch.model');
@@ -72,10 +74,11 @@ test('decision routes use separate operations and deliver consistent notes', { t
     createdBy: Number(id) === 2 ? 9 : 1,
     status: 'PENDING_APPROVAL',
     batchId: 'batch',
-    update: async (value) => {
-      events.push({ type: value.status === 'APPROVED' ? 'payroll-approval' : 'payroll-rejection', note: value.approverNote });
-    },
   });
+  PayrollBatch.update = async (value) => {
+    events.push({ type: value.status === 'APPROVED' ? 'payroll-approval' : 'payroll-rejection', note: value.approverNote });
+    return [1];
+  };
   const { Payroll } = require('../../src/features/payroll/payroll.model');
   Payroll.update = async () => [1];
   Payroll.destroy = async () => 1;
@@ -83,9 +86,11 @@ test('decision routes use separate operations and deliver consistent notes', { t
   const { EmployeeRepository } = require('../../src/features/employee/employee.repository');
   EmployeeRepository.readById = async () => ({ supervisorId: 19 });
   TrainingRequestService.getRequestById = async (id) => ({
+    id,
     employeeId: id === '4' ? 19 : 22,
     status: id === '1' ? 'PENDING_SUPERVISOR_APPROVAL' : id === '2' ? 'PENDING_HR_REVIEW' : 'PENDING_HR_APPROVAL',
-    async save() {
+    set(values) {
+      Object.assign(this, values);
       const labels = {
         PENDING_HR_REVIEW: 'supervisor-approval',
         SUPERVISOR_REJECTED: 'supervisor-rejection',
@@ -100,6 +105,8 @@ test('decision routes use separate operations and deliver consistent notes', { t
       });
     },
   });
+  const { TrainingRequest } = require('../../src/features/training/training-request.model');
+  TrainingRequest.update = async () => [1];
   TrainingRequestService.sendApprovalNotifications = async () => {};
   TrainingRequestService.sendRejectionNotifications = async () => {};
   TrainingRequestService.sendFinalApprovalNotification = async () => {};
@@ -115,25 +122,34 @@ test('decision routes use separate operations and deliver consistent notes', { t
     status: 'PENDING_APPROVAL',
     requestedBy: Number(id) === 2 ? 9 : 1,
     employeeId: 22,
-    update: async (value) => {
-      events.push({ type: 'employee-rejection', note: value.reviewerComment });
-    },
   });
+  EmployeeChangeRequest.update = async (value) => {
+    events.push({ type: 'employee-rejection', note: value.reviewerComment });
+    return [1];
+  };
+  const { NotificationService } = require('../../src/features/notifications/notification.service');
+  NotificationService.notifyAfterCommit = () => {};
+  NotificationService.notify = async () => ({});
   EmployeeDraft.findOne = async () => ({ previousStatus: 'ACTIVE' });
   Employee.update = async () => [1];
   db.transaction = async (callback) => callback({});
   const { Exit } = require('../../src/features/exit/exit.model');
   const selfExitId = 'e4e6f991-3200-43a8-88c4-5c0ba4ef8c63';
   Exit.findByPk = async (id) => ({
+    id,
     employeeId: id === selfExitId ? 19 : 22,
     employee: null,
-    update: async (value) => {
-      events.push({
-        type: `exit-${value.status === 'approved' || value.finalApprovalStatus === 'cleared' ? 'approval' : 'rejection'}`,
-        note: value.finalComments ?? value.reviewerComment,
-      });
-    },
+    status: 'submitted',
+    finalApprovalStatus: 'cleared',
+    lastWorkingDate: new Date('2099-01-01T00:00:00Z'),
   });
+  Exit.update = async (value) => {
+    events.push({
+      type: `exit-${value.status === 'approved' || value.finalApprovalStatus === 'cleared' ? 'approval' : 'rejection'}`,
+      note: value.finalComments ?? value.reviewerComment,
+    });
+    return [1];
+  };
   const express = require('express');
   const app = express();
   app.use(express.json());
@@ -170,7 +186,8 @@ test('decision routes use separate operations and deliver consistent notes', { t
     for (const [path, type] of cases) {
       const rejection = await send(`${path}/rejection`, '   ');
       assert.equal(rejection.status, 400, `${type} must reject blank notes`);
-      assert.equal((await send(`${path}/rejection`, '  Please revise  ')).status, 200, `${type} rejection`);
+      const decisionResponse = await send(`${path}/rejection`, '  Please revise  ');
+      assert.equal(decisionResponse.status, 200, `${type} rejection: ${await decisionResponse.text()}`);
       assert.equal(events.at(-1).type, `${type}-rejection`);
       assert.equal(events.at(-1).note, 'Please revise');
       assert.equal((await send(`${path}/approval`, 'Approved note')).status, 200, `${type} approval`);

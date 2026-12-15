@@ -106,7 +106,7 @@ const payrollOf = (who: string) =>
   );
 
 before(async () => {
-  assert.equal(env.DB_NAME, 'orbit360_dev');
+  assert.equal(env.DB_NAME, 'orbit_core_test');
   assert.ok(['localhost', '127.0.0.1', '::1'].includes(env.DB_HOST_NAME));
   mock.method(NotificationService, 'notify', async () => ({ deliveries: [] }));
   org.A = (await Company.create({ name: 'RV3 A ' + tag })).id;
@@ -227,7 +227,7 @@ test('acceptance and decline: designated receiver only, no employee change, decl
   assert.deepEqual(await emp('s1'), before);
   // D17 setup: a pending leave decided by the current supervisor.
   await db.query(
-    "INSERT INTO leaves (employee_id, start_date, end_date, type, status, created_at, updated_at) VALUES (?, ?, ?, 'annual', 'pending', NOW(), NOW())",
+    "INSERT INTO leaves (employee_id, start_date, end_date, type, status, created_at, updated_at) VALUES (?, ?, ?, 'annual', 'PENDING_APPROVAL', NOW(), NOW())",
     {
       replacements: [p.s1.employee, addDays(today, 30), addDays(today, 31)],
     },

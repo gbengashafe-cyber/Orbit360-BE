@@ -39,7 +39,7 @@ it('sends an employee maintenance rejection to the persisted maker after commit'
   mock.method(EmployeeChangeRequest, 'update', async () => [1] as any);
   mock.method(EmployeeDraft, 'findOne', async () => ({ previousStatus: 'ACTIVE' }) as any);
   mock.method(Employee, 'update', async () => [1] as any);
-  await EmployeeService.rejectMaintenance(27, 8, '');
+  await EmployeeService.rejectMaintenance(27, 8, 'Please revise');
   assert.deepEqual(notice.mock.calls[0].arguments, [tx, 'EMPLOYEE_MANAGEMENT_REJECTED', { recordId: 27, userId: 6 }]);
 });
 
@@ -69,7 +69,7 @@ it('notifies the override requester when another user approves', async () => {
 
 it('addresses a job posting decision to the persisted creator', async () => {
   const notice = captureDelivery();
-  const posting = JobPosting.build({ id: 27, status: 'pending_approval', created_by: 6 } as any);
+  const posting = JobPosting.build({ id: 27, status: 'PENDING_APPROVAL', created_by: 6 } as any);
   mock.method(JobPosting, 'findByPk', async () => posting);
   mock.method(JobPosting, 'update', async () => [1] as any);
   await JobPostingController.approve(request, response, next);

@@ -1,7 +1,7 @@
 /**
  * Shared helpers for the notification tests.
  *
- * These are integration tests against the local development database configured in `.env`
+ * These are integration tests against the dedicated database configured for the test process
  * (they need the `notifications` table from migration 20261124120000-create-notifications.cjs).
  * They never touch other tables' data: they only read users/employees, and they delete only the
  * notification rows they created themselves (tracked by id).

@@ -6,6 +6,7 @@ import { NotificationService } from '../../notifications/notification.service';
 import { JobRolePermissions } from '../../permissions/permission.model';
 import { MovementHrScope } from '../../staff-movement/staff-movement.models';
 import { User } from '../../users/user.model';
+import { Employee } from '../employee.model';
 import { scheduleEmployeeSbuReassignmentNotification } from '../employee-sbu.notifications';
 
 afterEach(() => mock.restoreAll());
@@ -27,10 +28,11 @@ it('schedules one post-commit SBU reassignment notice per distinct scoped HR rec
     'findAll',
     async () =>
       [
-        { id: 10, jobRoleId: 100 },
-        { id: 11, jobRoleId: 101 },
+        { id: 10, employeeId: 20 },
+        { id: 11, employeeId: 21 },
       ] as any,
   );
+  mock.method(Employee, 'findByPk', async (id: number) => ({ jobRoleId: id === 20 ? 100 : 101 }) as any);
   mock.method(JobRolePermissions, 'findOne', async () => ({ id: 1 }) as any);
   mock.method(Company, 'findByPk', async (id: number) => ({ name: id === 1 ? 'SBU A' : 'SBU B' }) as any);
   mock.method(Department, 'findByPk', async (id: number) => ({ name: id === 21 ? 'Old Department' : 'New Department' }) as any);

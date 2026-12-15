@@ -2,6 +2,18 @@
 
 Status: in progress. A build or mocked test does not establish an end-to-end pass. Each row is a test case; record evidence, defects and retests as testing progresses. Untested cases are Not Run; Blocked requires a specific obstacle. Use local isolated records and retain existing data. Avoid external email and destructive actions.
 
+## Database-backed automated tests
+
+Use a dedicated, disposable local MySQL database named `orbit_core_test`, separate from the application database. The Staff Movement tests that create fixture data and exercise migrations require this exact database name and a local host. Apply the required schema migrations and provide the reference data and test accounts required by the relevant suites before running them. Some notification tests require existing matching user and employee records without notifications.
+
+Configure `.env.test` using `.env.test.example`, with test-only credentials and `DB_NAME=orbit_core_test`. The TypeScript suites load configuration from the process environment, so load that file explicitly before starting the suite, for example with Node 22 or later:
+
+```bash
+NODE_ENV=development node --env-file=.env.test "$(command -v npm)" test
+```
+
+The integration tests in `tests/integration/` are separate from `npm test`; the shared database helper reads `.env.test` directly and rejects database names that do not end in `_test` or match the application database. Some suites create and remove their own rows or temporary tables. Run them only against disposable test data, and prevent external email delivery in the test environment. Historical checkpoints below describe the databases actually used at the time.
+
 **Revision 5 checkpoint (1 Dec 2026):** full backend regression passed 213/213 tests (26 suites) against local MySQL; backend TypeScript, frontend production build, 7 relevant frontend tests, focused changed-file lint, both whitespace checks and live A–H passed. Full frontend lint remains exactly the Revision 4 baseline at 123 errors/22 warnings. This checkpoint does not mark unrelated rows below as exercised or begin Revision 6.
 
 **Revision 6 checkpoint (2 Dec 2026):** full backend regression passed 214/214 tests (26 suites); backend TypeScript, 11 relevant frontend tests, production build, frontend focused changed-file lint, Swagger YAML parse and both whitespace checks passed. Backend focused lint reports only four documented pre-existing findings in the touched files (three Staff Movement complexity findings and one synthetic test-password finding); no unrelated cleanup was performed. Targeted isolated-Edge acceptance passed HR/supervisor/employee navigation, direct authorization modals and cancellation, actor timeline/audit, same-day completion persistence and employee notification, future-date guidance and mobile navigation. Revision 5 evidence remains authoritative for unaffected A–H behavior. Full frontend lint was not repeated because its unrelated 123-error/22-warning baseline was unchanged. Final product-owner acceptance remains pending; see [Revision 6](STAFF-MOVEMENT-REVISION-6.md).

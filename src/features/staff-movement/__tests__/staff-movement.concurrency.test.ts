@@ -22,7 +22,7 @@ const request = (db: Connection, employee: number, status = 'DRAFT') =>
   );
 
 before(async () => {
-  assert.equal(env.DB_NAME, 'orbit360_dev');
+  assert.equal(env.DB_NAME, 'orbit_core_test');
   assert.ok(['localhost', '127.0.0.1', '::1'].includes(env.DB_HOST_NAME));
   for (let i = 0; i < 3; i++)
     connections.push(

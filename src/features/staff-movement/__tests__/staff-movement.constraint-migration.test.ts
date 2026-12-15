@@ -17,7 +17,7 @@ for (const state of [
   'duplicate-data',
 ]) {
   test('active-slot migration on MySQL: ' + state, async () => {
-    assert.equal(db.config.database, 'orbit360_dev');
+    assert.equal(db.config.database, 'orbit_core_test');
     assert.ok(['localhost', '127.0.0.1', '::1'].includes(String(db.config.host)));
     const table = 'test_sm_' + randomUUID().replace(/-/g, '');
     const sql = (statement: string) => db.query(statement.replace(/FIXTURE/g, table));
