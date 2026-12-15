@@ -2,6 +2,9 @@
 
 ## Language
 
+**Pending authorization**:
+A request awaiting a decision that the current user is eligible to approve or reject.
+
 **Resignation**:
 An employee-initiated departure from the organization.
 
