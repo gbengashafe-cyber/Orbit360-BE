@@ -30,8 +30,9 @@ function serializeError(err: any) {
     ...err,
   };
 }
+
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-const globalErrorHandler: ErrorRequestHandler = (err, req: Request, res: Response, next: NextFunction): Response => {
+const globalErrorHandler: ErrorRequestHandler = (err, req: Request, res: Response, _next: NextFunction): Response => {
   if (['development', 'test'].includes(env.NODE_ENV)) {
     console.error('\n\n');
     console.error('==================================================');
