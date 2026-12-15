@@ -76,7 +76,11 @@ export class UserRepository implements IUserRepository {
   };
 
   readonly readByEmployeeId = (employeeId: number, transaction?: Transaction) => {
-    return this.userModel.findOne({ where: { employeeId }, transaction });
+    return this.userModel.findOne({
+      where: { employeeId },
+      transaction,
+      ...(transaction ? { lock: transaction.LOCK.UPDATE } : {}),
+    });
   };
 
   readonly update = async (

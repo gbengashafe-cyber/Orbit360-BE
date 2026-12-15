@@ -127,11 +127,6 @@ export class EmployeeService {
 
       if (shouldUpdateExitDate) {
         payload = { ...payload, exitDate: new Date() };
-        // Revoke user access
-        const employeeUserRecord = await userRepository.readByEmployeeId(employeeId, t);
-        if (employeeUserRecord) {
-          await employeeUserRecord.update({ status: 'INACTIVE' }, { transaction: t });
-        }
       }
 
       const request = await EmployeeChangeRequest.create(
@@ -296,6 +291,8 @@ export class EmployeeService {
 
       const employeeUserRecord = await userRepository.readByEmployeeId(request.employeeId, t);
       if (request.actionType === 'UPDATE' && employeeUserRecord) {
+        const deactivatingForExit =
+          draft.status === 'EXITED' && draft.previousStatus !== 'EXITED' && employeeUserRecord.status !== 'INACTIVE';
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { id, status, requestId, previousStatus, ...userFieldsToUpdate } = draft.get({ plain: true });
 
@@ -305,9 +302,22 @@ export class EmployeeService {
             firstName: userFieldsToUpdate.firstName,
             email: userFieldsToUpdate.email,
             lastName: userFieldsToUpdate.lastName,
+            ...(deactivatingForExit ? { status: 'INACTIVE', accessVersion: employeeUserRecord.accessVersion + 1 } : {}),
           },
           { transaction: t },
         );
+        if (deactivatingForExit) {
+          await AuditLog.create(
+            {
+              userId: checkerId,
+              action: 'UPDATE',
+              entity: 'user',
+              entityId: String(employeeUserRecord.id),
+              description: 'Account deactivated after employee exit status approval',
+            },
+            { transaction: t },
+          );
+        }
       }
 
       if (request.actionType === 'CREATE' && employee?.shouldCreateUser) {

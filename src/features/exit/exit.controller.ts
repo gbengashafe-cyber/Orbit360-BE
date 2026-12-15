@@ -43,7 +43,16 @@ export class ExitController {
     try {
       const exitData = {
         ...req.body,
-        status: req.body.status || 'submitted',
+        status: 'submitted' as const,
+        finalApprovalStatus: 'pending' as const,
+        finalApprovalDate: null,
+        finalApprovalBy: null,
+        finalComments: null,
+        accountDeactivationDueAt: null,
+        accountDeactivatedAt: null,
+        reviewerId: null,
+        reviewerDate: null,
+        reviewerComment: null,
       };
 
       const exit = await Exit.create(exitData);
@@ -191,11 +200,16 @@ export class ExitController {
         'finalApprovalStatus',
         'finalApprovalDate',
         'finalApprovalBy',
+        'accountDeactivationDueAt',
+        'accountDeactivatedAt',
       ];
       const changesDecision = ['approved', 'rejected'].includes(String(req.body.status || '').toLowerCase());
       const changesReviewFields = protectedFields.some((field) => Object.prototype.hasOwnProperty.call(req.body, field));
       if (changesDecision || changesReviewFields)
         throw ApiError.badRequest('Use the review or approval endpoints to record a decision');
+      if (exit.finalApprovalStatus === 'approved' && ('lastWorkingDate' in req.body || 'employeeId' in req.body)) {
+        throw ApiError.badRequest('An approved exit date or employee cannot be changed directly');
+      }
       const previousStatus = exit.status;
       const previousFinalApprovalStatus = exit.finalApprovalStatus;
       await exit.update(req.body);

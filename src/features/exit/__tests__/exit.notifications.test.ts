@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { emailService } from '../../../utils/email.service';
+import { db } from '../../../db';
 import { User } from '../../users/user.model';
 import { NotificationService } from '../../notifications/notification.service';
 import { Exit } from '../exit.model';
@@ -50,12 +51,20 @@ describe('Exit Management notification integration', () => {
   it('notifies the employee named on a newly submitted exit request', async () => {
     const exit = exitRow();
     const notify = mock.method(NotificationService, 'notify', async () => ({ status: 'delivered' }) as any);
-    mock.method(Exit, 'create', async () => exit);
+    mock.method(Exit, 'create', async (values: any) => {
+      assert.equal(values.status, 'submitted');
+      assert.equal(values.finalApprovalStatus, 'pending');
+      assert.equal(values.finalApprovalBy, null);
+      return exit;
+    });
     mock.method(User, 'findAll', async () => []);
     const res = response();
 
     await ExitController.create(
-      { body: { employeeId: 17, lastWorkingDate: LAST_WORKING_DATE }, user: { id: 9 } } as any,
+      {
+        body: { employeeId: 17, lastWorkingDate: LAST_WORKING_DATE, status: 'approved', finalApprovalBy: '9' },
+        user: { id: 9 },
+      } as any,
       res,
       () => undefined,
     );
@@ -76,7 +85,9 @@ describe('Exit Management notification integration', () => {
       ['rejected', 'EXIT_REJECTED'],
     ] as const) {
       mock.restoreAll();
-      const row = exitRow();
+      mock.method(emailService, 'sendExitApprovalEmail', async () => undefined as any);
+      mock.method(db, 'transaction', async (callback: any) => callback({ LOCK: { UPDATE: 'UPDATE' } }));
+      const row = exitRow({ finalApprovalStatus: 'cleared' });
       const notify = mock.method(NotificationService, 'notify', async () => ({ status: 'delivered' }) as any);
       mock.method(Exit, 'findByPk', async () => row);
       const res = response();
@@ -89,6 +100,7 @@ describe('Exit Management notification integration', () => {
         { params: { id: EXIT_ID }, body: { comment: 'Reviewed' }, user: { id: 9 } } as any,
         res,
       );
+      await new Promise<void>((resolve) => setImmediate(resolve));
 
       assert.equal(notify.mock.calls.length, 1);
       assert.equal(notify.mock.calls[0].arguments[0], expectedEvent);
@@ -132,10 +144,12 @@ describe('Exit Management notification integration', () => {
 
   it('does not notify when the exit record write fails', async () => {
     const row = exitRow({
+      finalApprovalStatus: 'cleared',
       update: async () => {
         throw new Error('write failed');
       },
     });
+    mock.method(db, 'transaction', async (callback: any) => callback({ LOCK: { UPDATE: 'UPDATE' } }));
     const notify = mock.method(NotificationService, 'notify', async () => ({ status: 'delivered' }) as any);
     mock.method(Exit, 'findByPk', async () => row);
 

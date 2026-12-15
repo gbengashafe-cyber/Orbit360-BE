@@ -7,6 +7,7 @@ import { JobRoleRepository } from '../job-role/job-role.repository';
 import { AuthUtil, TOKEN_FINGERPRINT_COOKIE_NAME } from './auth.utils';
 import { TokenUtil } from './token.util';
 import { userRepository } from '../users/user.repository.provider';
+import { exitAccountDeactivationService } from '../exit/exit-account-deactivation.provider';
 
 const validateAuthToken = async (req: Request, res: Response, next: NextFunction) => {
   const { authorization } = req.headers;
@@ -39,7 +40,11 @@ const validateAuthToken = async (req: Request, res: Response, next: NextFunction
     throw ApiError.unauthenticated('Authentication failed');
   }
 
-  const user = await userRepository.readById(decodedToken.sub);
+  let user = await userRepository.readById(decodedToken.sub);
+  if (user?.employeeId) {
+    await exitAccountDeactivationService.processForUser(Number(decodedToken.sub));
+    user = await userRepository.readById(decodedToken.sub);
+  }
 
   if (!user) {
     logger.error(`${req.requestId}: Authentication failed. User not found.`);

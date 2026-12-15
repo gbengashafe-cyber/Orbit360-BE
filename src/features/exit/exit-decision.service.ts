@@ -4,6 +4,9 @@ import { emailService as defaultEmailService } from '../../utils/email.service';
 import { logger as defaultLogger } from '../../utils/logger';
 import { Employee } from '../employee/employee.model';
 import { Exit } from './exit.model';
+import type { Sequelize } from 'sequelize';
+import type { ExitAccountDeactivationService } from './exit-account-deactivation.service';
+import { ExitUtil } from './exit.util';
 
 type ExitDecision = {
   id: string;
@@ -19,6 +22,8 @@ export class ExitDecisionService {
     private readonly employeeModel: typeof Employee,
     private readonly emailService: typeof defaultEmailService,
     private readonly logger: typeof defaultLogger,
+    private readonly database: Sequelize,
+    private readonly deactivation: ExitAccountDeactivationService,
   ) {}
 
   async decide({ id, action, comment, checkerId, checkerEmployeeId }: ExitDecision) {
@@ -31,18 +36,30 @@ export class ExitDecisionService {
     if (checkerEmployeeId !== undefined && exit.employeeId === checkerEmployeeId) {
       throw ApiError.forbidden('You cannot approve or reject your own exit request');
     }
+    if (exit.finalApprovalStatus !== 'cleared' || ['rejected', 'withdrawn', 'approved', 'completed'].includes(exit.status)) {
+      throw ApiError.badRequest('Exit request is not awaiting final approval');
+    }
 
-    const [updated] = await this.exitModel.update(
-      {
-        status: action === 'approved' ? 'approved' : 'rejected',
-        finalApprovalStatus: action === 'approved' ? 'approved' : 'rejected',
-        finalApprovalDate: new Date(),
-        finalApprovalBy: String(checkerId || 'system'),
-        finalComments: reviewComment,
-      },
-      { where: { id: exit.id, status: exit.status, finalApprovalStatus: exit.finalApprovalStatus } },
-    );
-    if (updated !== 1) throw ApiError.conflict('Exit decision already changed');
+    const now = new Date();
+    const dueAt = action === 'approved' ? ExitUtil.accountDeactivationTime(exit.lastWorkingDate) : null;
+    await this.database.transaction(async (transaction) => {
+      const [updated] = await this.exitModel.update(
+        {
+          status: action === 'approved' ? 'approved' : 'rejected',
+          finalApprovalStatus: action === 'approved' ? 'approved' : 'rejected',
+          finalApprovalDate: now,
+          finalApprovalBy: String(checkerId || 'system'),
+          finalComments: reviewComment,
+          accountDeactivationDueAt: dueAt,
+        },
+        { where: { id: exit.id, status: exit.status, finalApprovalStatus: exit.finalApprovalStatus }, transaction },
+      );
+      if (updated !== 1) throw ApiError.conflict('Exit decision already changed');
+      if (dueAt && dueAt <= now && (await this.deactivation.deactivateUser(exit.employeeId, transaction))) {
+        await this.exitModel.update({ accountDeactivatedAt: now }, { where: { id: exit.id }, transaction });
+      }
+    });
+    if (dueAt && dueAt > now) this.deactivation.schedule(exit.id, dueAt);
 
     const updatedExit = await this.exitModel.findByPk(id, { include: [{ model: this.employeeModel, as: 'employee' }] });
 

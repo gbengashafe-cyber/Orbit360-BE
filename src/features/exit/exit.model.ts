@@ -17,6 +17,8 @@ export class Exit extends Model<InferAttributes<Exit>, InferCreationAttributes<E
   declare employee?: NonAttribute<Employee>;
   public resignationDate!: Date;
   public lastWorkingDate!: Date;
+  declare accountDeactivationDueAt: CreationOptional<Date | null>;
+  declare accountDeactivatedAt: CreationOptional<Date | null>;
   public noticePeriod!: number;
   public status!: 'submitted' | 'under_review' | 'clearance_pending' | 'approved' | 'completed' | 'rejected' | 'withdrawn';
   public handoverStatus!: 'in_progress' | 'yes' | 'no';
@@ -74,6 +76,8 @@ Exit.init(
       type: DataTypes.DATE,
       allowNull: false,
     },
+    accountDeactivationDueAt: { type: DataTypes.DATE, allowNull: true },
+    accountDeactivatedAt: { type: DataTypes.DATE, allowNull: true },
     noticePeriod: {
       type: DataTypes.INTEGER,
       allowNull: true,

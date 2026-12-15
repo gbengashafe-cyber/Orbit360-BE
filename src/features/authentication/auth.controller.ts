@@ -12,6 +12,7 @@ import { userRepository } from '../users/user.repository.provider';
 import { AuthUtil, REFRESH_TOKEN_COOKIE_NAME, TOKEN_FINGERPRINT_COOKIE_NAME } from './auth.utils';
 import { loginAttemptService } from './login-attempt.provider';
 import { RefreshTokenRepository } from './refresh-token.repository';
+import { exitAccountDeactivationService } from '../exit/exit-account-deactivation.provider';
 import { REFRESH_TOKEN_EXPIRY, RefreshTokenPayload, TokenUtil } from './token.util';
 
 export class AuthController {
@@ -191,6 +192,7 @@ export class AuthController {
     if (!user) {
       throw ApiError.unauthenticated('Invalid email/password');
     }
+    await exitAccountDeactivationService.processForUser(user.id);
     await this.handleUserLogin({ res, user, updateLastLoginDate: true });
   }
 
@@ -211,7 +213,11 @@ export class AuthController {
 
     const { sub: userId, ctx, rid } = decodedToken;
 
-    const userRecord = await userRepository.readById(userId);
+    let userRecord = await userRepository.readById(userId);
+    if (userRecord?.employeeId) {
+      await exitAccountDeactivationService.processForUser(Number(userId));
+      userRecord = await userRepository.readById(userId);
+    }
 
     if (!userRecord) {
       throw ApiError.unauthenticated('Authentication failed');
