@@ -1,7 +1,7 @@
 # 01: Request and decide payroll overrides
 
 Triage: ready-for-agent
-Status: open
+Status: resolved
 
 **What to build:** Allow payroll managers to request an override for an approved payroll batch and eligible approvers to approve or reject it in the Authorization Center. Protect the existing payroll while the replacement flow is being built.
 
@@ -14,7 +14,7 @@ Status: open
 - [x] Rejecting restores the batch's prior approved status and allows a new override request.
 - [x] A new migration returns existing `PENDING_OVERRIDE_APPROVAL` and `OVERRIDE_APPROVED` batches to `APPROVED`, without deleting payroll, repayment or audit records; they require a new request.
 - [x] Destructive regeneration is blocked until the safe replacement flow is available; approved payroll and loan repayments remain effective.
-- [ ] Verify permission middleware, persisted notification delivery and Authorization Center UI behavior. The service-level MySQL test covers maker-checker, decision notes, notification payloads, count/list alignment, concurrent requests and migration; notification delivery is mocked.
+- [x] Verify permission middleware, persisted notification delivery and Authorization Center UI behavior. Service-level MySQL tests cover maker-checker, decision notes, persisted notifications, count/list alignment, concurrent requests and migration; separate tests exercise the route permission middleware and render the Authorization Center details and decision behavior.
 
 ## Source
 

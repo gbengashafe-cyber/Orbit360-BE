@@ -5,14 +5,19 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createTestDatabase } = require('../support/test-database.cjs');
 const Sequelize = require('sequelize');
+const { randomBytes } = require('node:crypto');
 
 test('payroll override requests require approval and preserve the existing batch', { timeout: 30000 }, async () => {
-  const db = createTestDatabase();
+  const adminDb = createTestDatabase();
+  const schema = `orbit_payroll_${randomBytes(6).toString('hex')}_test`;
+  await adminDb.query(`CREATE DATABASE \`${schema}\``);
+  const db = new Sequelize({ ...adminDb.config, database: schema, dialect: 'mysql', logging: false });
   db.options.define = { underscored: true };
   let createdTable = false;
   let createdRequests = false;
   let createdUsers = false;
   let createdCompanies = false;
+  const notificationTables = [];
   const preservationTables = [];
   try {
     const tables = await db.getQueryInterface().showAllTables();
@@ -27,9 +32,15 @@ test('payroll override requests require approval and preserve the existing batch
     await db.query('CREATE TABLE companies (id INT PRIMARY KEY, name VARCHAR(100))');
     createdCompanies = true;
     await db.query("INSERT INTO companies VALUES (1, 'Example company')");
-    await db.query('CREATE TABLE users (id INT PRIMARY KEY, first_name VARCHAR(80), last_name VARCHAR(80), deleted_at DATETIME NULL)');
+    await db.query('CREATE TABLE users (id INT PRIMARY KEY, first_name VARCHAR(80), last_name VARCHAR(80), email VARCHAR(100), status VARCHAR(20), deleted_at DATETIME NULL)');
     createdUsers = true;
-    await db.query("INSERT INTO users (id, first_name, last_name) VALUES (1, 'Payroll', 'Maker'), (2, 'Payroll', 'Checker')");
+    await db.query("INSERT INTO users (id, first_name, last_name, email, status) VALUES (1, 'Payroll', 'Maker', 'maker@example.test', 'ACTIVE'), (2, 'Payroll', 'Checker', 'checker@example.test', 'ACTIVE')");
+    await db.query('CREATE TABLE employees (id INT PRIMARY KEY, email VARCHAR(100), status VARCHAR(20), job_role_id INT)');
+    notificationTables.push('employees');
+    await db.query("INSERT INTO employees VALUES (1, 'maker@example.test', 'ACTIVE', 1), (2, 'checker@example.test', 'ACTIVE', 2)");
+    await db.query('CREATE TABLE job_role_permissions (id INT PRIMARY KEY, job_role_id INT, permission VARCHAR(100))');
+    notificationTables.push('job_role_permissions');
+    await db.query("INSERT INTO job_role_permissions VALUES (1, 2, 'APPROVE_PAYROLL_OVERRIDE')");
     createdRequests = true;
     await db.query("INSERT INTO payroll_batches (id, company_id, batch_id, pay_period, total_gross, total_net, record_count, status, created_by) VALUES (2, 1, 'old-pending', '2026-10', 10, 8, 1, 'PENDING_OVERRIDE_APPROVAL', 1), (3, 1, 'old-approved', '2026-11', 10, 8, 1, 'OVERRIDE_APPROVED', 1)");
     for (const table of ['payrolls', 'loan_payments', 'audit_logs']) {
@@ -51,8 +62,19 @@ test('payroll override requests require approval and preserve the existing batch
     require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: { db } };
     const { PayrollService } = require('../../src/features/payroll/payroll.service');
     const { NotificationService } = require('../../src/features/notifications/notification.service');
+    const { Notification } = require('../../src/features/notifications/notification.model');
+    const { NotificationPreference } = require('../../src/features/notifications/notification-preference.model');
+    await Notification.sync();
+    notificationTables.push('notifications');
+    await NotificationPreference.sync();
+    notificationTables.push('notification_preferences');
     const events = [];
-    NotificationService.notifyAfterCommit = (_transaction, event, payload) => { events.push({ event, payload }); };
+    const deliveries = [];
+    const notifyAfterCommit = NotificationService.notifyAfterCommit.bind(NotificationService);
+    NotificationService.notifyAfterCommit = (transaction, event, payload) => {
+      events.push({ event, payload });
+      deliveries.push(new Promise((resolve) => notifyAfterCommit(transaction, event, payload, resolve)));
+    };
     await assert.rejects(PayrollService.requestOverride({ id: 1, requesterId: 1 }), { code: 409 });
     await db.query("UPDATE payroll_batches SET status = 'APPROVED' WHERE id = 1");
     await assert.rejects(PayrollService.generateBatch({ companyId: 1, payPeriod: '2026-12', makerId: 1, overwrite: true }), { code: 409 });
@@ -100,12 +122,21 @@ test('payroll override requests require approval and preserve the existing batch
     assert.equal(history[1].approverNote, 'Correct the period');
     const [batches] = await db.query('SELECT status FROM payroll_batches WHERE id = 1');
     assert.equal(batches[0].status, 'APPROVED');
+    const outcomes = await Promise.all(deliveries);
+    assert.ok(outcomes.every((outcome) => outcome.status === 'delivered'));
+    const notifications = await Notification.findAll({ order: [['id', 'ASC']] });
+    assert.ok(notifications.some((item) => item.eventType === 'PAYROLL_OVERRIDE_AUTHORIZATION' && item.recipientUserId === 2));
+    assert.ok(notifications.some((item) => item.eventType === 'PAYROLL_OVERRIDE_REJECTED' && item.recipientUserId === 1 && item.message.includes('Correct the period')));
+    assert.ok(notifications.some((item) => item.eventType === 'PAYROLL_OVERRIDE_APPROVED' && item.recipientUserId === 1));
   } finally {
     if (createdRequests) await db.query('DROP TABLE IF EXISTS payroll_override_requests');
+    for (const table of notificationTables.reverse()) await db.query(`DROP TABLE ${table}`);
     for (const table of preservationTables) await db.query(`DROP TABLE ${table}`);
     if (createdUsers) await db.query('DROP TABLE users');
     if (createdCompanies) await db.query('DROP TABLE companies');
     if (createdTable) await db.query('DROP TABLE payroll_batches');
     await db.close();
+    await adminDb.query(`DROP DATABASE \`${schema}\``);
+    await adminDb.close();
   }
 });
