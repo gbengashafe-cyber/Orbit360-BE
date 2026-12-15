@@ -45,7 +45,12 @@ export class LeaveDecisionService {
       attributes: ['id', 'supervisorId', 'firstName', 'lastName'],
     });
 
-    if (employeeRecord?.supervisorId !== supervisorEmployeeId) {
+    const isDirectSupervisor =
+      supervisorEmployeeId &&
+      employeeRecord &&
+      employeeRecord.id !== supervisorEmployeeId &&
+      employeeRecord.supervisorId === supervisorEmployeeId;
+    if (!isDirectSupervisor) {
       throw ApiError.forbidden(
         "You are not authorised to approve leave for this employee. Kindly contact the employee's supervisor to approve.",
       );

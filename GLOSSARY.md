@@ -3,7 +3,10 @@
 ## Language
 
 **Pending authorization**:
-A request awaiting a decision that the current user is eligible to approve or reject.
+A request awaiting an approval decision that the current user is eligible to approve or reject. HR review is a separate stage.
+
+**Payroll override**:
+An approval to regenerate an already approved payroll batch for its company and pay period until a replacement is approved.
 
 **Resignation**:
 An employee-initiated departure from the organization.

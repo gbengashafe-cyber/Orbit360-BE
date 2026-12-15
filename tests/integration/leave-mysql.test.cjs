@@ -208,11 +208,8 @@ test('leave routes enforce access and restricted projections against MySQL', { s
       userEmployeeId: 3,
       canManageEmployees: true,
     });
-    assert.deepEqual(
-      hrPending.rows.map((item) => item.id),
-      [own.id],
-    );
-    assert.deepEqual(Object.keys(hrPending.rows[0].employee.toJSON()).sort(), ['firstName', 'id', 'lastName']);
+    assert.deepEqual(hrPending.rows, []);
+    assert.equal(hrPending.count, 0);
     assert.equal((await request('supervisor', `/${own.id}`, { method: 'DELETE' })).status, 403);
     assert.equal((await request('employee', `/${approved.id}`, { method: 'DELETE' })).status, 400);
     assert.equal((await request('employee', `/${own.id}`, { method: 'DELETE' })).status, 200);

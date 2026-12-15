@@ -39,6 +39,17 @@ const authorizationScope = ({ supervisorEmployeeId, includeHrApprovals }: Traini
 };
 
 export class AuthorizationRepository {
+  private static pendingLeaveScope(supervisorEmployeeId: number, attributes: string[] = []) {
+    return {
+      where: { status: 'PENDING_APPROVAL', employeeId: { [Op.ne]: supervisorEmployeeId } },
+      include: [{ model: Employee, as: 'employee', attributes, where: { supervisorId: supervisorEmployeeId }, required: true }],
+    };
+  }
+
+  private static countPendingLeaves(supervisorEmployeeId?: number) {
+    return supervisorEmployeeId ? Leave.count(this.pendingLeaveScope(supervisorEmployeeId)) : Promise.resolve(0);
+  }
+
   private static pendingPayrollScope(userId: number) {
     return { status: 'PENDING_APPROVAL', createdBy: { [Op.ne]: userId } };
   }
@@ -65,10 +76,7 @@ export class AuthorizationRepository {
 
   static readonly getPendingLeaves = async ({ limit, supervisorId }: { limit: number; supervisorId: number }) => {
     return Leave.findAll({
-      where: { status: 'PENDING_APPROVAL' },
-      include: [
-        { model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName'], where: { supervisorId }, required: true },
-      ],
+      ...AuthorizationRepository.pendingLeaveScope(supervisorId, ['id', 'firstName', 'lastName']),
       limit,
       raw: true,
       nest: true,
@@ -166,10 +174,7 @@ export class AuthorizationRepository {
     }
     if (modules.includes('LEAVES')) {
       tasks.push(
-        Leave.count({
-          where: { status: 'PENDING_APPROVAL', employeeId: { [Op.ne]: userEmployeeId } },
-          include: [{ model: Employee, as: 'employee', attributes: [], where: { supervisorId: userEmployeeId }, required: true }],
-        }).then((c) => ({
+        AuthorizationRepository.countPendingLeaves(userEmployeeId).then((c) => ({
           key: 'leaves',
           count: c,
         })),
@@ -242,11 +247,9 @@ export class AuthorizationRepository {
     rows,
     userEmployeeId,
     userId,
-    limitToDirectReports,
     trainingScope = { includeHrApprovals: false },
   }: BaseRepositoryParams &
     Omit<PendingModuleItemsProps, 'usersPermissions' | 'userIsSupervisor' | 'isUserAdmin'> & {
-      limitToDirectReports: boolean;
       trainingScope?: TrainingAuthorizationScope;
     }) => {
     const offset = (page - 1) * rows;
@@ -356,19 +359,11 @@ export class AuthorizationRepository {
           order: [['createdAt', 'DESC']],
         });
       case 'LEAVES': {
+        if (!userEmployeeId) return { count: 0, rows: [] };
         return Leave.findAndCountAll({
-          where: { status: 'PENDING_APPROVAL', ...(userEmployeeId ? { employeeId: { [Op.ne]: userEmployeeId } } : {}) },
+          ...AuthorizationRepository.pendingLeaveScope(userEmployeeId, ['id', 'firstName', 'lastName']),
           limit: rows,
           offset: offset,
-          include: [
-            {
-              model: Employee,
-              as: 'employee',
-              attributes: ['id', 'firstName', 'lastName'],
-              where: limitToDirectReports ? { supervisorId: userEmployeeId } : undefined,
-              required: true,
-            },
-          ],
           order: [['createdAt', 'DESC']],
           distinct: true,
         });
