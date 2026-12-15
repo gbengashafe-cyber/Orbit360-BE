@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
-import { Model, ModelStatic, QueryTypes } from 'sequelize';
+import { Model, ModelStatic } from 'sequelize';
 import { db } from './index';
 import { Employee } from '../features/employee/employee.model';
 import { Department } from '../features/department/department.model';
