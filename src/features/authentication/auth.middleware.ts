@@ -74,7 +74,15 @@ const validateAuthToken = async (req: Request, res: Response, next: NextFunction
 
   const isUserAdmin = user.profileType === 'ADMIN' && String(user.permissionSet) === 'USER_ADMIN';
 
-  req.user = { ...user, permissions, isSupervisor: !!isSupervisorSearchResult?.rows[0], isUserAdmin: !!isUserAdmin };
+  req.user = {
+    id: user.id,
+    email: user.email,
+    profileType: user.profileType,
+    permissionSet: user.permissionSet,
+    permissions,
+    isSupervisor: !!isSupervisorSearchResult?.rows[0],
+    isUserAdmin,
+  };
 
   if (userEmployeeRecord) {
     req.user.employeeRecord = userEmployeeRecord;

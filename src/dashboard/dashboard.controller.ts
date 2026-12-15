@@ -1,13 +1,14 @@
 import { startOfMonth, subMonths } from 'date-fns';
 import { Request, Response } from 'express';
 import z from 'zod';
+import { requireUser } from '../features/authentication/authenticated-user';
 import { ApiResponse } from '../utils/api-response';
 import { DashboardService } from './dashboard.service';
 import { getPersonalDashboard } from './personal-dashboard.service';
 
 export class DashboardController {
   static readonly getPersonal = async (req: Request, res: Response) => {
-    const data = await getPersonalDashboard(req.user!.email);
+    const data = await getPersonalDashboard(requireUser(req).email);
     return res.json(ApiResponse({ data }));
   };
   static readonly getStats = async (req: Request, res: Response) => {
