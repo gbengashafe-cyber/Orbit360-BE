@@ -1,14 +1,9 @@
-import { NotificationService } from '../notifications/notification.service';
 import { NextFunction, Request, Response } from 'express';
-import z from 'zod';
-import { AuditLog } from '../../audit-log/audit-log.model';
-import { db } from '../../db';
 import { ApiError } from '../../utils/api-error';
 import { ApprovalUtil } from '../../utils/approval.util';
 import { ApiResponse } from '../../utils/api-response';
 import { logger } from '../../utils/logger';
 import { Employee } from '../employee/employee.model';
-import { PayrollBatch } from './payroll-batch.model';
 import { Payroll } from './payroll.model';
 import { PayrollRepository } from './payroll.repository';
 import { PayrollService } from './payroll.service';
@@ -225,87 +220,40 @@ export class PayrollController {
   static readonly queueForOverride = async (req: Request, res: Response) => {
     const { id } = payrollIdParamSchema.parse(req.params);
 
-    const payrollBatch = await PayrollBatch.findByPk(id);
-
-    if (!payrollBatch) {
-      throw ApiError.notFound('Payroll batch record not found');
-    }
-
-    await db.transaction(async (t) => {
-      if (payrollBatch.status === 'PENDING_OVERRIDE_APPROVAL') return;
-      const [updated] = await PayrollBatch.update(
-        { status: 'PENDING_OVERRIDE_APPROVAL' },
-        {
-          where: { id, status: payrollBatch.status },
-          transaction: t,
-        },
-      );
-      if (!updated) throw ApiError.conflict('Payroll batch status changed.');
-
-      const requesterId = req.user?.id as number;
-      const audit = await AuditLog.create(
-        {
-          userId: requesterId,
-          action: 'UPDATE',
-          entity: 'Payroll',
-          entityId: String(id),
-          description: 'Sent payroll for override',
-        },
-        { transaction: t },
-      );
-      NotificationService.notifyAfterCommit(t, 'PAYROLL_OVERRIDE_AUTHORIZATION', {
-        recordId: id,
-        userId: requesterId,
-        occurrence: audit.id,
-      });
-    });
+    const requesterId = req.user?.id;
+    if (!requesterId) throw ApiError.forbidden('Requester ID is not provided');
+    await PayrollService.requestOverride({ id, requesterId });
 
     res.json(ApiResponse({ data: {}, message: 'Payroll queued for override approval' }));
   };
 
+  static readonly overrideHistory = async (req: Request, res: Response) => {
+    const { id } = payrollIdParamSchema.parse(req.params);
+    const history = await PayrollService.getOverrideHistory(id);
+    res.json(ApiResponse({ data: history, message: 'Payroll override history retrieved' }));
+  };
+
   static readonly approveOverride = async (req: Request, res: Response) => {
     const { id } = payrollIdParamSchema.parse(req.params);
-
-    const payrollBatch = await PayrollBatch.findByPk(id);
-    if (!payrollBatch) {
-      throw ApiError.notFound('Payroll batch record not found');
-    }
-
-    await db.transaction(async (t) => {
-      if (payrollBatch.status !== 'PENDING_OVERRIDE_APPROVAL') throw ApiError.conflict('No override is pending.');
-      const [updated] = await PayrollBatch.update(
-        { status: 'OVERRIDE_APPROVED' },
-        {
-          where: { id, status: 'PENDING_OVERRIDE_APPROVAL' },
-          transaction: t,
-        },
-      );
-      if (!updated) throw ApiError.conflict('Payroll override already processed.');
-      const submission = await AuditLog.findOne({
-        where: { entity: 'Payroll', entityId: String(id), description: 'Sent payroll for override' },
-        order: [['id', 'DESC']],
-        transaction: t,
-      });
-
-      const requesterId = req.user?.id as number;
-      await AuditLog.create(
-        {
-          userId: requesterId,
-          action: 'UPDATE',
-          entity: 'Payroll',
-          entityId: String(id),
-          description: 'Approved payroll override',
-        },
-        { transaction: t },
-      );
-      if (submission?.userId)
-        NotificationService.notifyAfterCommit(t, 'PAYROLL_OVERRIDE_APPROVED', {
-          recordId: id,
-          userId: submission.userId,
-          occurrence: submission.id,
-        });
+    if (!req.user?.id) throw ApiError.forbidden('Checker ID is not provided');
+    await PayrollService.decideOverride({
+      id,
+      checkerId: req.user.id,
+      approved: true,
+      comment: ApprovalUtil.parseComment(req.body, 'APPROVED'),
     });
-
     res.json(ApiResponse({ data: {}, message: 'Payroll override approved' }));
+  };
+
+  static readonly rejectOverride = async (req: Request, res: Response) => {
+    const { id } = payrollIdParamSchema.parse(req.params);
+    if (!req.user?.id) throw ApiError.forbidden('Checker ID is not provided');
+    await PayrollService.decideOverride({
+      id,
+      checkerId: req.user.id,
+      approved: false,
+      comment: ApprovalUtil.parseComment(req.body, 'REJECTED'),
+    });
+    res.json(ApiResponse({ data: {}, message: 'Payroll override rejected' }));
   };
 }

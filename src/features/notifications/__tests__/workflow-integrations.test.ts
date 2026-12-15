@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, afterEach, it, mock } from 'node:test';
 import { db } from '../../../db';
-import { AuditLog } from '../../../audit-log/audit-log.model';
 import { EmployeeChangeRequest } from '../../employee/employee-change-request.model';
 import { EmployeeDraft } from '../../employee/employee-draft.model';
 import { Employee } from '../../employee/employee.model';
@@ -10,7 +9,7 @@ import { HRDocumentDeletionRequestRepository } from '../../hr-document/hr-docume
 import { HRDocumentDeletionRequest } from '../../hr-document/hr-document-deletion-request.model';
 import { OnboardingController } from '../../onboarding/onboarding.controller';
 import { Onboarding } from '../../onboarding/onboarding.model';
-import { PayrollController } from '../../payroll/payroll.controller';
+import { PayrollOverride } from '../../payroll/payroll-override.model';
 import { PayrollService } from '../../payroll/payroll.service';
 import { PayrollBatch } from '../../payroll/payroll-batch.model';
 import { Payroll } from '../../payroll/payroll.model';
@@ -25,7 +24,7 @@ const response = { json() {} } as any;
 const next = (error?: unknown) => {
   if (error) throw error;
 };
-const tx = {} as any;
+const tx = { LOCK: { UPDATE: 'UPDATE' } } as any;
 function captureTransaction() {
   mock.method(db, 'transaction', async (callback: any) => callback(tx));
   return mock.method(NotificationService, 'notifyAfterCommit', () => {});
@@ -53,13 +52,14 @@ it('sends the payroll batch decision to its maker only after the transaction', a
   assert.deepEqual(notice.mock.calls[0].arguments, [tx, 'PAYROLL_APPROVED', { recordId: 27, userId: 6 }]);
 });
 
-it('uses the actual override requester and audit occurrence, independently of the original payroll maker', async () => {
+it('notifies the override requester when another user approves', async () => {
   const notice = captureTransaction();
-  mock.method(PayrollBatch, 'findByPk', async () => ({ createdBy: 6, status: 'PENDING_OVERRIDE_APPROVAL' }) as any);
-  mock.method(PayrollBatch, 'update', async () => [1] as any);
-  mock.method(AuditLog, 'findOne', async () => ({ id: 1001, userId: 19 }) as any);
-  mock.method(AuditLog, 'create', async () => ({ id: 1002 }) as any);
-  await PayrollController.approveOverride(request, response);
+  mock.method(
+    PayrollOverride,
+    'findByPk',
+    async () => ({ id: 1001, batchId: 27, requestedBy: 19, status: 'PENDING_APPROVAL', update: async () => {} }) as any,
+  );
+  await PayrollService.decideOverride({ id: 1001, checkerId: 8, approved: true });
   assert.deepEqual(notice.mock.calls[0].arguments, [
     tx,
     'PAYROLL_OVERRIDE_APPROVED',

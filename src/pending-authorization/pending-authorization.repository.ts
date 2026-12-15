@@ -17,6 +17,7 @@ import { Leave } from '../features/leave/leave.model';
 import { LoanType } from '../features/loans/loan-types/loan-types.model';
 import { Loan } from '../features/loans/loan.model';
 import { PayrollBatch } from '../features/payroll/payroll-batch.model';
+import { PayrollOverride } from '../features/payroll/payroll-override.model';
 import { JobApplication } from '../features/recruitment/job-application.model';
 import { JobPosting } from '../features/recruitment/job-posting.model';
 import { TrainingRequest } from '../features/training/training-request.model';
@@ -52,6 +53,21 @@ export class AuthorizationRepository {
 
   private static pendingPayrollScope(userId: number) {
     return { status: 'PENDING_APPROVAL', createdBy: { [Op.ne]: userId } };
+  }
+
+  private static pendingPayrollOverrideScope(userId: number) {
+    return { status: 'PENDING_APPROVAL', requestedBy: { [Op.ne]: userId } };
+  }
+
+  private static pendingPayrollOverrideCounts(modules: string[], userId: number) {
+    return modules.includes('PAYROLL_OVERRIDE')
+      ? [
+          PayrollOverride.count({ where: this.pendingPayrollOverrideScope(userId) }).then((count) => ({
+            key: 'payroll overrides',
+            count,
+          })),
+        ]
+      : [];
   }
 
   private static pendingExitScope(userEmployeeId?: number) {
@@ -172,6 +188,7 @@ export class AuthorizationRepository {
         })),
       );
     }
+    tasks.push(...AuthorizationRepository.pendingPayrollOverrideCounts(modules, userId));
     if (modules.includes('LEAVES')) {
       tasks.push(
         AuthorizationRepository.countPendingLeaves(userEmployeeId).then((c) => ({
@@ -317,6 +334,22 @@ export class AuthorizationRepository {
           limit: rows,
           offset: offset,
           include: [{ model: User, as: 'initiator', attributes: ['id', 'firstName', 'lastName'] }],
+          order: [['createdAt', 'DESC']],
+        });
+      case 'PAYROLL OVERRIDES':
+        return PayrollOverride.findAndCountAll({
+          where: AuthorizationRepository.pendingPayrollOverrideScope(userId),
+          limit: rows,
+          offset,
+          include: [
+            {
+              model: PayrollBatch,
+              as: 'batch',
+              attributes: ['id', 'companyId', 'batchId', 'payPeriod', 'recordCount', 'status'],
+              include: [{ model: Company, as: 'company', attributes: ['id', 'name'] }],
+            },
+            { model: User, as: 'initiator', attributes: ['id', 'firstName', 'lastName'] },
+          ],
           order: [['createdAt', 'DESC']],
         });
       case 'JOB POSTINGS':

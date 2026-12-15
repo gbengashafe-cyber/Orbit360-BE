@@ -665,6 +665,12 @@ export const NOTIFICATION_EVENTS = {
     'Payroll override approved',
     'Your payroll override request was approved.',
   ),
+  PAYROLL_OVERRIDE_REJECTED: {
+    ...workflowEvent('PAYROLL_OVERRIDE_REJECTED', 'PAYROLL', 'payroll_batch', 'maker', 'Payroll override rejected', ''),
+    schema: workflowPayload.extend({ reason: z.string().trim().min(1).max(1000) }),
+    message: (payload: z.infer<typeof workflowPayload> & { reason: string }) =>
+      `Your payroll override request was rejected: ${payload.reason}`,
+  },
   LEAVE_APPLIED: leaveEvent(
     'LEAVE_APPLIED',
     'Leave request submitted',

@@ -148,7 +148,8 @@ export class AuthorizationService {
       throw ApiError.forbidden('Only user administrators can review these requests');
     }
 
-    const isNotAdminModuleAndNotAnEmployee = !isAdminModule && !userEmployeeId;
+    const requiresEmployeeRecord = !isAdminModule && moduleName !== 'PAYROLL OVERRIDES';
+    const isNotAdminModuleAndNotAnEmployee = requiresEmployeeRecord && !userEmployeeId;
 
     if (isNotAdminModuleAndNotAnEmployee) {
       throw ApiError.forbidden('Only employees can review these requests');
@@ -200,7 +201,10 @@ export class AuthorizationService {
     moduleName: string;
     usersPermissions: string[];
   }): boolean => {
-    const requiredPermission = `APPROVE_${moduleName.split(' ').join('_').toUpperCase()}`;
+    const requiredPermission =
+      moduleName === 'PAYROLL OVERRIDES'
+        ? 'APPROVE_PAYROLL_OVERRIDE'
+        : `APPROVE_${moduleName.split(' ').join('_').toUpperCase()}`;
 
     const hasPermission = usersPermissions.includes(requiredPermission);
 

@@ -3,12 +3,15 @@ import { NotificationService } from '../notifications/notification.service';
 import config from 'config';
 import { CreationAttributes, Transaction } from 'sequelize';
 import { db } from '../../db';
+import { Op } from 'sequelize';
+import { ApprovalUtil } from '../../utils/approval.util';
 import { ApiError } from '../../utils/api-error';
 import { Employee } from '../employee/employee.model';
 import { EmployeeRepository } from '../employee/employee.repository';
 import { LoanPayment } from '../loans/loan-payment.model';
 import { LoanRepository } from '../loans/loan.repository';
 import { PayrollBatch } from './payroll-batch.model';
+import { PayrollOverride } from './payroll-override.model';
 import { Payroll } from './payroll.model';
 import { PayrollRepository } from './payroll.repository';
 import { calculatePayroll, PayPeriod } from './payroll.utils';
@@ -22,6 +25,66 @@ type GenerateBatchProp = {
 type ReviewBatchProp = { id: number; checkerId: number; approverNote: string };
 
 export class PayrollService {
+  static readonly requestOverride = async ({ id, requesterId }: { id: number; requesterId: number }) => {
+    return db.transaction(async (transaction) => {
+      const payrollBatch = await PayrollBatch.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!payrollBatch) throw ApiError.notFound('Payroll batch record not found');
+      if (payrollBatch.status !== 'APPROVED')
+        throw ApiError.conflict('Only approved payroll batches can be submitted for override.');
+      const active = await PayrollOverride.findOne({
+        where: { batchId: id, status: { [Op.in]: ['PENDING_APPROVAL', 'APPROVED'] } },
+        transaction,
+      });
+      if (active) throw ApiError.conflict('A payroll override is already pending or approved.');
+      const request = await PayrollOverride.create(
+        { batchId: id, requestedBy: requesterId, status: 'PENDING_APPROVAL' },
+        { transaction },
+      );
+      NotificationService.notifyAfterCommit(transaction, 'PAYROLL_OVERRIDE_AUTHORIZATION', {
+        recordId: id,
+        userId: requesterId,
+        occurrence: request.id,
+      });
+      return request;
+    });
+  };
+
+  static readonly decideOverride = async ({
+    id,
+    checkerId,
+    approved,
+    comment,
+  }: {
+    id: number;
+    checkerId: number;
+    approved: boolean;
+    comment?: string | null;
+  }) => {
+    const note = approved ? (comment ?? null) : ApprovalUtil.requireRejectionNote(comment);
+    if (note && note.length > 1000) throw ApiError.badRequest('The approval note must be 1000 characters or fewer.');
+    return db.transaction(async (transaction) => {
+      const request = await PayrollOverride.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!request) throw ApiError.notFound('Payroll override request not found');
+      if (request.requestedBy === checkerId) throw ApiError.forbidden('The requester cannot decide their own override.');
+      if (request.status !== 'PENDING_APPROVAL') throw ApiError.conflict('Payroll override already processed.');
+      await request.update(
+        { status: approved ? 'APPROVED' : 'REJECTED', reviewedBy: checkerId, reviewedAt: new Date(), approverNote: note },
+        { transaction },
+      );
+      NotificationService.notifyAfterCommit(transaction, approved ? 'PAYROLL_OVERRIDE_APPROVED' : 'PAYROLL_OVERRIDE_REJECTED', {
+        recordId: request.batchId,
+        userId: request.requestedBy,
+        occurrence: request.id,
+        ...(approved ? {} : { reason: note! }),
+      });
+      return request;
+    });
+  };
+
+  static readonly getOverrideHistory = (batchId: number) => {
+    return PayrollOverride.findAll({ where: { batchId }, order: [['id', 'DESC']] });
+  };
+
   private static readonly processChunk = async ({
     activeEmployees,
     payPeriod,
@@ -90,6 +153,7 @@ export class PayrollService {
   };
 
   static readonly generateBatch = async ({ payPeriod, makerId, overwrite, companyId }: GenerateBatchProp) => {
+    if (overwrite) throw ApiError.conflict('Payroll regeneration is not available until the replacement approval flow is ready.');
     const existingPayroll = await PayrollRepository.payPeriodExist({ payPeriod, companyId });
 
     if (existingPayroll && ['APPROVED'].includes(existingPayroll.status.toUpperCase()) && !overwrite) {
