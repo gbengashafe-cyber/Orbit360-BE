@@ -143,7 +143,7 @@ const calculatePayroll = ({ employee, payrollLoans, payPeriod, pensionRate = 0.0
 
   const annualGross = monthlyGross.mul(12).toDecimalPlaces(2).toNumber();
 
-  const annualRentRelief = calculateRentRelief(employee.annualRentAmount);
+  const annualRentRelief = calculateRentRelief(employee.annualRentAmount).mul(payFactor);
 
   const { annualTax, taxBreakdown } = calculatePAYE({
     annualGross,

@@ -14,7 +14,15 @@ export class PayrollPeriodService {
     return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) / 86400000;
   }
 
-  static companyForPeriod(employee: Employee, payPeriod: PayPeriod, assignments: Model[]): number {
+  static companyForPeriod({
+    employee,
+    payPeriod,
+    assignments,
+  }: {
+    employee: Employee;
+    payPeriod: PayPeriod;
+    assignments: Model[];
+  }): number {
     const transitions = assignments.filter((entry) => entry.get('previousCompanyId') !== entry.get('newCompanyId'));
     let payrollCompany = transitions.length ? Number(transitions[0].get('previousCompanyId')) : employee.companyId;
     let lastCompany = payrollCompany;
@@ -35,7 +43,17 @@ export class PayrollPeriodService {
     return payrollCompany;
   }
 
-  private static employmentWindow(employee: Employee, payPeriod: PayPeriod, exits: Exit[], approvedStatus: Employee['status']) {
+  private static employmentWindow({
+    employee,
+    payPeriod,
+    exits,
+    approvedStatus,
+  }: {
+    employee: Employee;
+    payPeriod: PayPeriod;
+    exits: Exit[];
+    approvedStatus: Employee['status'];
+  }) {
     if (exits.length > 1) throw ApiError.conflict(`Employment exit history is ambiguous for employee ${employee.id}.`);
     const [year, month] = payPeriod.split('-').map(Number);
     const periodStart = Date.UTC(year, month - 1, 1) / 86400000;
@@ -54,18 +72,29 @@ export class PayrollPeriodService {
     return { start, end, daysInMonth };
   }
 
-  static isEmployed(employee: Employee, payPeriod: PayPeriod, exits: Exit[], approvedStatus: Employee['status']): boolean {
-    return this.employmentWindow(employee, payPeriod, exits, approvedStatus) !== null;
+  static isEmployed(input: {
+    employee: Employee;
+    payPeriod: PayPeriod;
+    exits: Exit[];
+    approvedStatus: Employee['status'];
+  }): boolean {
+    return this.employmentWindow(input) !== null;
   }
 
-  static payFactor(
-    employee: Employee,
-    payPeriod: PayPeriod,
-    suspensions: EmployeeSuspension[],
-    exits: Exit[],
-    approvedStatus: Employee['status'],
-  ): number | null {
-    const window = this.employmentWindow(employee, payPeriod, exits, approvedStatus);
+  static payFactor({
+    employee,
+    payPeriod,
+    suspensions,
+    exits,
+    approvedStatus,
+  }: {
+    employee: Employee;
+    payPeriod: PayPeriod;
+    suspensions: EmployeeSuspension[];
+    exits: Exit[];
+    approvedStatus: Employee['status'];
+  }): number | null {
+    const window = this.employmentWindow({ employee, payPeriod, exits, approvedStatus });
     if (!window) return null;
     const { start, end, daysInMonth } = window;
     if (approvedStatus === 'SUSPENDED' && !suspensions.some((item) => item.status === 'ACTIVE'))

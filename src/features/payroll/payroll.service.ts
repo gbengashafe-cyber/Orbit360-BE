@@ -115,14 +115,15 @@ export class PayrollService {
     if (pendingRequest && !draft) throw ApiError.conflict(`Approved employment status is missing for employee ${employee.id}.`);
     const approvedStatus = draft ? draft.previousStatus : employee.status;
     const employeeAssignments = assignments.filter((entry) => Number(entry.get('employeeId')) === employee.id);
-    if (PayrollPeriodService.companyForPeriod(employee, payPeriod, employeeAssignments) !== companyId) return null;
-    return PayrollPeriodService.payFactor(
+    if (PayrollPeriodService.companyForPeriod({ employee, payPeriod, assignments: employeeAssignments }) !== companyId)
+      return null;
+    return PayrollPeriodService.payFactor({
       employee,
       payPeriod,
-      suspensions.filter((suspension) => suspension.employeeId === employee.id),
-      exits.filter((exit) => exit.employeeId === employee.id),
+      suspensions: suspensions.filter((suspension) => suspension.employeeId === employee.id),
+      exits: exits.filter((exit) => exit.employeeId === employee.id),
       approvedStatus,
-    );
+    });
   }
 
   private static readonly processChunk = async ({
