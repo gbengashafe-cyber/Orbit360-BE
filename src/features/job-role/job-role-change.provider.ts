@@ -8,5 +8,14 @@ import { JobRoleChangeRequest } from './job-role-change-request.model';
 import { JobRoleChangeService } from './job-role-change.service';
 import { JobRole } from './job-role.model';
 
-const service = new JobRoleChangeService(db, JobRole, JobRolePermissions, Permission, Department, JobRoleChangeRequest, User, AuditLog);
+const service = new JobRoleChangeService(
+  db,
+  JobRole,
+  JobRolePermissions,
+  Permission,
+  Department,
+  JobRoleChangeRequest,
+  User,
+  AuditLog,
+);
 export const jobRoleChangeController = new JobRoleChangeController(service);

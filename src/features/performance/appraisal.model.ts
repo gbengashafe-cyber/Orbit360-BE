@@ -99,7 +99,7 @@ AppraisalCycle.init(
     sequelize: db,
     modelName: 'AppraisalCycle',
     tableName: 'appraisal_cycles',
-  }
+  },
 );
 
 Appraisal.init(
@@ -158,5 +158,5 @@ Appraisal.init(
     sequelize: db,
     modelName: 'Appraisal',
     tableName: 'appraisals',
-  }
+  },
 );
