@@ -9,9 +9,8 @@ export class LoanPayment extends Model<InferAttributes<LoanPayment>, InferCreati
   declare companyId: ForeignKey<Company['id']>;
   declare loanId: ForeignKey<Loan['id']>;
   declare employeeId: ForeignKey<Employee['id']>;
-  declare payPeriod: string;
+  declare batchId: CreationOptional<string | null>;
   declare amount: number;
-  declare paymentDate: Date;
 }
 
 LoanPayment.init(
@@ -32,16 +31,9 @@ LoanPayment.init(
       references: { model: Employee, key: 'id' },
       allowNull: false,
     },
-    payPeriod: {
-      type: DataTypes.STRING(7),
-      allowNull: false,
-    },
+    batchId: { type: DataTypes.STRING(50), allowNull: true },
     amount: {
       type: DataTypes.DECIMAL(15, 2),
-      allowNull: false,
-    },
-    paymentDate: {
-      type: DataTypes.DATEONLY,
       allowNull: false,
     },
   },

@@ -150,7 +150,7 @@ const calculatePayroll = ({ employee, activeLoans, payPeriod, pensionRate = 0.08
   });
   const monthlyTax = new Decimal(annualTax).div(12);
 
-  const applicableLoansForPeriod = [] as Omit<CreationAttributes<LoanPayment>, 'payPeriod'>[];
+  const applicableLoansForPeriod = [] as CreationAttributes<LoanPayment>[];
 
   const periodDate = new Date(payPeriod + '-01');
   const periodYear = periodDate.getFullYear();
@@ -176,7 +176,6 @@ const calculatePayroll = ({ employee, activeLoans, payPeriod, pensionRate = 0.08
       applicableLoansForPeriod.push({
         ...loan,
         amount: loanMonthlyDeduction.toDecimalPlaces(2).toNumber(),
-        paymentDate: periodDate,
         loanId: loan.id,
         employeeId: employee.id,
       });

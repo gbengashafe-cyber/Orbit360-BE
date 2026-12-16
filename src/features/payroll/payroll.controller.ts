@@ -5,6 +5,7 @@ import { ApiResponse } from '../../utils/api-response';
 import { logger } from '../../utils/logger';
 import { Employee } from '../employee/employee.model';
 import { Payroll } from './payroll.model';
+import { PayrollBatch } from './payroll-batch.model';
 import { PayrollRepository } from './payroll.repository';
 import { PayrollService } from './payroll.service';
 import { PayPeriod } from './payroll.utils';
@@ -27,9 +28,13 @@ export class PayrollController {
       const offset = (page - 1) * rows;
 
       const { count, rows: payrolls } = await Payroll.findAndCountAll({
+        attributes: PayrollRepository.batchAttributes,
         limit: rows,
         offset,
-        include: [{ model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName', 'email'] }],
+        include: [
+          { model: PayrollBatch, attributes: [], required: true, where: PayrollBatch.currentScope() },
+          { model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName', 'email'] },
+        ],
         order: [['createdAt', 'DESC']],
       });
 
@@ -84,7 +89,11 @@ export class PayrollController {
   static async getById(req: Request, res: Response) {
     const { id } = payrollIdParamSchema.parse(req.params);
     const payroll = await Payroll.findByPk(id, {
-      include: [{ model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName', 'email'] }],
+      attributes: PayrollRepository.batchAttributes,
+      include: [
+        { model: PayrollBatch, attributes: [], required: true },
+        { model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName', 'email'] },
+      ],
     });
 
     if (!payroll) {
@@ -140,21 +149,6 @@ export class PayrollController {
     }
   };
 
-  static async create(req: Request, res: Response, next: NextFunction) {
-    try {
-      const payroll = await Payroll.create(Object.assign(req.body.validated.payroll, { status: 'pending' }));
-
-      const createdPayroll = await Payroll.findByPk(payroll.id, {
-        include: [{ model: Employee, as: 'employee', attributes: ['employeeId', 'firstName', 'lastName', 'email'] }],
-      });
-
-      res.status(201).json(ApiResponse({ data: createdPayroll, message: 'Payroll created successfully' }));
-    } catch (error) {
-      logger.error(`Error creating payroll: ${error}`);
-      next(error);
-    }
-  }
-
   static async update(req: Request, res: Response, next: NextFunction) {
     try {
       const { id } = payrollIdParamSchema.parse(req.params);
@@ -166,12 +160,19 @@ export class PayrollController {
         throw ApiError.notFound('Payroll record not found');
       }
 
+      const currentBatch = await PayrollBatch.findOne({ where: { batchId: payroll.batchId, ...PayrollBatch.currentScope() } });
+      if (!currentBatch) throw ApiError.conflict('Historical payroll records cannot be changed.');
+
       await payroll.update({
         basicSalary,
       });
 
       const updatedPayroll = await Payroll.findByPk(id, {
-        include: [{ model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName', 'email'] }],
+        attributes: PayrollRepository.batchAttributes,
+        include: [
+          { model: PayrollBatch, attributes: [], required: true },
+          { model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName', 'email'] },
+        ],
       });
 
       res.json(ApiResponse({ data: updatedPayroll, message: 'Payroll updated successfully' }));

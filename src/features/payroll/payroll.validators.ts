@@ -1,6 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
-import { payrollStatus } from './payroll.model';
 
 const createPayrollSchema = z.object({
   employee: z.number().int('Employee ID must be an integer'),
@@ -52,11 +51,6 @@ export const generatePayrollSchema = z.object({
     .positive('SBU code is not allowed'),
 });
 
-const updatePayrollStatusSchema = z.object({
-  paymentDate: z.iso.date('Payment date is not valid'),
-  status: z.enum(payrollStatus, { error: 'Invalid payPeriod format. The allowed format is YYYY-MM' }),
-});
-
 const validateGeneratePayroll = (req: Request, res: Response, next: NextFunction) => {
   const result = generatePayrollSchema.parse(req.body);
 
@@ -64,15 +58,8 @@ const validateGeneratePayroll = (req: Request, res: Response, next: NextFunction
   next();
 };
 
-const validatePayrollStatus = (req: Request, res: Response, next: NextFunction) => {
-  const result = updatePayrollStatusSchema.parse(req.body);
-
-  req.body.validated = { payroll: result };
-  next();
-};
-
 const validateCreatePayroll = validate(createPayrollSchema, 'body');
 const validateUpdatePayroll = validate(updatePayrollSchema, 'body');
 const validatePayrollIdParam = validate(payrollIdParamSchema, 'params');
 
-export { validateCreatePayroll, validateGeneratePayroll, validatePayrollIdParam, validatePayrollStatus, validateUpdatePayroll };
+export { validateCreatePayroll, validateGeneratePayroll, validatePayrollIdParam, validateUpdatePayroll };

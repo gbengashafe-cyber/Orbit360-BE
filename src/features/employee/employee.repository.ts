@@ -88,7 +88,7 @@ export class EmployeeRepository {
       ? {
           id: {
             [Op.notIn]: literal(
-              `(SELECT employee_id FROM payrolls WHERE pay_period = ${db.escape(payPeriod)} AND company_id <> ${db.escape(companyId)})`,
+              `(SELECT p.employee_id FROM payrolls p JOIN payroll_batches pb ON pb.batch_id = p.batch_id WHERE pb.pay_period = ${db.escape(payPeriod)} AND p.company_id <> ${db.escape(companyId)} AND pb.status IN ('APPROVED', 'PAID', 'PENDING_APPROVAL'))`,
             ),
           },
         }

@@ -125,7 +125,6 @@ export class PayrollService {
 
       payrollData.push({
         ...payroll,
-        payPeriod,
         batchId,
         employeeId: _employee.id,
         companyId,
@@ -134,13 +133,26 @@ export class PayrollService {
       if (applicableLoansForPeriod.length > 0) {
         const mappedLoans = applicableLoansForPeriod.map((loan) => ({
           ...loan,
-          payPeriod,
+          companyId,
+          batchId,
         }));
         loanPaymentsData.push(...mappedLoans);
       }
 
       totalGross += Number(payroll.grossSalary);
       totalNet += Number(netSalary);
+    }
+
+    if (loanPaymentsData.length > 0) {
+      const loanIds = loanPaymentsData.map((payment) => payment.loanId).filter((id) => id !== undefined);
+      const unreconciledPayment = await LoanPayment.findOne({
+        where: { loanId: { [Op.in]: loanIds }, batchId: null },
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      if (unreconciledPayment) {
+        throw ApiError.conflict('An unlinked loan repayment needs reconciliation before payroll can be generated.');
+      }
     }
 
     await PayrollRepository.bulkCreate(payrollData, transaction);
@@ -167,12 +179,6 @@ export class PayrollService {
     return await db.transaction(async (transaction) => {
       // Serialize with SBU transfers before any read of employees (payroll-transfer.guard.ts).
       await lockPayrollCompanies([companyId], transaction);
-      if (existingPayroll && overwrite) {
-        await LoanRepository.deleteRepaymentByPayPeriod({ payPeriod, companyId }, transaction);
-        await PayrollRepository.deleteByPayPeriod({ payPeriod, companyId }, transaction);
-        await PayrollRepository.cancelBatch(existingPayroll.id, transaction);
-      }
-
       const CHUNK_SIZE = 500;
       const batchId = crypto.randomUUID();
       const pensionRate = config.get<number>('payroll.pensionRate');
@@ -236,6 +242,7 @@ export class PayrollService {
   private static readonly checkApproval = (batch: PayrollBatch, checkerId: number) => {
     if (batch.createdBy === checkerId) throw ApiError.badRequest('Maker-Checker Violation: Initiator cannot approve.');
     if (batch.status !== 'PENDING_APPROVAL') throw ApiError.badRequest('Batch is not pending approval.');
+    if (batch.supersedesBatchId) throw ApiError.conflict('Replacement payroll decisions are not available yet.');
   };
 
   static readonly approveBatch = async ({ id, checkerId, approverNote }: ReviewBatchProp) => {
@@ -257,7 +264,7 @@ export class PayrollService {
       );
       if (!updated) throw ApiError.conflict('Payroll batch already processed.');
       NotificationService.notifyAfterCommit(transaction, 'PAYROLL_APPROVED', { recordId: id, userId: batch.createdBy });
-      return Payroll.update({ status: 'APPROVED' }, { where: { batchId: batch.batchId }, transaction });
+      return [batch.recordCount];
     });
   };
 
@@ -280,7 +287,7 @@ export class PayrollService {
       );
       if (!updated) throw ApiError.conflict('Payroll batch already processed.');
       NotificationService.notifyAfterCommit(transaction, 'PAYROLL_REJECTED', { recordId: id, userId: batch.createdBy });
-      return Payroll.destroy({ where: { batchId: batch.batchId }, transaction });
+      return batch.recordCount;
     });
   };
 }

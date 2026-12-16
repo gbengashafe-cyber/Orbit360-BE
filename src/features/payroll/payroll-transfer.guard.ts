@@ -3,8 +3,15 @@ import { ApiError } from '../../utils/api-error';
 import { Payroll } from './payroll.model';
 import { PayrollBatch } from './payroll-batch.model';
 import { Company } from '../company/company.model';
+import { db } from '../../db';
 
 const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/;
+const currentOrPendingBatch = {
+  model: PayrollBatch,
+  attributes: [],
+  required: true,
+  where: PayrollBatch.currentOrPendingScope(),
+};
 export const isPayPeriod = (value: string) => PERIOD.test(value);
 
 /**
@@ -43,12 +50,13 @@ export function shiftPeriod(period: string, months: number) {
 export async function nextUnpaidPeriod(employeeId: number, transaction: Transaction) {
   const latest = await Payroll.findOne({
     where: { employeeId },
-    attributes: ['payPeriod'],
-    order: [['payPeriod', 'DESC']],
+    include: [currentOrPendingBatch],
+    attributes: [[db.col('PayrollBatch.pay_period'), 'payPeriod']],
+    order: [[PayrollBatch, 'payPeriod', 'DESC']],
     transaction,
     lock: transaction.LOCK.SHARE,
   });
-  const after = latest ? shiftPeriod(latest.payPeriod, 1) : currentPayPeriod();
+  const after = latest ? shiftPeriod(latest.get('payPeriod') as string, 1) : currentPayPeriod();
   return after > currentPayPeriod() ? after : currentPayPeriod();
 }
 
@@ -66,20 +74,21 @@ export async function assertPayrollSafeTransfer(
   if (!isPayPeriod(period)) throw ApiError.badRequest('A payroll period in YYYY-MM format is required for an SBU change');
   const lock = { transaction, lock: transaction.LOCK.SHARE };
   const alreadyPaid = await Payroll.findOne({
-    where: { employeeId, payPeriod: { [Op.gte]: period } },
-    attributes: ['payPeriod', 'companyId'],
-    order: [['payPeriod', 'ASC']],
+    where: { employeeId },
+    include: [{ ...currentOrPendingBatch, where: { ...PayrollBatch.currentOrPendingScope(), payPeriod: { [Op.gte]: period } } }],
+    attributes: [[db.col('PayrollBatch.pay_period'), 'payPeriod'], 'companyId'],
+    order: [[PayrollBatch, 'payPeriod', 'ASC']],
     ...lock,
   });
   if (alreadyPaid)
     throw ApiError.conflict(
-      `Payroll for ${alreadyPaid.payPeriod} already includes this employee. The SBU change can take effect only from a later, unpaid period.`,
+      `Payroll for ${alreadyPaid.get('payPeriod')} already includes this employee. The SBU change can take effect only from a later, unpaid period.`,
     );
   const destinationBatch = await PayrollBatch.findOne({
     where: {
       companyId: toCompanyId,
       payPeriod: { [Op.gte]: period },
-      status: { [Op.notIn]: ['REJECTED', 'CANCELLED'] },
+      ...PayrollBatch.currentOrPendingScope(),
     },
     attributes: ['payPeriod'],
     ...lock,
@@ -88,10 +97,20 @@ export async function assertPayrollSafeTransfer(
     throw ApiError.conflict(
       `The destination SBU has already generated payroll for ${destinationBatch.payPeriod}. Complete the transfer before the destination generates that period, or choose a later payroll period.`,
     );
-  const hasHistory = await Payroll.findOne({ where: { employeeId }, attributes: ['id'], ...lock });
+  const hasHistory = await Payroll.findOne({
+    where: { employeeId },
+    include: [currentOrPendingBatch],
+    attributes: ['id'],
+    ...lock,
+  });
   if (hasHistory) {
     const previous = shiftPeriod(period, -1);
-    const settled = await Payroll.findOne({ where: { employeeId, payPeriod: previous }, attributes: ['id'], ...lock });
+    const settled = await Payroll.findOne({
+      where: { employeeId },
+      include: [{ ...currentOrPendingBatch, where: { ...PayrollBatch.currentOrPendingScope(), payPeriod: previous } }],
+      attributes: ['id'],
+      ...lock,
+    });
     if (!settled)
       throw ApiError.conflict(
         `The originating SBU has not yet generated payroll for ${previous}. Complete the transfer after that payroll is generated so no salary is missed.`,

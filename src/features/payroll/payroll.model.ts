@@ -4,14 +4,11 @@ import { Company } from '../company/company.model';
 import { Employee } from '../employee/employee.model';
 import { PayrollBatch } from './payroll-batch.model';
 
-export const payrollStatus = ['PENDING_APPROVAL', 'APPROVED'] as const;
-
 export class Payroll extends Model<InferAttributes<Payroll>, InferCreationAttributes<Payroll>> {
   declare id: CreationOptional<number>;
   declare companyId: ForeignKey<Company['id']>;
   declare batchId: ForeignKey<PayrollBatch['batchId']>;
   declare employeeId: ForeignKey<Employee['id']>;
-  declare payPeriod: string;
   declare basicSalary: number;
   declare grossSalary: number;
   declare housingAllowance: number;
@@ -23,8 +20,6 @@ export class Payroll extends Model<InferAttributes<Payroll>, InferCreationAttrib
   declare rentRelief: number;
   declare loanDeduction: number;
   declare payeDeduction: number;
-  declare status: CreationOptional<(typeof payrollStatus)[number]>;
-  declare paymentDate: CreationOptional<Date>;
 
   // Virtual Fields
   declare totalDeductions: CreationOptional<number>;
@@ -46,7 +41,6 @@ Payroll.init(
       references: { model: PayrollBatch, key: 'batch_id' },
       onDelete: 'CASCADE',
     },
-    payPeriod: { type: DataTypes.STRING(7), allowNull: false },
     employeeId: {
       type: DataTypes.INTEGER,
       references: { model: Employee, key: 'id' },
@@ -106,15 +100,6 @@ Payroll.init(
       allowNull: false,
       defaultValue: 0,
     },
-    status: {
-      type: DataTypes.ENUM,
-      values: payrollStatus,
-      defaultValue: 'PENDING_APPROVAL',
-    },
-    paymentDate: {
-      type: DataTypes.DATEONLY,
-    },
-
     // VIRTUAL FIELDS
     totalDeductions: {
       type: DataTypes.VIRTUAL,
@@ -147,8 +132,8 @@ Payroll.init(
     indexes: [
       {
         unique: true,
-        name: 'unique_employee_pay_period',
-        fields: ['employee_id', 'pay_period'],
+        name: 'payroll_employee_batch_unique',
+        fields: ['employee_id', 'batch_id'],
       },
       {
         name: 'company_idx',
@@ -157,10 +142,6 @@ Payroll.init(
       {
         name: 'payroll_batch_id_idx',
         fields: ['batch_id'],
-      },
-      {
-        name: 'payroll_status_idx',
-        fields: ['status'],
       },
     ],
   },

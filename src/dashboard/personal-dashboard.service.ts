@@ -6,9 +6,11 @@ import { TrainingRequest } from '../features/training/training-request.model';
 import { Exit } from '../features/exit/exit.model';
 import { Complaint } from '../features/complaints/complaint.model';
 import { Payroll } from '../features/payroll/payroll.model';
+import { PayrollBatch } from '../features/payroll/payroll-batch.model';
 import { JobRole } from '../features/job-role/job-role.model';
 import { Department } from '../features/department/department.model';
 import { Company } from '../features/company/company.model';
+import { db } from '../db';
 
 const pending = {
   leave: ['pending'],
@@ -56,9 +58,10 @@ export async function getPersonalDashboard(email: string) {
     LeaveBalance.findOne({ where: { employeeId, year, leaveType: 'annual' }, attributes: ['remainingDays'], logging: false }),
     Loan.count({ where: { employeeId, status: 'ACTIVE' }, logging: false }),
     Payroll.findOne({
-      where: { employeeId, status: 'APPROVED' },
-      attributes: ['payPeriod'],
-      order: [['payPeriod', 'DESC']],
+      where: { employeeId },
+      include: [{ model: PayrollBatch, attributes: [], required: true, where: { status: ['APPROVED', 'PAID'] } }],
+      attributes: [[db.col('PayrollBatch.pay_period'), 'payPeriod']],
+      order: [[PayrollBatch, 'payPeriod', 'DESC']],
       logging: false,
     }),
     ...sources.map(async ({ key, model, attributes, title, path }) => {
@@ -100,7 +103,7 @@ export async function getPersonalDashboard(email: string) {
     employee: employee.get({ plain: true }),
     leaveBalance: balance.status === 'fulfilled' ? (balance.value?.remainingDays ?? null) : null,
     activeLoans: active.status === 'fulfilled' ? active.value : null,
-    latestPayslip: payroll.status === 'fulfilled' ? (payroll.value?.payPeriod ?? null) : null,
+    latestPayslip: payroll.status === 'fulfilled' ? (payroll.value?.get('payPeriod') ?? null) : null,
     pendingRequests: complete
       ? results.reduce((sum, result) => sum + (result.status === 'fulfilled' ? result.value.count : 0), 0)
       : null,

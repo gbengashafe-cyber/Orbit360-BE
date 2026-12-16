@@ -25,7 +25,7 @@ test('payroll override requests require approval and preserve the existing batch
     await db.query(`CREATE TABLE payroll_batches (
       id INT PRIMARY KEY, company_id INT NOT NULL, batch_id VARCHAR(50) NOT NULL, pay_period VARCHAR(7) NOT NULL,
       total_gross DECIMAL(15,2) NOT NULL, total_net DECIMAL(15,2) NOT NULL, record_count INT NOT NULL,
-      status VARCHAR(40) NOT NULL, created_by INT NOT NULL, reviewed_by INT NULL, approver_note VARCHAR(1000) NULL,
+      status VARCHAR(40) NOT NULL, supersedes_batch_id INT NULL, created_by INT NOT NULL, reviewed_by INT NULL, approver_note VARCHAR(1000) NULL,
       created_at DATETIME NULL, approval_date DATETIME NULL
     )`);
     createdTable = true;

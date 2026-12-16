@@ -3,9 +3,16 @@ import { db } from '../../db';
 import { Employee } from '../employee/employee.model';
 import { ReadAllProps } from '../employee/employee.repository';
 import { PayrollBatch } from './payroll-batch.model';
-import { Payroll, payrollStatus } from './payroll.model';
+import { Payroll } from './payroll.model';
 
 export class PayrollRepository {
+  static readonly batchAttributes = {
+    include: [
+      [db.col('PayrollBatch.pay_period'), 'payPeriod'],
+      [db.col('PayrollBatch.status'), 'status'],
+      [db.literal('NULL'), 'paymentDate'],
+    ] as [ReturnType<typeof db.col>, string][],
+  };
   static readonly create = (payroll: CreationAttributes<Payroll>, transaction: Transaction) => {
     return Payroll.create(payroll, { transaction });
   };
@@ -15,7 +22,7 @@ export class PayrollRepository {
   };
 
   static readonly payPeriodExist = ({ companyId, payPeriod }: { payPeriod: string; companyId: number }) => {
-    return PayrollBatch.findOne({ where: { payPeriod, companyId }, order: [['id', 'desc']] });
+    return PayrollBatch.findOne({ where: { payPeriod, companyId, ...PayrollBatch.currentScope() }, order: [['id', 'desc']] });
   };
 
   static readonly readById = (id: string | number) => {
@@ -34,13 +41,18 @@ export class PayrollRepository {
 
     const where: WhereOptions = {};
 
-    if (filters.status) where.status = filters.status;
-    if (filters.payPeriod) where.payPeriod = filters.payPeriod;
+    const batchWhere = {
+      ...PayrollBatch.currentScope(),
+      ...(filters.status && { status: filters.status }),
+      ...(filters.payPeriod && { payPeriod: filters.payPeriod }),
+    };
     where.companyId = companyId;
 
     const { count, rows: data } = await Payroll.findAndCountAll({
       where,
+      attributes: this.batchAttributes,
       include: [
+        { model: PayrollBatch, attributes: [], required: true, where: batchWhere },
         {
           model: Employee,
           as: 'employee',
@@ -61,6 +73,7 @@ export class PayrollRepository {
         ],
       ],
       where,
+      include: [{ model: PayrollBatch, attributes: [], required: true, where: batchWhere }],
       raw: true,
     })) as { totalGrossPay: number; totalNetPay: number } | null;
 
@@ -75,52 +88,40 @@ export class PayrollRepository {
   static readonly read = ({ rows, page, filters, orderBy = 'createdAt', orderDirection = 'ASC' }: ReadAllProps) => {
     const offset = (page - 1) * rows;
 
-    const where: any = {};
-
-    if (filters.status) where.status = filters.status;
-    if (filters.payPeriod) where.payPeriod = filters.payPeriod;
+    const batchWhere = {
+      ...PayrollBatch.currentScope(),
+      ...(filters.status && { status: filters.status }),
+      ...(filters.payPeriod && { payPeriod: filters.payPeriod }),
+    };
 
     return Payroll.findAndCountAll({
-      where,
+      attributes: this.batchAttributes,
+      include: [{ model: PayrollBatch, attributes: [], required: true, where: batchWhere }],
       limit: rows,
       offset,
       order: [[orderBy, orderDirection]],
     });
   };
 
-  static readonly updateByPayPeriod = (
-    payPeriod: string,
-    payroll: { status: (typeof payrollStatus)[number] },
-    transaction: Transaction,
-  ) => {
-    return Payroll.update(payroll, { where: { payPeriod }, transaction });
-  };
-
-  static readonly deleteByPayPeriod = (
-    { payPeriod, companyId }: { payPeriod: string; companyId: number },
-    transaction: Transaction,
-  ) => {
-    return Payroll.destroy({ where: { payPeriod, companyId }, transaction });
-  };
-
   static readonly getByEmployee = async ({ employeeId, filters, rows, page }) => {
-    const where: WhereOptions = { employeeId, status: 'APPROVED' };
+    const where: WhereOptions = { employeeId };
+    const batchWhere: WhereOptions = { status: ['APPROVED', 'PAID'] };
     const offset = (page - 1) * rows;
 
     if (filters.payPeriod) {
-      where.payPeriod = filters.payPeriod;
+      batchWhere.payPeriod = filters.payPeriod;
     }
 
     return Payroll.findAndCountAll({
       where,
+      attributes: this.batchAttributes,
       limit: rows,
       offset,
       order: [['createdAt', 'DESC']],
-      include: [{ model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName'] }],
+      include: [
+        { model: PayrollBatch, attributes: [], required: true, where: batchWhere },
+        { model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName'] },
+      ],
     });
-  };
-
-  static readonly cancelBatch = async (id: number, transaction: Transaction) => {
-    return PayrollBatch.update({ status: 'CANCELLED' }, { where: { id }, transaction });
   };
 }

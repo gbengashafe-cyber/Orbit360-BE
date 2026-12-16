@@ -69,10 +69,4 @@ export class LoanRepository {
   static readonly delete = (id: number) => {
     return Loan.destroy({ where: { id } });
   };
-  static readonly deleteRepaymentByPayPeriod = (
-    { payPeriod, companyId }: { payPeriod: string; companyId: number },
-    transaction: Transaction,
-  ) => {
-    return LoanPayment.destroy({ where: { payPeriod, companyId }, transaction });
-  };
 }

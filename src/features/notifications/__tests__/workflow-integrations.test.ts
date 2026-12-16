@@ -12,7 +12,6 @@ import { Onboarding } from '../../onboarding/onboarding.model';
 import { PayrollOverride } from '../../payroll/payroll-override.model';
 import { PayrollService } from '../../payroll/payroll.service';
 import { PayrollBatch } from '../../payroll/payroll-batch.model';
-import { Payroll } from '../../payroll/payroll.model';
 import { JobPosting } from '../../recruitment/job-posting.model';
 import { JobPostingController } from '../../recruitment/recruitment.controller';
 import { NotificationService } from '../notification.service';
@@ -47,7 +46,6 @@ it('sends the payroll batch decision to its maker only after the transaction', a
   const notice = captureTransaction();
   mock.method(PayrollBatch, 'findByPk', async () => ({ createdBy: 6, status: 'PENDING_APPROVAL' }) as any);
   mock.method(PayrollBatch, 'update', async () => [1] as any);
-  mock.method(Payroll, 'update', async () => [1] as any);
   await PayrollService.approveBatch({ id: 27, checkerId: 8, approverNote: '' });
   assert.deepEqual(notice.mock.calls[0].arguments, [tx, 'PAYROLL_APPROVED', { recordId: 27, userId: 6 }]);
 });

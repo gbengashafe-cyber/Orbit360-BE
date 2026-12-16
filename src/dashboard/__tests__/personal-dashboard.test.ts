@@ -66,7 +66,7 @@ describe('personal dashboard', () => {
   it('sorts and limits requests while never including complaint content', async () => {
     mock.method(Employee, 'findOne', async () => ({ id: 42, get: () => ({ id: 42 }) }) as any);
     mock.method(LeaveBalance, 'findOne', async () => ({ remainingDays: 0 }) as any);
-    mock.method(Payroll, 'findOne', async () => ({ payPeriod: '2026-11' }) as any);
+    mock.method(Payroll, 'findOne', async () => ({ get: () => '2026-11' }) as any);
     const models = [Leave, Loan, TrainingRequest, Exit, Complaint];
     models.forEach((model, index) => {
       mock.method(model, 'count', async () => 1);
