@@ -1,5 +1,4 @@
 import eslint from '@eslint/js';
-import prettierConfig from 'eslint-config-prettier';
 import eslintConfigPrettier from 'eslint-config-prettier/flat';
 import prettierPlugin from 'eslint-plugin-prettier';
 import sonarjs from 'eslint-plugin-sonarjs';
@@ -11,12 +10,11 @@ import standardResponsePlugin from './eslint-rules/enforce-standard-response.cjs
 export default defineConfig(
   globalIgnores(['dist/']),
   sonarjs.configs.recommended,
-  prettierConfig,
   eslint.configs.recommended,
   tseslint.configs.recommended,
-
   {
     files: ['**/*.ts', '**/*.tsx', '**/*.js'],
+    ignores: ['config/**', 'migrations/**', 'seeders/**'],
     plugins: {
       prettier: prettierPlugin,
       custom: standardResponsePlugin,
@@ -35,13 +33,19 @@ export default defineConfig(
     },
   },
   {
-    files: ['**/*.cjs', '.sequelizerc'],
+    files: ['**/*.cjs', '.sequelizerc', 'config/**/*.js', 'migrations/**/*.js', 'seeders/**/*.js'],
+    extends: [tseslint.configs.disableTypeChecked],
+    plugins: {
+      prettier: prettierPlugin,
+    },
     languageOptions: {
       sourceType: 'commonjs',
       globals: globals.node,
     },
     rules: {
+      'prettier/prettier': ['error', { endOfLine: 'lf' }],
       '@typescript-eslint/no-require-imports': 'off',
+      curly: ['error', 'all'],
     },
   },
   eslintConfigPrettier,

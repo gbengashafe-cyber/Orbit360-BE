@@ -13,7 +13,9 @@ module.exports = {
       created_at: { type: Sequelize.DATE, allowNull: false },
     });
     await queryInterface.addIndex('payroll_override_requests', ['batch_id', 'status']);
-    await queryInterface.sequelize.query("UPDATE payroll_batches SET status = 'APPROVED' WHERE status IN ('PENDING_OVERRIDE_APPROVAL', 'OVERRIDE_APPROVED')");
+    await queryInterface.sequelize.query(
+      "UPDATE payroll_batches SET status = 'APPROVED' WHERE status IN ('PENDING_OVERRIDE_APPROVAL', 'OVERRIDE_APPROVED')",
+    );
   },
   async down(queryInterface) {
     await queryInterface.dropTable('payroll_override_requests');

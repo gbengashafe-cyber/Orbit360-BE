@@ -2,7 +2,10 @@
 
 module.exports = {
   async up(queryInterface, Sequelize) {
-    await queryInterface.addColumn('employee_assignment_history', 'payroll_start_period', { type: Sequelize.STRING(7), allowNull: true });
+    await queryInterface.addColumn('employee_assignment_history', 'payroll_start_period', {
+      type: Sequelize.STRING(7),
+      allowNull: true,
+    });
     await queryInterface.sequelize.query(`UPDATE employee_assignment_history h
       JOIN sm_resumptions r ON h.source = 'STAFF_MOVEMENT' AND h.source_id = r.request_id
       SET h.payroll_start_period = r.payroll_period

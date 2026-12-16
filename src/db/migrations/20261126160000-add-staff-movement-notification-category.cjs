@@ -1,5 +1,18 @@
 'use strict';
-const original = ['LEAVE', 'LOAN', 'TRAINING', 'RELIEVER', 'COMPLAINT', 'GENERAL', 'EXIT', 'EMPLOYEE_MANAGEMENT', 'RECRUITMENT', 'PAYROLL', 'DOCUMENTS', 'ONBOARDING'];
+const original = [
+  'LEAVE',
+  'LOAN',
+  'TRAINING',
+  'RELIEVER',
+  'COMPLAINT',
+  'GENERAL',
+  'EXIT',
+  'EMPLOYEE_MANAGEMENT',
+  'RECRUITMENT',
+  'PAYROLL',
+  'DOCUMENTS',
+  'ONBOARDING',
+];
 const tables = ['notifications', 'notification_preferences'];
 async function change(q, S, categories) {
   for (const table of tables) await q.changeColumn(table, 'category', { type: S.ENUM(...categories), allowNull: false });

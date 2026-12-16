@@ -1,7 +1,9 @@
 module.exports = {
   async up(queryInterface, Sequelize) {
     await queryInterface.addColumn('onboardings', 'decision_version', {
-      type: Sequelize.INTEGER.UNSIGNED, allowNull: false, defaultValue: 0,
+      type: Sequelize.INTEGER.UNSIGNED,
+      allowNull: false,
+      defaultValue: 0,
     });
   },
   async down(queryInterface) {

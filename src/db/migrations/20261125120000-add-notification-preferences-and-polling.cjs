@@ -72,9 +72,7 @@ module.exports = {
   },
 
   async down(queryInterface, Sequelize) {
-    const [[rows]] = await queryInterface.sequelize.query(
-      "SELECT COUNT(*) AS count FROM notifications WHERE category = 'EXIT'",
-    );
+    const [[rows]] = await queryInterface.sequelize.query("SELECT COUNT(*) AS count FROM notifications WHERE category = 'EXIT'");
     if (Number(rows.count) > 0) {
       throw new Error('Cannot remove EXIT notification category while EXIT notification records exist.');
     }
