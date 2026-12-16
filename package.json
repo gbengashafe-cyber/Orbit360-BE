@@ -15,7 +15,7 @@
     "prepare": "husky",
     "seed": "ts-node src/db/setup-seed-db.ts",
     "seed-dev": "ts-node src/db/setup-seed-db-dev.ts",
-    "sync": "ts-node src/db/sync.ts",
+    "sync": "NODE_OPTIONS=--no-experimental-strip-types ts-node src/db/sync.ts",
     "seed:staff-movement:dev": "ts-node src/db/seed-staff-movement-dev.ts",
     "seed:staff-movement:fixtures": "ts-node src/db/seed-staff-movement-fixtures-dev.ts",
     "seed:staff-movement:test-access": "ts-node src/db/grant-staff-movement-test-access-dev.ts",
