@@ -20,6 +20,7 @@ const { EmployeeService } = require('../src/features/employee/employee.service')
 const { EmployeeChangeRequest } = require('../src/features/employee/employee-change-request.model');
 const { EmployeeDraft } = require('../src/features/employee/employee-draft.model');
 const { Employee } = require('../src/features/employee/employee.model');
+const { Company } = require('../src/features/company/company.model');
 const { userRepository } = require('../src/features/users/user.repository.provider');
 const { passwordSetupService } = require('../src/features/authentication/password-setup.provider');
 const { MailUtil } = require('../src/utils/mail.util');
@@ -39,9 +40,10 @@ function setup(shouldCreateUser) {
   EmployeeChangeRequest.findByPk = async () => ({ status: 'PENDING_APPROVAL', requestedBy: 1, employeeId: 10, actionType: 'CREATE', update: async () => {} });
   EmployeeChangeRequest.update = async () => [1];
   NotificationService.notifyAfterCommit = () => {};
-  EmployeeDraft.findOne = async () => ({ email: 'employee@example.test', get: () => ({ email: 'employee@example.test', firstName: 'Test', lastName: 'Person' }) });
+  EmployeeDraft.findOne = async () => ({ companyId: 1, email: 'employee@example.test', get: () => ({ email: 'employee@example.test', firstName: 'Test', lastName: 'Person' }) });
   Employee.update = async () => {};
-  Employee.findByPk = async () => ({ id: 10, email: 'employee@example.test', firstName: 'Test', lastName: 'Person', shouldCreateUser });
+  Employee.findByPk = async () => ({ id: 10, companyId: 1, email: 'employee@example.test', firstName: 'Test', lastName: 'Person', shouldCreateUser });
+  Company.findAll = async () => [];
   jobRoleAssignmentService.assertAssignable = async () => {};
   userRepository.readByEmployeeId = async () => null;
   userRepository.create = async (value, actualTransaction) => { assert.equal(actualTransaction, transaction); created = value; return { id: 20 }; };

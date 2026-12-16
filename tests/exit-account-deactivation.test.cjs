@@ -39,7 +39,7 @@ test('late exit approval deactivates in the approval transaction', async () => {
   const updates = [];
   const exits = { findByPk: async () => exit, update: async (values, opts) => { assert.equal(opts.transaction, tx); updates.push(values); return [1]; } };
   let deactivated = false;
-  const service = new ExitDecisionService(exits, {}, {}, { info() {}, error() {} }, { transaction: (fn) => fn(tx) }, { deactivateUser: async (id, transaction) => { assert.equal(id, 3); assert.equal(transaction, tx); deactivated = true; return true; } });
+  const service = new ExitDecisionService(exits, { findByPk: async () => ({ companyId: 1 }) }, {}, { info() {}, error() {} }, { transaction: (fn) => fn(tx) }, { deactivateUser: async (id, transaction) => { assert.equal(id, 3); assert.equal(transaction, tx); deactivated = true; return true; } }, async () => {});
   await service.decide({ id: 'exit-id', action: 'approved', comment: null, checkerId: 8 });
   assert.equal(deactivated, true);
   assert.equal(updates[0].accountDeactivationDueAt.toISOString(), '2020-01-02T18:00:00.000Z');
@@ -48,7 +48,7 @@ test('late exit approval deactivates in the approval transaction', async () => {
 
 test('rejecting an exit never schedules a deactivation', async () => {
   const { ExitDecisionService } = require('../src/features/exit/exit-decision.service.ts');
-  const tx = {};
+  const tx = { LOCK: { UPDATE: 'UPDATE' } };
   const exit = { id: 'exit-id', employeeId: 3, status: 'submitted', finalApprovalStatus: 'cleared' };
   let update;
   const service = new ExitDecisionService({ findByPk: async () => exit, update: async (values) => { update = values; return [1]; } }, {}, {}, { info() {}, error() {} }, { transaction: (fn) => fn(tx) }, { deactivateUser: () => { throw new Error('Unexpected deactivation'); } });
