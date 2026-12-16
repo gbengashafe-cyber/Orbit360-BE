@@ -74,9 +74,7 @@ export async function up(queryInterface: QueryInterface) {
   const indexFields = ['document_or_folder_id', 'requested_by', 'reviewed_by', 'status', 'deletion_type'];
   const indexResult = await queryInterface.showIndex(tableName);
   const existingIndexNames = Array.isArray(indexResult)
-    ? indexResult
-        .map((index: { name?: string }) => index.name)
-        .filter((name): name is string => typeof name === 'string')
+    ? indexResult.map((index: { name?: string }) => index.name).filter((name): name is string => typeof name === 'string')
     : [];
 
   for (const field of indexFields) {

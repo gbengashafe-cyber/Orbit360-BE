@@ -7,7 +7,11 @@ module.exports = {
       user_id: { type: Sequelize.INTEGER, allowNull: false, references: { model: 'users', key: 'id' } },
       requested_by: { type: Sequelize.INTEGER, allowNull: false, references: { model: 'users', key: 'id' } },
       reviewed_by: { type: Sequelize.INTEGER, allowNull: true, references: { model: 'users', key: 'id' } },
-      request_status: { type: Sequelize.ENUM('PENDING_APPROVAL', 'APPROVED', 'REJECTED'), allowNull: false, defaultValue: 'PENDING_APPROVAL' },
+      request_status: {
+        type: Sequelize.ENUM('PENDING_APPROVAL', 'APPROVED', 'REJECTED'),
+        allowNull: false,
+        defaultValue: 'PENDING_APPROVAL',
+      },
       first_name: { type: Sequelize.STRING(50), allowNull: false },
       last_name: { type: Sequelize.STRING(50), allowNull: false },
       email: { type: Sequelize.STRING(100), allowNull: false },

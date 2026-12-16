@@ -6,8 +6,11 @@ module.exports = {
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
     host: process.env.DB_HOST_NAME,
-    port: process.env.DB_PORT,
+    port: Number(process.env.DB_PORT),
     dialect: process.env.DB_TYPE,
-    underscore: true,
+    seederStorage: 'sequelize',
+    define: {
+      underscored: true,
+    },
   },
 };

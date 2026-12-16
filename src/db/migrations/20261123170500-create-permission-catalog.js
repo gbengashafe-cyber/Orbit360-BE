@@ -68,8 +68,7 @@ module.exports = {
       }
 
       const permissionValues = PERMISSIONS.map(
-        ([code, description]) =>
-          `('${code}', '${description.replace(/'/g, "''")}', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+        ([code, description]) => `('${code}', '${description.replace(/'/g, "''")}', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
       ).join(', ');
 
       await queryInterface.sequelize.query(
@@ -111,9 +110,7 @@ module.exports = {
       );
 
       if (Number(oversizedPermissions[0].count) > 0) {
-        throw new Error(
-          `Existing permission values exceed the catalog column limit of ${maxPermissionLength} characters.`,
-        );
+        throw new Error(`Existing permission values exceed the catalog column limit of ${maxPermissionLength} characters.`);
       }
 
       if (
