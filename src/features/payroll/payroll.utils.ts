@@ -4,6 +4,7 @@ import { Employee } from '../employee/employee.model';
 import { LoanPayment } from '../loans/loan-payment.model';
 import { Loan } from '../loans/loan.model';
 import { LoanService } from '../loans/loan-service';
+import { ApiError } from '../../utils/api-error';
 
 type TaxBreakDown = {
   band: string;
@@ -116,17 +117,18 @@ type CalculatePayroll = {
   payrollLoans: Loan[];
   payPeriod: PayPeriod;
   pensionRate: number;
+  payFactor?: number;
 };
 
-const calculatePayroll = ({ employee, payrollLoans, payPeriod, pensionRate = 0.08 }: CalculatePayroll) => {
+const calculatePayroll = ({ employee, payrollLoans, payPeriod, pensionRate = 0.08, payFactor = 1 }: CalculatePayroll) => {
   const { annualBasicSalary, annualHousingAllowance, annualTransportAllowance, annualLeaveAllowance, annualOtherAllowances } =
     employee;
 
-  const basicSalary = new Decimal(annualBasicSalary).div(12);
-  const housingAllowance = new Decimal(annualHousingAllowance).div(12);
-  const transportAllowance = new Decimal(annualTransportAllowance).div(12);
-  const leaveAllowance = new Decimal(annualLeaveAllowance).div(12);
-  const otherMonthlyAllowances = new Decimal(annualOtherAllowances).div(12);
+  const basicSalary = new Decimal(annualBasicSalary).div(12).mul(payFactor);
+  const housingAllowance = new Decimal(annualHousingAllowance).div(12).mul(payFactor);
+  const transportAllowance = new Decimal(annualTransportAllowance).div(12).mul(payFactor);
+  const leaveAllowance = new Decimal(annualLeaveAllowance).div(12).mul(payFactor);
+  const otherMonthlyAllowances = new Decimal(annualOtherAllowances).div(12).mul(payFactor);
 
   const monthlyGross = basicSalary
     .plus(housingAllowance)
@@ -134,13 +136,13 @@ const calculatePayroll = ({ employee, payrollLoans, payPeriod, pensionRate = 0.0
     .plus(leaveAllowance)
     .plus(otherMonthlyAllowances);
 
-  const monthlyPension = new Decimal(calculatePension(employee, pensionRate)).div(12);
-  const monthlyNhf = new Decimal(calculateNHF(employee, 0.025)).div(12);
+  const annualPension = calculatePension(employee, pensionRate).mul(payFactor);
+  const annualNhf = employee.nhfApplicable ? calculateNHF(employee, 0.025).mul(payFactor) : new Decimal(0);
+  const monthlyPension = annualPension.div(12);
+  const monthlyNhf = annualNhf.div(12);
 
   const annualGross = monthlyGross.mul(12).toDecimalPlaces(2).toNumber();
 
-  const annualPension = calculatePension(employee, pensionRate);
-  const annualNhf = calculateNHF(employee, 0.025);
   const annualRentRelief = calculateRentRelief(employee.annualRentAmount);
 
   const { annualTax, taxBreakdown } = calculatePAYE({
@@ -169,7 +171,10 @@ const calculatePayroll = ({ employee, payrollLoans, payPeriod, pensionRate = 0.0
     }
   }
 
-  const totalDeductions = monthlyPension.plus(monthlyTax).plus(monthlyNhf).plus(loanDeduction);
+  const statutoryDeductions = monthlyPension.plus(monthlyTax).plus(monthlyNhf);
+  if (loanDeduction.gt(0) && loanDeduction.gt(monthlyGross.minus(statutoryDeductions)))
+    throw ApiError.conflict(`Scheduled loan instalments exceed available pay for employee ${employee.id}.`);
+  const totalDeductions = statutoryDeductions.plus(loanDeduction);
   const netSalary = monthlyGross.minus(totalDeductions);
 
   const result = {
@@ -189,7 +194,7 @@ const calculatePayroll = ({ employee, payrollLoans, payPeriod, pensionRate = 0.0
     totalAllowances: housingAllowance
       .plus(transportAllowance)
       .plus(leaveAllowance)
-      .plus(new Decimal(annualOtherAllowances).div(12))
+      .plus(otherMonthlyAllowances)
       .toDecimalPlaces(2)
       .toNumber(),
     netSalary: netSalary.toDecimalPlaces(2).toNumber(),

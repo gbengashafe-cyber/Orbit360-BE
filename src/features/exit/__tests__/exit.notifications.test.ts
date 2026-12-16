@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { emailService } from '../../../utils/email.service';
 import { db } from '../../../db';
 import { User } from '../../users/user.model';
+import { Employee } from '../../employee/employee.model';
+import { Company } from '../../company/company.model';
 import { NotificationService } from '../../notifications/notification.service';
 import { Exit } from '../exit.model';
 import { ExitController } from '../exit.controller';
@@ -87,6 +89,8 @@ describe('Exit Management notification integration', () => {
       mock.restoreAll();
       mock.method(emailService, 'sendExitApprovalEmail', async () => undefined as any);
       mock.method(db, 'transaction', async (callback: any) => callback({ LOCK: { UPDATE: 'UPDATE' } }));
+      mock.method(Employee, 'findByPk', async () => ({ companyId: 1 }) as any);
+      mock.method(Company, 'findAll', async () => []);
       const row = exitRow({ finalApprovalStatus: 'cleared' });
       const notify = mock.method(NotificationService, 'notify', async () => ({ status: 'delivered' }) as any);
       mock.method(Exit, 'findByPk', async () => row);

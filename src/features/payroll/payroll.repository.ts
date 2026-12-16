@@ -21,8 +21,20 @@ export class PayrollRepository {
     return Payroll.bulkCreate(payrollData, { transaction });
   };
 
-  static readonly payPeriodExist = ({ companyId, payPeriod }: { payPeriod: string; companyId: number }) => {
-    return PayrollBatch.findOne({ where: { payPeriod, companyId, ...PayrollBatch.currentScope() }, order: [['id', 'desc']] });
+  static readonly payPeriodExist = ({
+    companyId,
+    payPeriod,
+    transaction,
+  }: {
+    payPeriod: string;
+    companyId: number;
+    transaction?: Transaction;
+  }) => {
+    return PayrollBatch.findOne({
+      where: { payPeriod, companyId, ...PayrollBatch.currentScope() },
+      order: [['id', 'desc']],
+      transaction,
+    });
   };
 
   static readonly readById = (id: string | number) => {

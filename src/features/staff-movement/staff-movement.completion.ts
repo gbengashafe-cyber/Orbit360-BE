@@ -153,6 +153,7 @@ export async function completeMovement(
       previous: live,
       next,
       effectiveDate: actual,
+      payrollStartPeriod: payrollPeriod,
       source: 'STAFF_MOVEMENT',
       sourceId: c.id,
       sourceReference: c.reference,

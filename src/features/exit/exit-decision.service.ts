@@ -7,6 +7,7 @@ import { Exit } from './exit.model';
 import type { Sequelize } from 'sequelize';
 import type { ExitAccountDeactivationService } from './exit-account-deactivation.service';
 import { ExitUtil } from './exit.util';
+import { lockPayrollCompanies } from '../payroll/payroll-transfer.guard';
 
 type ExitDecision = {
   id: string;
@@ -24,6 +25,7 @@ export class ExitDecisionService {
     private readonly logger: typeof defaultLogger,
     private readonly database: Sequelize,
     private readonly deactivation: ExitAccountDeactivationService,
+    private readonly lockCompanies = lockPayrollCompanies,
   ) {}
 
   async decide({ id, action, comment, checkerId, checkerEmployeeId }: ExitDecision) {
@@ -41,8 +43,29 @@ export class ExitDecisionService {
     }
 
     const now = new Date();
-    const dueAt = action === 'approved' ? ExitUtil.accountDeactivationTime(exit.lastWorkingDate) : null;
-    await this.database.transaction(async (transaction) => {
+    const employeeBefore =
+      action === 'approved' ? await this.employeeModel.findByPk(exit.employeeId, { attributes: ['companyId'] }) : null;
+    if (action === 'approved' && !employeeBefore) throw ApiError.notFound('Employee not found');
+    const dueAt = await this.database.transaction(async (transaction) => {
+      if (employeeBefore) {
+        await this.lockCompanies([employeeBefore.companyId], transaction);
+        const employee = await this.employeeModel.findByPk(exit.employeeId, {
+          attributes: ['companyId'],
+          transaction,
+          lock: transaction.LOCK.UPDATE,
+        });
+        if (!employee || employee.companyId !== employeeBefore.companyId)
+          throw ApiError.conflict('Employee company changed; retry the exit decision.');
+      }
+      const current = await this.exitModel.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+      if (
+        !current ||
+        current.employeeId !== exit.employeeId ||
+        current.status !== exit.status ||
+        current.finalApprovalStatus !== exit.finalApprovalStatus
+      )
+        throw ApiError.conflict('Exit request changed; retry the decision.');
+      const dueAt = action === 'approved' ? ExitUtil.accountDeactivationTime(current.lastWorkingDate) : null;
       const [updated] = await this.exitModel.update(
         {
           status: action === 'approved' ? 'approved' : 'rejected',
@@ -58,6 +81,7 @@ export class ExitDecisionService {
       if (dueAt && dueAt <= now && (await this.deactivation.deactivateUser(exit.employeeId, transaction))) {
         await this.exitModel.update({ accountDeactivatedAt: now }, { where: { id: exit.id }, transaction });
       }
+      return dueAt;
     });
     if (dueAt && dueAt > now) this.deactivation.schedule(exit.id, dueAt);
 

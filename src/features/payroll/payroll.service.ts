@@ -1,19 +1,24 @@
-import { lockPayrollCompanies } from './payroll-transfer.guard';
-import { NotificationService } from '../notifications/notification.service';
 import config from 'config';
-import { CreationAttributes, Transaction } from 'sequelize';
+import { CreationAttributes, Model, Op, Transaction } from 'sequelize';
 import { db } from '../../db';
-import { Op } from 'sequelize';
-import { ApprovalUtil } from '../../utils/approval.util';
 import { ApiError } from '../../utils/api-error';
+import { ApprovalUtil } from '../../utils/approval.util';
+import { EmployeeAssignmentHistory } from '../employee/employee-assignment';
+import { EmployeeChangeRequest } from '../employee/employee-change-request.model';
+import { EmployeeDraft } from '../employee/employee-draft.model';
+import { EmployeeSuspension } from '../employee/employee-suspension.model';
 import { Employee } from '../employee/employee.model';
 import { EmployeeRepository } from '../employee/employee.repository';
+import { Exit } from '../exit/exit.model';
 import { LoanPayment } from '../loans/loan-payment.model';
 import { LoanRepository } from '../loans/loan.repository';
+import { NotificationService } from '../notifications/notification.service';
 import { PayrollBatch } from './payroll-batch.model';
 import { PayrollOverride } from './payroll-override.model';
+import { lockPayrollCompanies } from './payroll-transfer.guard';
 import { Payroll } from './payroll.model';
 import { PayrollRepository } from './payroll.repository';
+import { PayrollPeriodService } from './payroll-period.service';
 import { calculatePayroll, PayPeriod } from './payroll.utils';
 
 type GenerateBatchProp = {
@@ -85,6 +90,41 @@ export class PayrollService {
     return PayrollOverride.findAll({ where: { batchId }, order: [['id', 'DESC']] });
   };
 
+  private static payrollPeriodFactor({
+    employee,
+    payPeriod,
+    companyId,
+    assignments,
+    suspensions,
+    exits,
+    pendingRequests,
+    pendingDrafts,
+  }: {
+    employee: Employee;
+    payPeriod: PayPeriod;
+    companyId: number;
+    assignments: Model[];
+    suspensions: EmployeeSuspension[];
+    exits: Exit[];
+    pendingRequests: Map<number, EmployeeChangeRequest>;
+    pendingDrafts: Map<number, EmployeeDraft>;
+  }): number | null {
+    const pendingRequest = pendingRequests.get(employee.id);
+    if (pendingRequest?.actionType === 'CREATE') return null;
+    const draft = pendingRequest ? pendingDrafts.get(pendingRequest.id) : undefined;
+    if (pendingRequest && !draft) throw ApiError.conflict(`Approved employment status is missing for employee ${employee.id}.`);
+    const approvedStatus = draft ? draft.previousStatus : employee.status;
+    const employeeAssignments = assignments.filter((entry) => Number(entry.get('employeeId')) === employee.id);
+    if (PayrollPeriodService.companyForPeriod(employee, payPeriod, employeeAssignments) !== companyId) return null;
+    return PayrollPeriodService.payFactor(
+      employee,
+      payPeriod,
+      suspensions.filter((suspension) => suspension.employeeId === employee.id),
+      exits.filter((exit) => exit.employeeId === employee.id),
+      approvedStatus,
+    );
+  }
+
   private static readonly processChunk = async ({
     activeEmployees,
     payPeriod,
@@ -107,6 +147,34 @@ export class PayrollService {
   }> => {
     const employeeIds = activeEmployees.map((e) => e.id);
     const allLoansForChunk = await LoanRepository.readEmployeesPayrollLoans(employeeIds, transaction);
+    const assignments = await EmployeeAssignmentHistory.findAll({
+      where: { employeeId: employeeIds },
+      order: [
+        ['appliedAt', 'ASC'],
+        ['id', 'ASC'],
+      ],
+      transaction,
+    });
+    const suspensions = await EmployeeSuspension.findAll({
+      where: { employeeId: employeeIds, status: ['ACTIVE', 'CLOSED'] },
+      transaction,
+    });
+    const exits = await Exit.findAll({
+      where: { employeeId: employeeIds, status: 'approved', finalApprovalStatus: 'approved' },
+      transaction,
+    });
+    const pendingRequests = await EmployeeChangeRequest.findAll({
+      where: { employeeId: employeeIds, status: 'PENDING_APPROVAL' },
+      attributes: ['id', 'employeeId', 'actionType'],
+      transaction,
+    });
+    const pendingDrafts = await EmployeeDraft.findAll({
+      where: { requestId: pendingRequests.map((request) => request.id) },
+      attributes: ['requestId', 'previousStatus'],
+      transaction,
+    });
+    const requestsByEmployee = new Map(pendingRequests.map((request) => [request.employeeId, request]));
+    const draftsByRequest = new Map(pendingDrafts.map((draft) => [draft.requestId, draft]));
 
     const payrollData = [] as CreationAttributes<Payroll>[];
     const loanPaymentsData = [] as CreationAttributes<LoanPayment>[];
@@ -114,6 +182,17 @@ export class PayrollService {
     let totalNet = 0;
 
     for (const _employee of activeEmployees) {
+      const payFactor = this.payrollPeriodFactor({
+        employee: _employee,
+        payPeriod,
+        companyId,
+        assignments,
+        suspensions,
+        exits,
+        pendingRequests: requestsByEmployee,
+        pendingDrafts: draftsByRequest,
+      });
+      if (payFactor === null) continue;
       const employeePayrollLoans = allLoansForChunk.filter((l) => l.employeeId === _employee.id);
 
       const { payroll, applicableLoansForPeriod, netSalary } = calculatePayroll({
@@ -121,6 +200,7 @@ export class PayrollService {
         payPeriod,
         pensionRate,
         payrollLoans: employeePayrollLoans,
+        payFactor,
       });
 
       payrollData.push({
@@ -155,7 +235,7 @@ export class PayrollService {
       }
     }
 
-    await PayrollRepository.bulkCreate(payrollData, transaction);
+    if (payrollData.length) await PayrollRepository.bulkCreate(payrollData, transaction);
 
     if (loanPaymentsData.length > 0) {
       await LoanRepository.createLoanPayment(loanPaymentsData, transaction);
@@ -166,19 +246,17 @@ export class PayrollService {
 
   static readonly generateBatch = async ({ payPeriod, makerId, overwrite, companyId }: GenerateBatchProp) => {
     if (overwrite) throw ApiError.conflict('Payroll regeneration is not available until the replacement approval flow is ready.');
-    const existingPayroll = await PayrollRepository.payPeriodExist({ payPeriod, companyId });
-
-    if (existingPayroll && ['APPROVED'].includes(existingPayroll.status.toUpperCase()) && !overwrite) {
-      throw ApiError.badRequest('Payroll for this period already exists. Kindly use overwrite to regenerate.');
-    }
-
-    if (existingPayroll?.status === 'PENDING_APPROVAL') {
-      throw ApiError.badRequest('Another payroll batch is pending approval. Kindly clear and process again');
-    }
-
     return await db.transaction(async (transaction) => {
       // Serialize with SBU transfers before any read of employees (payroll-transfer.guard.ts).
       await lockPayrollCompanies([companyId], transaction);
+      const candidateCompanies = await EmployeeRepository.payrollCandidateCompanies(companyId, transaction);
+      await lockPayrollCompanies([companyId, ...candidateCompanies], transaction);
+      const existingPayroll = await PayrollRepository.payPeriodExist({ payPeriod, companyId, transaction });
+      if (existingPayroll?.status === 'PAID') throw ApiError.conflict('Paid payroll cannot be regenerated.');
+      if (existingPayroll?.status === 'APPROVED')
+        throw ApiError.badRequest('Payroll for this period already exists. Kindly use overwrite to regenerate.');
+      if (existingPayroll?.status === 'PENDING_APPROVAL')
+        throw ApiError.badRequest('Another payroll batch is pending approval. Kindly clear and process again');
       const CHUNK_SIZE = 500;
       const batchId = crypto.randomUUID();
       const pensionRate = config.get<number>('payroll.pensionRate');
@@ -203,11 +281,12 @@ export class PayrollService {
       );
 
       while (hasMore) {
-        const activeEmployees = await EmployeeRepository.activeEmployeesCompensation({
+        const activeEmployees = await EmployeeRepository.payrollCandidates({
           rows: CHUNK_SIZE,
           page,
           companyId,
           payPeriod,
+          transaction,
         });
 
         if (page === 1 && activeEmployees.length === 0) {
@@ -231,6 +310,8 @@ export class PayrollService {
         if (activeEmployees.length < CHUNK_SIZE) hasMore = false;
         page++;
       }
+
+      if (payrollCounter === 0) throw ApiError.badRequest('No eligible employee found for this payroll period.');
 
       await batch.update({ totalGross, totalNet, recordCount: payrollCounter }, { transaction });
 

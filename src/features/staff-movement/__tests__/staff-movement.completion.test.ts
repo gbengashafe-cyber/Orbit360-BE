@@ -374,9 +374,9 @@ test('failure to resume, direct reports, stale source, amendments, concurrency a
 
 test('cross-SBU completion is payroll-safe and payroll eligibility follows the SBU (D22–D26)', async () => {
   // Origin payroll history: x4 paid two periods ago but not last period; x3 never paid.
-  await setStatus('x3', 'SUSPENDED');
+  await setStatus('x3', 'CANCELLED');
   const older = await generate(org.A, shiftPeriod(P, -2));
-  await setStatus('x4', 'SUSPENDED');
+  await setStatus('x4', 'CANCELLED');
   const last = await generate(org.A, Q);
   await PayrollService.approveBatch({ id: last.id, checkerId: p.manager.user, approverNote: 'ok' });
   await setStatus('x4', 'ACTIVE');
@@ -390,24 +390,30 @@ test('cross-SBU completion is payroll-safe and payroll eligibility follows the S
   assert.equal(x1.status, 'COMPLETED');
   const moved = await emp('x1');
   assert.equal(moved.companyId, org.B);
+  const movementHistory = await db.query<{ payroll_start_period: string }>(
+    'SELECT payroll_start_period FROM employee_assignment_history WHERE employee_id = ? AND source = ?',
+    { replacements: [p.x1.employee, 'STAFF_MOVEMENT'], type: QueryTypes.SELECT },
+  );
+  assert.equal(movementHistory[0].payroll_start_period, P);
   assert.equal(moved.departmentId, org.b1);
   assert.equal(moved.annualBasicSalary, (await emp('x2')).annualBasicSalary);
 
   // Origin generates P without x1; then x2 (now paid P by A) cannot move for P.
-  await setStatus('x3', 'SUSPENDED');
-  await setStatus('x4', 'SUSPENDED');
+  await setStatus('x3', 'CANCELLED');
+  await setStatus('x4', 'CANCELLED');
   const originP = await generate(org.A, P);
   await setStatus('x3', 'ACTIVE');
   await setStatus('x4', 'ACTIVE');
   assert.ok(!(await payrollOf('x1')).some((row) => row.pay_period === P));
-  // D25: an unguarded SBU change (simulated) can no longer break the destination's batch.
+  // D25: an unguarded SBU change (simulated) must be resolved before the destination generates payroll.
   await db.query('UPDATE employees SET company_id = ?, department_id = ? WHERE id = ?', {
     replacements: [org.B, org.b1, p.x2.employee],
   });
-  const destinationP = await generate(org.B, P);
+  await assert.rejects(generate(org.B, P), /already included in another company's payroll/);
   await db.query('UPDATE employees SET company_id = ?, department_id = ? WHERE id = ?', {
     replacements: [org.A, org.a1, p.x2.employee],
   });
+  const destinationP = await generate(org.B, P);
   assert.ok(originP.id && destinationP.id);
   const x1Rows = await payrollOf('x1');
   assert.deepEqual(
@@ -464,14 +470,18 @@ test('cross-SBU completion is payroll-safe and payroll eligibility follows the S
   });
   await EmployeeService.approveMaintenance(allowed.id, p.manager.user, 'ok');
   assert.equal((await emp('x6')).companyId, org.B);
-  const emHistory = await db.query<{ source: string }>('SELECT source FROM employee_assignment_history WHERE employee_id = ?', {
-    replacements: [p.x6.employee],
-    type: QueryTypes.SELECT,
-  });
+  const emHistory = await db.query<{ source: string; payroll_start_period: string }>(
+    'SELECT source, payroll_start_period FROM employee_assignment_history WHERE employee_id = ?',
+    {
+      replacements: [p.x6.employee],
+      type: QueryTypes.SELECT,
+    },
+  );
   assert.deepEqual(
     emHistory.map((h) => h.source),
     ['EMPLOYEE_MAINTENANCE'],
   );
+  assert.equal(emHistory[0].payroll_start_period, shiftPeriod(P, 1));
 });
 
 test('event recipients use explicit HR scope and never include the employee before completion', async () => {
@@ -540,22 +550,18 @@ test('payroll generation and cross-SBU completion serialize in both orders (no w
     r = await act('manager', r, 'AUTHORIZE', { payrollReadiness: { confirmed: true, payrollPeriod: period } });
     return act('receiverD', r, 'ACCEPT');
   };
-  const original = EmployeeRepository.activeEmployeesCompensation;
+  const original = EmployeeRepository.payrollCandidates;
 
   // Order 1: the origin's generation for P holds the SBU lock first; completion waits, then is refused.
   const y1 = await accepted('y1', P);
   const g1 = gate();
-  const generation = mock.method(
-    EmployeeRepository,
-    'activeEmployeesCompensation',
-    async (args: Parameters<typeof original>[0]) => {
-      if (args.companyId === C) {
-        g1.reach();
-        await g1.opened;
-      }
-      return original(args);
-    },
-  );
+  const generation = mock.method(EmployeeRepository, 'payrollCandidates', async (args: Parameters<typeof original>[0]) => {
+    if (args.companyId === C) {
+      g1.reach();
+      await g1.opened;
+    }
+    return original(args);
+  });
   const originRun = generate(C, P);
   await g1.reached;
   const completion1 = act('receiverD', y1, 'CONFIRM_RESUMPTION', { actualResumptionDate: today });

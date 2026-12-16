@@ -30,7 +30,9 @@ test('replacement storage preserves current payroll and repayments without doubl
     await db.query(`CREATE TABLE loan_payments (id INT PRIMARY KEY AUTO_INCREMENT, company_id INT, loan_id INT NOT NULL,
       employee_id INT NOT NULL, pay_period VARCHAR(7) NOT NULL, amount DECIMAL(15,2) NOT NULL, payment_date DATE NOT NULL,
       created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL)`);
-    for (const table of ['employees', 'companies', 'loans']) await db.query(`CREATE TABLE \`${table}\` LIKE \`${source}\`.\`${table}\``);
+    for (const table of ['employees', 'employee_change_requests', 'employee_drafts', 'companies', 'loans', 'employee_assignment_history', 'employee_suspensions', 'exits']) await db.query(`CREATE TABLE \`${table}\` LIKE \`${source}\`.\`${table}\``);
+    const assignmentColumns = await db.getQueryInterface().describeTable('employee_assignment_history');
+    if (!assignmentColumns.payroll_start_period) await db.getQueryInterface().addColumn('employee_assignment_history', 'payroll_start_period', { type: Sequelize.STRING(7), allowNull: true });
     const loanColumns = await db.getQueryInterface().describeTable('loans');
     if (!loanColumns.disbursement_date) await db.getQueryInterface().addColumn('loans', 'disbursement_date', { type: Sequelize.DATEONLY, allowNull: true });
     if (!loanColumns.payoff_date) await db.getQueryInterface().addColumn('loans', 'payoff_date', { type: Sequelize.DATEONLY, allowNull: true });

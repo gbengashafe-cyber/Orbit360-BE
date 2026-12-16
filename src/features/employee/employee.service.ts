@@ -199,17 +199,21 @@ export class EmployeeService {
     await db.transaction(async (t) => {
       // D19: covers amendments raised before a movement was submitted (pre-existing data or a race).
       const draft = await EmployeeDraft.findOne({ where: { requestId }, transaction: t });
-      // An SBU change serializes with payroll generation: lock both SBU rows before the employee row (D25, D26).
+      // All approved employee changes serialize with payroll, including historical payroll for their current SBU.
       let lockedCompanies: number[] = [];
-      if (request.actionType === 'UPDATE' && request.employeeId) {
+      let originalCompanyId: number | null = null;
+      if (request.employeeId) {
         const current = await Employee.findByPk(request.employeeId, { attributes: ['companyId'], transaction: t });
         const target = draft?.companyId;
-        await assertNoSubmittedMovement(request.employeeId, t, async () => {
-          if (current && target != null && Number(target) !== current.companyId) {
-            lockedCompanies = [current.companyId, Number(target)];
+        const lockApprovalCompanies = async () => {
+          if (current) {
+            originalCompanyId = current.companyId;
+            lockedCompanies = [current.companyId, ...(target != null ? [Number(target)] : [])];
             await lockPayrollCompanies(lockedCompanies, t);
           }
-        });
+        };
+        if (request.actionType === 'UPDATE') await assertNoSubmittedMovement(request.employeeId, t, lockApprovalCompanies);
+        else await lockApprovalCompanies();
       }
 
       if (!draft) {
@@ -218,6 +222,8 @@ export class EmployeeService {
 
       const employeeBefore = await Employee.findByPk(request.employeeId, { transaction: t, lock: t.LOCK.UPDATE });
       if (!employeeBefore) throw ApiError.notFound('Employee not found');
+      if (originalCompanyId !== employeeBefore.companyId)
+        throw ApiError.conflict('The employee company changed while this approval was processed. Please retry.');
       const assigningCompany = request.actionType === 'CREATE' || employeeBefore.companyId !== draft.companyId;
       if (assigningCompany) await companyAssignmentService.assertAssignable({ companyId: draft.companyId, transaction: t });
       const assigningDepartment = request.actionType === 'CREATE' || employeeBefore.departmentId !== draft.departmentId;
@@ -292,6 +298,7 @@ export class EmployeeService {
               supervisorId: (fieldsToUpdate.supervisorId as number | null | undefined) ?? null,
             },
             effectiveDate: new Date().toISOString().slice(0, 10),
+            payrollStartPeriod: sbuPayrollPeriod,
             source: 'EMPLOYEE_MAINTENANCE',
             sourceId: requestId,
             appliedByUserId: checkerId,

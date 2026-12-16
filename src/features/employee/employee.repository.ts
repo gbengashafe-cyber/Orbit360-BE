@@ -67,37 +67,52 @@ export class EmployeeRepository {
     return EmployeeChangeRequest.update({ status, reviewedBy: checkerId }, { where: { id }, transaction });
   };
 
-  /**
-   * Payroll eligibility is derived from the authoritative employee SBU (D26). Employees already paid for the period by
-   * another SBU (for example before a cross-SBU transfer) are excluded, so each SBU's batch is independent (D25) and the
-   * (employee_id, pay_period) uniqueness can never fail a whole batch.
-   */
-  static readonly activeEmployeesCompensation = ({
+  private static payrollCandidateScope(companyId: number) {
+    return {
+      status: ['ACTIVE', 'ON_LEAVE', 'SUSPENDED', 'EXITED', 'PENDING_APPROVAL'],
+      [Op.or]: [
+        { companyId },
+        {
+          id: {
+            [Op.in]: literal(
+              `(SELECT employee_id FROM employee_assignment_history WHERE previous_company_id = ${db.escape(companyId)} OR new_company_id = ${db.escape(companyId)})`,
+            ),
+          },
+        },
+      ],
+    };
+  }
+
+  static readonly payrollCandidateCompanies = async (companyId: number, transaction?: Transaction) => {
+    const candidates = await Employee.findAll({
+      where: this.payrollCandidateScope(companyId),
+      attributes: ['companyId'],
+      group: ['companyId'],
+      transaction,
+      raw: true,
+    });
+    return candidates.map((employee) => employee.companyId);
+  };
+
+  static readonly payrollCandidates = ({
     rows,
     page,
     companyId,
-    payPeriod,
+    transaction,
   }: {
     rows: number;
     page: number;
     companyId: number;
     payPeriod?: string;
+    transaction?: Transaction;
   }) => {
     const offset = (page - 1) * rows;
-    const paidElsewhere = payPeriod
-      ? {
-          id: {
-            [Op.notIn]: literal(
-              `(SELECT p.employee_id FROM payrolls p JOIN payroll_batches pb ON pb.batch_id = p.batch_id WHERE pb.pay_period = ${db.escape(payPeriod)} AND p.company_id <> ${db.escape(companyId)} AND pb.status IN ('APPROVED', 'PAID', 'PENDING_APPROVAL'))`,
-            ),
-          },
-        }
-      : {};
     return Employee.findAll({
-      where: { status: ['ACTIVE', 'ON_LEAVE'], companyId, ...paidElsewhere },
+      where: this.payrollCandidateScope(companyId),
       order: [['id', 'ASC']],
       limit: rows,
       offset,
+      transaction,
     });
   };
 

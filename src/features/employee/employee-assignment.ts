@@ -17,6 +17,7 @@ export const EmployeeAssignmentHistory = db.define(
     previousSupervisorId: DataTypes.INTEGER,
     newSupervisorId: DataTypes.INTEGER,
     effectiveDate: { type: DataTypes.DATEONLY, allowNull: false },
+    payrollStartPeriod: DataTypes.STRING(7),
     appliedAt: { type: DataTypes.DATE, allowNull: false },
     source: { type: DataTypes.STRING(32), allowNull: false },
     sourceId: { type: DataTypes.INTEGER, allowNull: false },
@@ -44,6 +45,7 @@ export async function recordAssignmentChange(
     previous: Assignment;
     next: Assignment;
     effectiveDate: string;
+    payrollStartPeriod?: string | null;
     source: 'STAFF_MOVEMENT' | 'EMPLOYEE_MAINTENANCE';
     sourceId: number;
     sourceReference?: string | null;
@@ -62,6 +64,7 @@ export async function recordAssignmentChange(
       previousSupervisorId: input.previous.supervisorId,
       newSupervisorId: input.next.supervisorId,
       effectiveDate: input.effectiveDate,
+      payrollStartPeriod: input.payrollStartPeriod ?? null,
       appliedAt: new Date(),
       source: input.source,
       sourceId: input.sourceId,
