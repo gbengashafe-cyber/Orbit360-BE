@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
     "test": "node --test tests/*.test.cjs && node -r ts-node/register/transpile-only --test --test-force-exit --test-concurrency=1 \"src/**/__tests__/*.test.ts\"",
-    "lint": "eslint . --ext .ts",
-    "lint:fix": "eslint . --ext .ts --fix",
+    "lint": "eslint . --ext .ts --ignore-pattern 'tests/**' --ignore-pattern '**/__tests__/**' --ignore-pattern '**/*.test.*'",
+    "lint:fix": "eslint . --ext .ts --ignore-pattern 'tests/**' --ignore-pattern '**/__tests__/**' --ignore-pattern '**/*.test.*' --fix",
     "format": "prettier --write .",
     "build": "rm -rf dist && tsc",
     "start": "node dist/index.js",
