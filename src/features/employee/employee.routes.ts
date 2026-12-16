@@ -30,6 +30,7 @@ router.patch('/loans/:loanId/cancellation', EmployeeController.cancelLoanRequest
 router.get('/', hasRequiredPermission('LIST_EMPLOYEES'), EmployeeController.getAll);
 router.get('/directory', hasRequiredPermission('LIST_EMPLOYEES'), EmployeeController.getDirectory);
 router.get('/audit-directory', hasRequiredPermission('LIST_EMPLOYEE_DIRECTORY'), EmployeeController.getAuditDirectory);
+router.get('/:id/suspensions', hasRequiredPermission('MANAGE_EMPLOYEES'), EmployeeController.getSuspensions);
 router.get('/:id', hasRequiredPermission('LIST_EMPLOYEES'), EmployeeController.getById);
 router.post('/', hasRequiredPermission('MANAGE_EMPLOYEES'), validateCreateEmployee, EmployeeController.createCreationRequest);
 router.patch(

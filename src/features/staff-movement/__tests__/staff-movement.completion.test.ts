@@ -101,7 +101,7 @@ const generate = (companyId: number, payPeriod: string) =>
   PayrollService.generateBatch({ payPeriod: payPeriod as never, makerId: p.officer.user, overwrite: false, companyId });
 const payrollOf = (who: string) =>
   db.query<{ pay_period: string; company_id: number }>(
-    'SELECT pay_period, company_id FROM payrolls WHERE employee_id = ? ORDER BY pay_period',
+    'SELECT pb.pay_period, p.company_id FROM payrolls p JOIN payroll_batches pb ON pb.batch_id = p.batch_id WHERE p.employee_id = ? ORDER BY pb.pay_period',
     { replacements: [p[who].employee], type: QueryTypes.SELECT },
   );
 

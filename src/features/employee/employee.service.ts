@@ -26,6 +26,8 @@ import { EmployeeChangeRequest } from './employee-change-request.model';
 import { EmployeeDraft } from './employee-draft.model';
 import { Employee } from './employee.model';
 import { EmployeeRepository, ReadAllPropsWithNoCompany } from './employee.repository';
+import { EmployeeSuspensionRequest } from './employee-suspension.model';
+import { EmployeeSuspensionService } from './employee-suspension.service';
 import { scheduleEmployeeSbuReassignmentNotification } from './employee-sbu.notifications';
 
 export class EmployeeService {
@@ -94,10 +96,15 @@ export class EmployeeService {
     payload: any;
     makerId: number;
   }) => {
+    if (payload.suspension) return EmployeeSuspensionService.submit(employeeId, makerId, payload.suspension);
     return await db.transaction(async (t) => {
       // D19: an amendment snapshots the whole record, so it must not race a submitted Staff Movement request.
       await assertNoSubmittedMovement(employeeId, t);
-      const pendingMaintenance = await EmployeeChangeRequest.findOne({ where: { employeeId, status: 'PENDING_APPROVAL' } });
+      await EmployeeSuspensionService.assertNoScheduledSuspension(employeeId, t);
+      const pendingMaintenance = await EmployeeChangeRequest.findOne({
+        where: { employeeId, status: 'PENDING_APPROVAL' },
+        transaction: t,
+      });
 
       if (pendingMaintenance) {
         throw ApiError.conflict(
@@ -110,7 +117,13 @@ export class EmployeeService {
       if (!employeeExistingData) {
         throw ApiError.notFound('Employee not found');
       }
+      const requestsManualSuspension =
+        payload.status?.toUpperCase() === 'SUSPENDED' && employeeExistingData.status !== 'SUSPENDED';
+      if (requestsManualSuspension) throw ApiError.badRequest('Submit suspension terms to suspend an employee');
       const isChangingCompany = payload.companyId && Number(payload.companyId) !== employeeExistingData.companyId;
+      if (isChangingCompany) await EmployeeSuspensionService.assertNoOpenSuspension(employeeId, t);
+      const isReinstating = employeeExistingData.status === 'SUSPENDED' && payload.status?.toUpperCase() === 'ACTIVE';
+      if (isReinstating) await EmployeeSuspensionService.assertReinstatementAllowed(employeeId, t);
       if (isChangingCompany)
         await companyAssignmentService.assertAssignable({ companyId: Number(payload.companyId), transaction: t });
       const isChangingDepartment = payload.departmentId && Number(payload.departmentId) !== employeeExistingData.departmentId;
@@ -120,10 +133,11 @@ export class EmployeeService {
       if (isChangingRole) await jobRoleAssignmentService.assertAssignable({ roleId: Number(payload.jobRoleId), transaction: t });
 
       const previousStatus = employeeExistingData.status;
-      employeeExistingData.update({ status: 'PENDING_APPROVAL' }, { silent: true, transaction: t });
+      if (previousStatus !== 'SUSPENDED') {
+        await employeeExistingData.update({ status: 'PENDING_APPROVAL' }, { silent: true, transaction: t });
+      }
 
-      const shouldUpdateExitDate =
-        employeeExistingData.status?.toUpperCase() !== 'EXITED' && payload?.status?.toUpperCase() === 'EXITED';
+      const shouldUpdateExitDate = previousStatus?.toUpperCase() !== 'EXITED' && payload?.status?.toUpperCase() === 'EXITED';
 
       if (shouldUpdateExitDate) {
         payload = { ...payload, exitDate: new Date() };
@@ -141,6 +155,7 @@ export class EmployeeService {
       await EmployeeDraft.create(
         {
           ...employeeExistingData.get({ plain: true }),
+          status: previousStatus,
           ...payload,
           id: undefined,
           requestId: request.id,
@@ -172,6 +187,10 @@ export class EmployeeService {
     if (request.requestedBy === checkerId) {
       throw ApiError.badRequest('Maker-Checker violation: You cannot approve/reject your own request.');
     }
+
+    const suspensionRequest =
+      request.actionType === 'UPDATE' && (await EmployeeSuspensionRequest.findOne({ where: { requestId } }));
+    if (suspensionRequest) return EmployeeSuspensionService.decide(requestId, checkerId, true, reason);
 
     let employeeEmail: string = '',
       shouldCreateUser = false;
@@ -225,6 +244,8 @@ export class EmployeeService {
 
       // eslint-disable-next-line @typescript-eslint/no-unused-vars, sonarjs/no-unused-vars
       const { id: _dId, requestId: _rId, previousStatus: _ps, ...fieldsToUpdate } = draft.get({ plain: true });
+      const suspensionStatusWasNotChanged = draft.previousStatus === 'SUSPENDED' && fieldsToUpdate.status === 'SUSPENDED';
+      if (suspensionStatusWasNotChanged) fieldsToUpdate.status = employeeBefore.status;
 
       if (request.actionType === 'CREATE') {
         (fieldsToUpdate as any).approvedBy = checkerId;
@@ -238,6 +259,7 @@ export class EmployeeService {
           : null;
       let sbuPayrollPeriod: string | null = null;
       if (before && fieldsToUpdate.companyId != null && Number(fieldsToUpdate.companyId) !== before.companyId) {
+        await EmployeeSuspensionService.assertNoOpenSuspension(before.id, t);
         if (!lockedCompanies.includes(before.companyId) || !lockedCompanies.includes(Number(fieldsToUpdate.companyId)))
           throw ApiError.conflict('The employee record changed while this approval was processed. Please retry.');
         sbuPayrollPeriod = await nextUnpaidPeriod(before.id, t);
@@ -252,6 +274,8 @@ export class EmployeeService {
         );
       }
 
+      const isReinstating = draft.previousStatus === 'SUSPENDED' && fieldsToUpdate.status === 'ACTIVE';
+      if (isReinstating && request.employeeId) await EmployeeSuspensionService.closeForReinstatement(request.employeeId, t);
       await Employee.update(fieldsToUpdate, { where: { id: request.employeeId }, silent: true, transaction: t });
       if (before)
         await recordAssignmentChange(
@@ -378,6 +402,10 @@ export class EmployeeService {
       throw ApiError.badRequest('Maker-Checker violation: You cannot approve/reject your own request.');
     }
 
+    const suspensionRequest =
+      request.actionType === 'UPDATE' && (await EmployeeSuspensionRequest.findOne({ where: { requestId } }));
+    if (suspensionRequest) return EmployeeSuspensionService.decide(requestId, checkerId, false, reason);
+
     const rejectionNote = ApprovalUtil.requireRejectionNote(reason);
     return await db.transaction(async (t) => {
       const [updated] = await EmployeeChangeRequest.update(
@@ -400,10 +428,12 @@ export class EmployeeService {
         throw ApiError.internalServerError('Could not complete this request. Kindly contact the system administrator');
       }
 
-      await Employee.update(
-        { status: draft.previousStatus },
-        { where: { id: request.employeeId }, fields: ['status'], silent: true, transaction: t },
-      );
+      if (draft.previousStatus !== 'SUSPENDED') {
+        await Employee.update(
+          { status: draft.previousStatus },
+          { where: { id: request.employeeId, status: 'PENDING_APPROVAL' }, fields: ['status'], silent: true, transaction: t },
+        );
+      }
     });
   };
 

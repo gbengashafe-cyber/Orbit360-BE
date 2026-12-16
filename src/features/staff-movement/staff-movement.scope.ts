@@ -2,6 +2,7 @@ import { Op, Transaction } from 'sequelize';
 import { ApiError } from '../../utils/api-error';
 import { Employee } from '../employee/employee.model';
 import { EmployeeChangeRequest } from '../employee/employee-change-request.model';
+import { EmployeeSuspension } from '../employee/employee-suspension.model';
 import { JobRolePermissions } from '../permissions/permission.model';
 import { identity, MovementIdentity } from './staff-movement.authority';
 import { TERMINAL_STATES } from './staff-movement.foundation';
@@ -107,6 +108,13 @@ export async function assertNoPendingAmendment(employeeId: number, transaction: 
     throw ApiError.conflict(
       'This employee has a pending employee-record amendment. It must be approved or rejected before the movement can continue.',
     );
+  const openSuspension = await EmployeeSuspension.findOne({
+    where: { employeeId, status: 'ACTIVE' },
+    attributes: ['id'],
+    transaction,
+    lock: transaction.LOCK.SHARE,
+  });
+  if (openSuspension) throw ApiError.conflict('The suspension must be closed before staff movement can continue.');
 }
 
 /**

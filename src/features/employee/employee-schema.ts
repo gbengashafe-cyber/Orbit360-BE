@@ -88,7 +88,7 @@ export const EmployeeFields: ModelAttributes<Model, any> = {
   bankName: {
     type: DataTypes.STRING(50),
     set(value: string) {
-      this.setDataValue('bankName', value.toUpperCase());
+      this.setDataValue('bankName', value?.toUpperCase() ?? null);
     },
   },
   bankCode: {
@@ -100,7 +100,7 @@ export const EmployeeFields: ModelAttributes<Model, any> = {
   accountName: {
     type: DataTypes.STRING(100),
     set(value: string) {
-      this.setDataValue('accountName', value.toUpperCase());
+      this.setDataValue('accountName', value?.toUpperCase() ?? null);
     },
   },
   beneficiaryName: { type: DataTypes.STRING(100) },

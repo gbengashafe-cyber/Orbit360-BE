@@ -1,4 +1,5 @@
 import { Op } from 'sequelize';
+import { db } from '../db';
 import { CompanyChangeRequest } from '../features/company/company-change-request.model';
 import { Company } from '../features/company/company.model';
 import { Complaint } from '../features/complaints/complaint.model';
@@ -9,6 +10,7 @@ import { DepartmentChangeRequest } from '../features/department/department-chang
 import { Department } from '../features/department/department.model';
 import { EmployeeChangeRequest } from '../features/employee/employee-change-request.model';
 import { EmployeeDraft } from '../features/employee/employee-draft.model';
+import { EmployeeSuspension, EmployeeSuspensionRequest } from '../features/employee/employee-suspension.model';
 import { Employee } from '../features/employee/employee.model';
 import { Exit } from '../features/exit/exit.model';
 import { JobRoleChangeRequest } from '../features/job-role/job-role-change-request.model';
@@ -53,6 +55,20 @@ export class AuthorizationRepository {
 
   private static pendingPayrollScope(userId: number) {
     return { status: 'PENDING_APPROVAL', createdBy: { [Op.ne]: userId } };
+  }
+
+  private static pendingEmployeeScope(userId: number, userEmployeeId?: number) {
+    const ordinaryRequest =
+      'NOT EXISTS (SELECT 1 FROM employee_suspension_requests sr WHERE sr.request_id = `EmployeeChangeRequest`.`id`)';
+    const sameCompany = userEmployeeId
+      ? ` OR EXISTS (SELECT 1 FROM employee_suspension_requests sr JOIN employees reviewer ON reviewer.id = ${db.escape(userEmployeeId)} AND reviewer.company_id = sr.company_id WHERE sr.request_id = \`EmployeeChangeRequest\`.\`id\`)`
+      : '';
+    return {
+      status: 'PENDING_APPROVAL',
+      requestedBy: { [Op.ne]: userId },
+      ...(userEmployeeId ? { employeeId: { [Op.ne]: userEmployeeId } } : {}),
+      [Op.and]: [db.literal(`(${ordinaryRequest}${sameCompany})`)],
+    };
   }
 
   private static pendingPayrollOverrideScope(userId: number) {
@@ -216,11 +232,7 @@ export class AuthorizationRepository {
     if (modules.includes('EMPLOYEES')) {
       tasks.push(
         EmployeeChangeRequest.count({
-          where: {
-            status: 'PENDING_APPROVAL',
-            requestedBy: { [Op.ne]: userId },
-            ...(userEmployeeId ? { employeeId: { [Op.ne]: userEmployeeId } } : {}),
-          },
+          where: this.pendingEmployeeScope(userId, userEmployeeId),
         }).then((c) => ({
           key: 'employees',
           count: c,
@@ -403,11 +415,7 @@ export class AuthorizationRepository {
       }
       case 'EMPLOYEES': {
         return EmployeeChangeRequest.findAndCountAll({
-          where: {
-            status: 'PENDING_APPROVAL',
-            requestedBy: { [Op.ne]: userId },
-            ...(userEmployeeId ? { employeeId: { [Op.ne]: userEmployeeId } } : {}),
-          },
+          where: this.pendingEmployeeScope(userId, userEmployeeId),
           limit: rows,
           offset,
           distinct: true,
@@ -425,6 +433,13 @@ export class AuthorizationRepository {
                 { model: Department, attributes: ['id', 'name'] },
                 { model: Company, attributes: ['id', 'name'] },
                 { model: JobRole, attributes: ['id', 'title'] },
+              ],
+            },
+            {
+              model: EmployeeSuspensionRequest,
+              as: 'suspensionRequest',
+              include: [
+                { model: EmployeeSuspension, as: 'suspension', attributes: ['id', 'startDate', 'endDate', 'payPercentage'] },
               ],
             },
             {

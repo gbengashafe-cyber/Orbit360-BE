@@ -502,8 +502,12 @@ test('legacy configuration is frozen and HR scope grants are administered explic
   const grant = (input: object) =>
     manage((s) => s.grantHrScope({ authority: 'HR_OFFICER', startsOn: '2020-01-01', ...input } as never));
   await assert.rejects(grant({ userId: p.configurator.user, companyId: org.A }), /yourself/);
-  await assert.rejects(grant({ userId: p.unscoped.user, companyId: null }), /administrator/);
-  await assert.rejects(grant({ userId: p.unscoped.user, companyId: org.B }), /administrator/);
+  const groupScope = await grant({ userId: p.unscoped.user, companyId: null });
+  assert.equal(groupScope.get('companyId'), null);
+  await manage((s) => s.revokeHrScope(Number(groupScope.get('id'))));
+  const otherCompanyScope = await grant({ userId: p.unscoped.user, companyId: org.B });
+  assert.equal(otherCompanyScope.get('companyId'), org.B);
+  await manage((s) => s.revokeHrScope(Number(otherCompanyScope.get('id'))));
   await assert.rejects(grant({ userId: p.s1.user, companyId: org.A }), /matching HR permission/);
   const row = await grant({ userId: p.unscoped.user, companyId: org.A });
   assert.ok((await listRequests(p.unscoped.user, { view: 'accessible' })).total >= 0);

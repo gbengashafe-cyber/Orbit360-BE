@@ -11,6 +11,33 @@ export const MONEY_PRECISION = {
 
 const emptyToNull = (val: unknown) => (val === '' ? null : val);
 
+const suspensionSchema = z
+  .discriminatedUnion('requestType', [
+    z
+      .object({
+        requestType: z.literal('CREATE'),
+        startDate: z.iso.date(),
+        endDate: z.iso.date().nullable(),
+        payPercentage: z.number().int().min(0).max(100),
+      })
+      .strict(),
+    z
+      .object({
+        requestType: z.literal('AMEND'),
+        suspensionId: z.number().int().positive(),
+        startDate: z.iso.date(),
+        endDate: z.iso.date().nullable(),
+        payPercentage: z.number().int().min(0).max(100),
+      })
+      .strict(),
+    z.object({ requestType: z.literal('LIFT'), suspensionId: z.number().int().positive(), endDate: z.iso.date() }).strict(),
+    z.object({ requestType: z.literal('CANCEL'), suspensionId: z.number().int().positive() }).strict(),
+  ])
+  .refine((value) => !('startDate' in value) || !value.endDate || value.endDate >= value.startDate, {
+    message: 'The suspension end date cannot be before its start date',
+    path: ['endDate'],
+  });
+
 const employeeSchema = z.object({
   firstName: z.string().min(1, 'First name is required').max(50, 'First name cannot exceed 50 characters'),
   lastName: z.string().min(1, 'Last name is required').max(50, 'Last name cannot exceed 50 characters'),
@@ -50,10 +77,14 @@ const employeeSchema = z.object({
 const updateEmployeeSchema = employeeSchema
   .extend({
     status: z.preprocess((val) => (typeof val === 'string' ? val.toUpperCase() : val), z.enum(employeeStatus).optional()),
+    suspension: suspensionSchema.optional(),
   })
-  .partial();
+  .partial()
+  .refine((value) => !value.suspension || Object.keys(value).every((key) => key === 'suspension' || key === 'shouldCreateUser'), {
+    message: 'Suspension terms must be submitted separately from employee changes',
+  });
 
-const validate = (schema: z.ZodObject<any>) => {
+const validate = (schema: z.ZodType<any>) => {
   return (req: Request, _res: Response, next: NextFunction) => {
     const result = schema.parse(req.body);
 

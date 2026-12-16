@@ -3,7 +3,7 @@ import { db } from '../../db';
 import { User } from '../users/user.model';
 import { Employee } from './employee.model';
 
-export const changeRequestStatus = ['PENDING_APPROVAL', 'APPROVED', 'REJECTED'] as const;
+export const changeRequestStatus = ['PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'STALE'] as const;
 export const ACTION_TYPES = ['CREATE', 'UPDATE'] as const;
 
 export class EmployeeChangeRequest extends Model<

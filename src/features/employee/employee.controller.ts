@@ -7,8 +7,15 @@ import { PayrollRepository } from '../payroll/payroll.repository';
 import { TrainingRequestService } from '../training/training-request.service';
 import { EmployeeRepository } from './employee.repository';
 import { EmployeeService } from './employee.service';
+import { EmployeeSuspensionService } from './employee-suspension.service';
 
 export class EmployeeController {
+  static readonly getSuspensions = async (req: Request, res: Response) => {
+    const employeeId = Number(req.params.id);
+    if (!Number.isInteger(employeeId) || employeeId < 1) throw ApiError.badRequest('Invalid employee ID');
+    const suspensions = await EmployeeSuspensionService.list(employeeId, requireUser(req).id);
+    return res.json(ApiResponse({ data: suspensions, message: 'Employee suspensions fetched successfully' }));
+  };
   static readonly getAuditDirectory = async (req: Request, res: Response) => {
     const { page, rows } = req.pagination;
     const result = await EmployeeRepository.findAuditDirectory({ page, rows, filters: req.parsedQuery });
