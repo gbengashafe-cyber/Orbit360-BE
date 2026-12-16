@@ -1,14 +1,14 @@
-# Staff Movement Revision 5: Notification Center completion
+# Staff Movement Revision 5: Notification Centre completion
 
 **Status:** implemented and live-verified on 1 Dec 2026 on `amelia/phase-2`. This is the preserved Revision 5 evidence record; Revision 6 was subsequently completed and received product-owner acceptance on 4 Dec 2026. The developer owns all staging, commits and pushes.
 
 ## Implemented
 
-- Added strict `STAFF_MOVEMENT` events for submission/resubmission, both HR authorization stages, receiver acceptance/decline, return, resumption-date authorization, cancellation, completion, payroll-eligibility reassignment and pending supervisor-approval reassignment.
+- Added strict `STAFF_MOVEMENT` events for submission/resubmission, both HR authorisation stages, receiver acceptance/decline, return, resumption-date authorisation, cancellation, completion, payroll-eligibility reassignment and pending supervisor-approval reassignment.
 - Resolves recipients from the approved event audience matrix and current explicit HR scopes. Later-stage reviewers are not notified early. The employee receives only the final safe completion notice.
 - Schedules delivery after the movement transaction commits, with `event:recordId:revision` occurrence keys. Notification failures remain best-effort and do not reverse a committed movement.
-- Added post-commit `EMPLOYEE_SBU_REASSIGNED` delivery for authorized Employee Management SBU changes to scoped HR Officers and HR Managers.
-- Completed server-backed Notification Center search, mark-unread support and safe destinations. Staff Movement reviewers open the revised request; an employee completion notice opens the employee dashboard.
+- Added post-commit `EMPLOYEE_SBU_REASSIGNED` delivery for authorised Employee Management SBU changes to scoped HR Officers and HR Managers.
+- Completed server-backed Notification Centre search, mark-unread support and safe destinations. Staff Movement reviewers open the revised request; an employee completion notice opens the employee dashboard.
 - Rechecked notification deep links: leave and training details enforce current ownership/current-supervisor or approved workflow permissions. Historical notices do not preserve authority after a supervisor change.
 - Corrected the Training Request form field contract exposed by live acceptance.
 
@@ -19,10 +19,10 @@ No migration, broad permission grant, new external delivery service or workflow 
 | Event/stage | Recipients | Exclusions and timing |
 | --- | --- | --- |
 | Submitted / resubmitted | Eligible HR Officers covering every relevant SBU | HR Managers, receiver and employee excluded; resubmission uses a new revision occurrence. |
-| HR Officer authorized | Eligible in-scope HR Managers | Only after the HR Officer transition commits. |
-| HR Manager authorized | Designated receiving supervisor | Unrelated supervisors excluded. |
+| HR Officer authorised | Eligible in-scope HR Managers | Only after the HR Officer transition commits. |
+| HR Manager authorised | Designated receiving supervisor | Unrelated supervisors excluded. |
 | Accepted / declined / returned | Approved initiator and in-scope participants from the event matrix | Employee excluded; internal reasons remain private. |
-| Resumption date authorized | Receiving supervisor and approved participants | No scheduled reminder or invented escalation. |
+| Resumption date authorised | Receiving supervisor and approved participants | No scheduled reminder or invented escalation. |
 | Cancelled | Initiator, in-scope HR and a handed-off receiver where applicable | Employee excluded. |
 | Completed | In-scope HR, approved workflow participants and affected employee | After assignment/history/resumption commit; employee copy contains assignment/date only. |
 | Payroll eligibility reassigned | In-scope HR Officers and HR Managers | Cross-SBU completion only; no historical payroll rewrite. |
@@ -32,13 +32,13 @@ No migration, broad permission grant, new external delivery service or workflow 
 
 | Module | Implemented coverage and verification | Destination |
 | --- | --- | --- |
-| Leave | Owner submission/outcomes, current-supervisor review, final outcome and approved reliever. Live submission/current-supervisor delivery passed; transition integrations passed automated tests. | Employee leave or authorized approval page. |
-| Loans | Owner submission/outcomes, sequential review then authorization. Live submit, no-premature-authorizer, reviewer recommendation and final rejection passed. | Employee loan or authorized cooperative queue. |
-| Training | Owner submission/outcomes, supervisor, HR review and final queues; TEAM remains submitter-only. Live submission/current-supervisor delivery and direct-toast suppression passed. | Employee training or authorized review queue. |
-| Exit | Owner events plus review/authorization queues. Live submit, no-premature-authorizer and reviewer rejection passed. | Employee exit or authorized exit review. |
-| Complaints | Owner outcomes and bounded confidential review/authorization events with identity-safe payloads. Live reviewer polling and rejection passed. | Employee complaint or authorized complaint queue. |
-| Employee Management | Maker/checker events plus scoped SBU reassignment notice. | Authorization Center when permitted. |
-| Recruitment, Payroll, Documents, Onboarding | Existing approved authorization and maker/owner outcomes preserved and covered by integration tests. | Existing permission-gated routes. |
+| Leave | Owner submission/outcomes, current-supervisor review, final outcome and approved reliever. Live submission/current-supervisor delivery passed; transition integrations passed automated tests. | Employee leave or authorised approval page. |
+| Loans | Owner submission/outcomes, sequential review then authorisation. Live submit, no-premature-authorizer, reviewer recommendation and final rejection passed. | Employee loan or authorised cooperative queue. |
+| Training | Owner submission/outcomes, supervisor, HR review and final queues; TEAM remains submitter-only. Live submission/current-supervisor delivery and direct-toast suppression passed. | Employee training or authorised review queue. |
+| Exit | Owner events plus review/authorization queues. Live submit, no-premature-authorizer and reviewer rejection passed. | Employee exit or authorised exit review. |
+| Complaints | Owner outcomes and bounded confidential review/authorization events with identity-safe payloads. Live reviewer polling and rejection passed. | Employee complaint or authorised complaint queue. |
+| Employee Management | Maker/checker events plus scoped SBU reassignment notice. | Authorisation Centre when permitted. |
+| Recruitment, Payroll, Documents, Onboarding | Existing approved authorisation and maker/owner outcomes preserved and covered by integration tests. | Existing permission-gated routes. |
 | Payslips | No approved payslip-availability event exists. | Proposed enhancement only. |
 
 ## Live acceptance
@@ -47,7 +47,7 @@ Both tracked scripts use Playwright Core with installed Microsoft Edge, isolated
 
 | Scenario | Result | Evidence |
 | --- | --- | --- |
-| A — Notification Center fundamentals | PASS | Bell/dropdown, feed, search/category/read filters, read/unread, mark-all, persistence, preferences, account isolation and mobile. |
+| A — Notification Centre fundamentals | PASS | Bell/dropdown, feed, search/category/read filters, read/unread, mark-all, persistence, preferences, account isolation and mobile. |
 | B — Existing workflows | PASS | Real UI submissions for Leave, Loan, Training, Exit and Complaint; correct next recipient, no premature later-stage event, and representative outcomes. Other variants have real-MySQL integration coverage. |
 | C — Same-SBU movement | PASS | Full UI chain, stage notices, employee privacy and persisted assignment. |
 | D — Cross-SBU movement | PASS | Scoped HR, receiver, completion/payroll notices and persistence. |

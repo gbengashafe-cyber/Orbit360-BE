@@ -9,10 +9,10 @@
 - [x] Replace the retired employee-initiated/configurable frontend with supervisor Outgoing, Incoming, Drafts and History views.
 - [x] Implement the four-step direct-report movement wizard with dependent SBU, department and receiving-supervisor options.
 - [x] Implement capability-driven request details and every action exposed by `permittedActions`.
-- [x] Implement HR Awaiting my authorization, In progress, Completed and Closed views.
-- [x] Implement cross-SBU payroll-readiness, resumption-date authorization and actual-resumption confirmation.
+- [x] Implement HR Awaiting my authorisation, In progress, Completed and Closed views.
+- [x] Implement cross-SBU payroll-readiness, resumption-date authorisation and actual-resumption confirmation.
 - [x] Retain only D20 HR-scope configuration and hide the frozen legacy workflow editor.
-- [x] Integrate an inline Staff Movement queue into Authorization Center.
+- [x] Integrate an inline Staff Movement queue into Authorisation Centre.
 - [x] Enable role-appropriate navigation and keep ordinary employees out of the module.
 - [x] Update focused frontend contract, mocked-browser and live-browser tests.
 - [x] Run build, focused lint/tests and live browser journeys.
@@ -20,7 +20,7 @@
 
 ## Technical decisions and API integration
 
-- The frontend treats backend `capabilities`, organizational scope, request visibility and `permittedActions` as authoritative.
+- The frontend treats backend `capabilities`, organisational scope, request visibility and `permittedActions` as authoritative.
 - Dates use the shared Africa/Lagos formatter; API payloads remain ISO dates and `YYYY-MM` payroll periods.
 - Revision conflicts preserve entered form data and prompt the user to reload current request state.
 - `playwright-core` is a frontend development dependency. Both browser tests launch the already-installed Edge/Chromium executable through `BROWSER_BIN` with an isolated temporary profile. No personal Chrome profile is opened.
@@ -37,11 +37,11 @@ The original Windows browser-access host was unavailable. The project initially 
 
 Verified 1 Dec 2026:
 
-- **Live A–G:** PASS in one isolated Playwright run, using synthetic accounts and real application/API/database traffic. Requests 1367–1372 covered same-SBU completion, cross-SBU completion, decline/correct/resubmit, early-resumption authorization, late-reason validation, D18 report blocking, cancellation, pending-amendment blocking, active-slot exclusion, stale revision handling, payroll conflict, unauthorized access and responsive/regression routes.
+- **Live A–G:** PASS in one isolated Playwright run, using synthetic accounts and real application/API/database traffic. Requests 1367–1372 covered same-SBU completion, cross-SBU completion, decline/correct/resubmit, early-resumption authorisation, late-reason validation, D18 report blocking, cancellation, pending-amendment blocking, active-slot exclusion, stale revision handling, payroll conflict, unauthorised access and responsive/regression routes.
 - **Permissions and transitions:** HR Manager could not bypass HR Officer; HR Officer could not perform the manager stage; unrelated supervisors and ordinary employees were denied; the narrow HR account was denied outside its scope; duplicate acceptance produced one POST; stale and conflict responses preserved safe state.
 - **Persistence:** completed employees had the expected SBU, department and supervisor; each completion wrote one assignment-history row and persisted resumption evidence; cross-SBU completion did not rewrite historical payroll.
-- **Notification delivery:** verified as **not implemented** in Revision 4. The live run found zero `STAFF_MOVEMENT` notification rows for the fixture recipients. Notification Center routes still rendered. Revision 5 remains required before end-to-end delivery can pass.
-- **Screenshots:** visually inspected [same-SBU desktop](../../orbit360-FE/test-results/staff-movement-rev4/scenario-a-completed-desktop.png), [cross-SBU desktop](../../orbit360-FE/test-results/staff-movement-rev4/scenario-b-cross-sbu-completed.png), [mobile Staff Movement](../../orbit360-FE/test-results/staff-movement-rev4/scenario-g-mobile-staff-movement.png), [mobile navigation](../../orbit360-FE/test-results/staff-movement-rev4/scenario-g-mobile-navigation.png) and [Authorization Center](../../orbit360-FE/test-results/staff-movement-rev4/scenario-g-authorization-center.png).
+- **Notification delivery:** verified as **not implemented** in Revision 4. The live run found zero `STAFF_MOVEMENT` notification rows for the fixture recipients. Notification Centre routes still rendered. Revision 5 remains required before end-to-end delivery can pass.
+- **Screenshots:** visually inspected [same-SBU desktop](../../orbit360-FE/test-results/staff-movement-rev4/scenario-a-completed-desktop.png), [cross-SBU desktop](../../orbit360-FE/test-results/staff-movement-rev4/scenario-b-cross-sbu-completed.png), [mobile Staff Movement](../../orbit360-FE/test-results/staff-movement-rev4/scenario-g-mobile-staff-movement.png), [mobile navigation](../../orbit360-FE/test-results/staff-movement-rev4/scenario-g-mobile-navigation.png) and [Authorisation Centre](../../orbit360-FE/test-results/staff-movement-rev4/scenario-g-authorization-center.png).
 - **Production build:** PASS. Vite reported only the existing large-chunk advisory and stale Browserslist-data notice.
 - **Focused unit tests:** PASS, 6/6 (`contract.test.js` and notification destination tests).
 - **Mocked browser:** PASS for supervisor, HR, receiver, ordinary-employee and 1280/390 responsive checks through Playwright Core.
@@ -51,7 +51,7 @@ Verified 1 Dec 2026:
 
 ## Remaining work
 
-- Revision 5 must dispatch the approved Staff Movement events, including completion/resumption notifications, and verify each recipient's Notification Center entry.
-- Revision 6 must complete product-owner acceptance with representative organization data and record release approval separately.
+- Revision 5 must dispatch the approved Staff Movement events, including completion/resumption notifications, and verify each recipient's Notification Centre entry.
+- Revision 6 must complete product-owner acceptance with representative organisation data and record release approval separately.
 - Other environments still require the approved role permissions and explicit D20 HR scopes.
 - Production cross-SBU transfers still depend on confirmed legal-employer and statutory-reporting rules (D23).

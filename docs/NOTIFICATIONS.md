@@ -1,20 +1,20 @@
-# ORBIT 360 Notification Center
+# ORBIT 360 Notification Centre
 
-**Revision 5 completion (1 Dec 2026):** Notification Center completion and Staff Movement delivery are implemented and live-verified. See [STAFF-MOVEMENT-REVISION-5.md](STAFF-MOVEMENT-REVISION-5.md) for the recipient matrix, module audit, A–H evidence and limitations. The feed supports recipient-scoped title/message search (maximum 100 characters) and both read/unread actions. Acceptance used the actual frontend, backend and MySQL with isolated Edge profiles; no mocked response or personal browser session was used.
+**Revision 5 completion (1 Dec 2026):** Notification Centre completion and Staff Movement delivery are implemented and live-verified. See [STAFF-MOVEMENT-REVISION-5.md](STAFF-MOVEMENT-REVISION-5.md) for the recipient matrix, module audit, A–H evidence and limitations. The feed supports recipient-scoped title/message search (maximum 100 characters) and both read/unread actions. Acceptance used the actual frontend, backend and MySQL with isolated Edge profiles; no mocked response or personal browser session was used.
 
-**Backlog review (4 Dec 2026):** the approved in-app Notification Center scope remains completed. Revision 5 A–H is the representative cross-role live evidence; this documentation closeout did not rerun it. Remaining work is limited to non-local migration/configuration verification and separately approved reliability, external-channel or new-event enhancements.
+**Backlog review (4 Dec 2026):** the approved in-app Notification Centre scope remains completed. Revision 5 A–H is the representative cross-role live evidence; this documentation closeout did not rerun it. Remaining work is limited to non-local migration/configuration verification and separately approved reliability, external-channel or new-event enhancements.
 
 **Role-based expansion status:** the approved reviewer expansion is implemented. Workflow task notifications now address the requester’s persisted supervisor when there is one, otherwise active employee-linked accounts with the existing required permission. Missing, inactive, suspended, ambiguous, out-of-scope, and maker/checker-ineligible recipients are skipped. The system uses best-effort after-commit delivery where the workflow has a transaction. See [role-based plan](ROLE-BASED-NOTIFICATIONS-PLAN.md) for the coverage and remaining verification limits.
 
 Performance and appraisal notifications remain deferred. A focused local check found no global or route-level authentication before the performance router, and an unauthenticated request reached a mocked goal lookup. See the plan for the verification limitation and separate remediation item.
 
-This document describes the Phase 2 Notification Center foundation, Phase 3 employee-facing workflow integrations, and the Phase 4 Exit Management and preference integrations currently implemented. It distinguishes implemented behavior from approved product decisions and recommended practices; event definitions alone do not imply that a workflow dispatches an event.
+This document describes the Phase 2 Notification Centre foundation, Phase 3 employee-facing workflow integrations, and the Phase 4 Exit Management and preference integrations currently implemented. It distinguishes implemented behaviour from approved product decisions and recommended practices; event definitions alone do not imply that a workflow dispatches an event.
 
 ## Purpose and architecture
 
-The Notification Center stores employee-facing notification snapshots in one central `notifications` table. Business features call the central notification service with a registered event and payload. The service validates the payload, resolves recipients, renders the title/message and metadata, applies the recipient's channel preferences, and writes notification rows. The API exposes only the authenticated user's feed, preferences, pending real-time alerts, read state, and alert acknowledgements.
+The Notification Centre stores employee-facing notification snapshots in one central `notifications` table. Business features call the central notification service with a registered event and payload. The service validates the payload, resolves recipients, renders the title/message and metadata, applies the recipient's channel preferences, and writes notification rows. The API exposes only the authenticated user's feed, preferences, pending real-time alerts, read state, and alert acknowledgements.
 
-There is no event bus, durable outbox, push service, WebSocket, SSE, or module-specific notification system in this implementation. Real-time alerts use an authenticated polling endpoint with acknowledgement. No public route creates notifications. Workflow integrations are performed in the owning business workflow, not by adding notification behavior to the feed API.
+There is no event bus, durable outbox, push service, WebSocket, SSE, or module-specific notification system in this implementation. Real-time alerts use an authenticated polling endpoint with acknowledgement. No public route creates notifications. Workflow integrations are performed in the owning business workflow, not by adding notification behaviour to the feed API.
 
 ### Feature files
 
@@ -29,7 +29,7 @@ There is no event bus, durable outbox, push service, WebSocket, SSE, or module-s
 | `notification.model.ts` | Sequelize notification model and supported category/audience/entity values. |
 | `notification.repository.ts` | Recipient-scoped feed, unread count, and read-state persistence operations. |
 | `notification.controller.ts` | API request handling and safe notification response view. |
-| `notification.routes.ts` | Authenticated Notification Center endpoints. |
+| `notification.routes.ts` | Authenticated Notification Centre endpoints. |
 | `notification.validators.ts` | Zod query and route parameter validation. |
 | `notification.cursor.ts` | Opaque keyset cursor encoding and validation. |
 | `notification.dates.ts` | Africa/Lagos display formatting and local calendar date boundaries. |
@@ -40,7 +40,7 @@ There is no event bus, durable outbox, push service, WebSocket, SSE, or module-s
 
 The notification feature is mounted at `/api/v1/notifications` from `src/app.ts`.
 
-## Implemented service behavior
+## Implemented service behaviour
 
 ### Event registry
 
@@ -55,11 +55,11 @@ The original event definitions were established in Phase 2; Phase 4 adds Exit ev
 | `LOAN` | `LOAN_APPLIED`, `LOAN_APPROVED`, `LOAN_REJECTED`, `LOAN_CANCELLED` |
 | `TRAINING` | `TRAINING_APPLIED`, `TRAINING_APPROVED`, `TRAINING_REJECTED` |
 | `COMPLAINT` | `COMPLAINT_SUBMITTED`, `COMPLAINT_APPROVED`, `COMPLAINT_REJECTED` |
-| `EXIT` | `EXIT_APPLIED`, `EXIT_APPROVED`, `EXIT_REJECTED`, `EXIT_COMPLETED`, reviewer and authorization tasks |
-| `EMPLOYEE_MANAGEMENT` | Employee maintenance authorization and maker outcomes |
-| `RECRUITMENT` | Job-posting authorization and creator outcomes |
-| `PAYROLL` | Batch/override authorization and maker outcomes |
-| `DOCUMENTS` | Document or folder deletion authorization and requester outcomes |
+| `EXIT` | `EXIT_APPLIED`, `EXIT_APPROVED`, `EXIT_REJECTED`, `EXIT_COMPLETED`, reviewer and authorisation tasks |
+| `EMPLOYEE_MANAGEMENT` | Employee maintenance authorisation and maker outcomes |
+| `RECRUITMENT` | Job-posting authorisation and creator outcomes |
+| `PAYROLL` | Batch/override authorisation and maker outcomes |
+| `DOCUMENTS` | Document or folder deletion authorisation and requester outcomes |
 | `ONBOARDING` | Onboarding review and employee outcomes |
 | `STAFF_MOVEMENT` | `SUBMITTED`, `RESUBMITTED`, `HR_OFFICER_AUTHORIZED`, `HR_MANAGER_AUTHORIZED`, `RETURNED`, `ACCEPTED`, `DECLINED`, `RESUMPTION_DATE_AUTHORIZED`, `CANCELLED`, `COMPLETED`, `PAYROLL_ELIGIBILITY_REASSIGNED`, `SUPERVISOR_APPROVALS_REASSIGNED` |
 | `GENERAL` | `GENERAL_NOTIFICATION` |
@@ -70,7 +70,7 @@ The Phase 2 categories remain intact. `COMPLAINT` retains its approved identity 
 
 The business integrations below are implemented in the named backend workflows. Every event uses the central event registry and recipient resolver. Employee recipient references are resolved through the existing employee-to-user email relationship; missing accounts are skipped rather than guessed.
 
-| Workflow transition | Event/category | Recipient | Dispatch timing and behavior |
+| Workflow transition | Event/category | Recipient | Dispatch timing and behaviour |
 | --- | --- | --- | --- |
 | Leave created | `LEAVE_APPLIED` / `LEAVE` | Leave requester | After `Leave.create` succeeds (the submission path is non-transactional). |
 | Leave approved | `LEAVE_APPROVED` / `LEAVE` | Employee taking leave | Registered with `notifyAfterCommit` in the approval transaction. |
@@ -94,16 +94,16 @@ Role-based workflow task delivery is now active. Training submission notifies th
 
 ## Implemented Phase 4 Exit Management integration
 
-Exit owner events remain unchanged. A submitted exit creates an eligible `MANAGE_EXITS` review task, and a successful reviewer clearance creates an eligible `APPROVE_EXITS` authorization task. These messages omit the exit reason, reviewer comments and internal clearance data.
+Exit owner events remain unchanged. A submitted exit creates an eligible `MANAGE_EXITS` review task, and a successful reviewer clearance creates an eligible `APPROVE_EXITS` authorisation task. These messages omit the exit reason, reviewer comments and internal clearance data.
 
-| Workflow transition | Event | Recipient | Behavior |
+| Workflow transition | Event | Recipient | Behaviour |
 | --- | --- | --- | --- |
 | Exit record created with status `submitted` | `EXIT_APPLIED` | Exit record's employee | `notify` runs after `Exit.create` succeeds. |
 | Reviewer sets `finalApprovalStatus` to `rejected` | `EXIT_REJECTED` | Exit record's employee | `notify` runs after the successful update. The employee message excludes reviewer identity, comments, and notes. |
 | Final approval sets status/final approval to `approved` or `rejected` | `EXIT_APPROVED` or `EXIT_REJECTED` | Exit record's employee | `notify` runs after the successful existing update. |
 | Existing status update transitions to `completed` | `EXIT_COMPLETED` | Exit record's employee | `notify` runs after the successful update. |
 
-Clearance approval to `finalApprovalStatus: cleared`, `under_review`, and `clearance_pending` are intermediate states and do not notify the employee. Other clearance fields and `withdrawn` do not have a Notification Center event in the current workflow. Exit event messages use the last working date formatted under D1. Exit record IDs are UUIDs; the event uses the UUID as its entity ID and dedupe-key component.
+Clearance approval to `finalApprovalStatus: cleared`, `under_review`, and `clearance_pending` are intermediate states and do not notify the employee. Other clearance fields and `withdrawn` do not have a Notification Centre event in the current workflow. Exit event messages use the last working date formatted under D1. Exit record IDs are UUIDs; the event uses the UUID as its entity ID and dedupe-key component.
 
 Exit controller writes are not wrapped in Sequelize transactions, so these events use `notify` after the corresponding write succeeds. The central service contains notification delivery failures. Existing Exit workflow updates are not converted into a new approval system or broad concurrency redesign.
 
@@ -190,11 +190,11 @@ These approved decisions remain authoritative for the implementation and future 
 
 - Never accept the recipient from an untrusted request field. Determine the business owner/recipient from authenticated context or the persisted record, then use the central resolver.
 - Keep every feed/read operation scoped to the authenticated user. Do not expose internal recipient, actor, or dedupe fields.
-- Complaint owner events retain their strict payload. Reviewer and authorizer tasks are generic and confidential. They contain no complaint entity reference, metadata, actor, complainant identity, subject, content, witnesses, anonymity flag, attachments, or reviewer/approver notes.
-- Complaint notifications always have a null actor and metadata restricted to the allow-list (`reference`, `status`, `submittedAt`). The service applies this as defense in depth.
+- Complaint owner events retain their strict payload. Reviewer and authoriser tasks are generic and confidential. They contain no complaint entity reference, metadata, actor, complainant identity, subject, content, witnesses, anonymity flag, attachments, or reviewer/approver notes.
+- Complaint notifications always have a null actor and metadata restricted to the allow-list (`reference`, `status`, `submittedAt`). The service applies this as defence in depth.
 - Exit notifications go only to the employee referenced by the persisted Exit record. Their message contains the last working date and outcome; do not include reviewer names, reviewer notes, clearance comments, or other Exit form details.
 - Do not log notification message text, complaint content, secrets, names, or email addresses. Follow the feature's existing ID-only logging patterns.
-- Every queue recipient must still have the present-time workflow permission. Notifications remain snapshots and never grant record access or bypass route authorization.
+- Every queue recipient must still have the present-time workflow permission. Notifications remain snapshots and never grant record access or bypass route authorisation.
 
 ## Permanent Notification Integration Standard
 
@@ -236,14 +236,14 @@ Before implementation, inspect the feature's routes, controllers, services, mode
 - events intentionally excluded (including intermediate statuses and D4 approver/HR notifications);
 - mismatches, risks, and product questions requiring approval.
 
-Do not present proposed integrations as implemented behavior. In reports and documentation, label current implementation, approved product decisions, and recommended future practices separately.
+Do not present proposed integrations as implemented behaviour. In reports and documentation, label current implementation, approved product decisions, and recommended future practices separately.
 
 ## Testing standard
 
 Notification integration tests should cover, as applicable:
 
 - event payload validation, exact category/copy, date interpolation, and entity metadata;
-- correct employee/user recipient resolution, including missing employee/account behavior and no recipient guessing;
+- correct employee/user recipient resolution, including missing employee/account behaviour and no recipient guessing;
 - each intended status transition, with no notification for excluded intermediate transitions;
 - `notifyAfterCommit` delivery after commit and no delivery after rollback;
 - notification failure does not reverse or falsely fail a successful business action;

@@ -56,7 +56,7 @@ tags:
     description: Training request lifecycle
   - name: Dashboard
     description: Aggregated statistics
-  - name: Pending Authorization
+  - name: Pending Authorisation
     description: Pending approvals across modules
   - name: Audit
     description: Audit event metadata
@@ -1103,7 +1103,7 @@ paths:
   /staff-movement/requests/options/receiving-supervisors:
     get:
       summary: Eligible receiving supervisors in a destination department (supervisors only)
-      description: "D21: active employees of the department with exactly one active login AND supervisory eligibility (job role holds SUPERVISE_EMPLOYEES, or at least one active direct report). Excludes the caller and the selected employee. Revalidated on save, submit, HR authorization, acceptance and completion."
+      description: "D21: active employees of the department with exactly one active login AND supervisory eligibility (job role holds SUPERVISE_EMPLOYEES, or at least one active direct report). Excludes the caller and the selected employee. Revalidated on save, submit, HR authorisation, acceptance and completion."
       parameters:
         - { in: query, name: departmentId, required: true, schema: { type: integer } }
         - { in: query, name: employeeId, description: "Selected direct report; must report to the caller", schema: { type: integer } }
@@ -1118,7 +1118,7 @@ paths:
         - in: query
           name: view
           schema: { type: string, enum: [accessible, outgoing, initiated, drafts, incoming, assigned, history] }
-          description: "outgoing/initiated: submitted unfinished requests I started; drafts: my drafts (including stale ones I can only discard); incoming: handed off to me as receiving supervisor (awaiting acceptance or resumption); assigned: awaiting my HR authorization; history: terminal submitted requests"
+          description: "outgoing/initiated: submitted unfinished requests I started; drafts: my drafts (including stale ones I can only discard); incoming: handed off to me as receiving supervisor (awaiting acceptance or resumption); assigned: awaiting my HR authorisation; history: terminal submitted requests"
         - { in: query, name: status, schema: { type: string } }
         - { in: query, name: search, description: "Reference, request ID or employee name", schema: { type: string } }
         - { in: query, name: page, schema: { type: integer, minimum: 1 } }
@@ -1151,9 +1151,9 @@ paths:
       - { in: path, name: id, required: true, schema: { type: integer } }
     get:
       summary: Movement detail with role-scoped decisions and permitted actions
-      description: "Every authorized reader sees the persisted decision actor name and stage role. HR in scope additionally sees authorized comments and actor-identified audit history. The initiator sees the latest decline/return reason. Missing historical users return a null actor name rather than an inferred identity."
+      description: "Every authorised reader sees the persisted decision actor name and stage role. HR in scope additionally sees authorised comments and actor-identified audit history. The initiator sees the latest decline/return reason. Missing historical users return a null actor name rather than an inferred identity."
       responses:
-        '200': { description: Authorized detail }
+        '200': { description: Authorised detail }
         '403': { description: Initiator no longer supervises the employee (draft can only be discarded) }
         '404': { description: Request unavailable to the caller }
     patch:
@@ -1181,12 +1181,12 @@ paths:
       summary: Apply a workflow action to the expected request revision
       description: |
         DRAFT → SUBMIT → PENDING_HR_OFFICER_AUTHORIZATION → AUTHORIZE (HR Officer) → PENDING_HR_MANAGER_AUTHORIZATION → AUTHORIZE (HR Manager) → PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE.
-        RETURN (reason required) → RETURNED; RESUBMIT restarts at HR Officer authorization in a new cycle (D3).
-        CANCEL (reason required): initiator before any HR Officer authorization; in-scope HR Manager afterwards (D4).
+        RETURN (reason required) → RETURNED; RESUBMIT restarts at HR Officer authorisation in a new cycle (D3).
+        CANCEL (reason required): initiator before any HR Officer authorisation; in-scope HR Manager afterwards (D4).
         WITHDRAW: initiator discards a draft; scoped HR withdraws a legacy employee-created draft with a reason (D14).
-        One account cannot authorize both HR stages of a request. Legacy records are otherwise read-only (409).
+        One account cannot authorise both HR stages of a request. Legacy records are otherwise read-only (409).
         Revision 3: ACCEPT (designated receiving supervisor) → AWAITING_RESUMPTION; DECLINE (reason) → RETURNED to the initiator.
-        AUTHORIZE_RESUMPTION_DATE (in-scope HR, reason, revisedResumptionDate earlier than expected) records an early date authorization.
+        AUTHORIZE_RESUMPTION_DATE (in-scope HR, reason, revisedResumptionDate earlier than expected) records an early date authorisation.
         CONFIRM_RESUMPTION (receiving supervisor, actualResumptionDate; comments required when late) completes the movement in one transaction:
         department, supervisor, SBU (cross-SBU), users.department_id, assignment history and resumption evidence.
         Cross-SBU HR Manager AUTHORIZE requires payrollReadiness; completion re-runs the payroll transfer guard (409 with the blocking reason).
@@ -1229,7 +1229,7 @@ paths:
           enum: [categories, workflows, branches, locations, grades, costCentres, legalEntities, positions, headcounts, hodAssignments, approverAssignments, delegations, hrScopes]
     get:
       summary: List movement configuration records
-      description: Requires an eligible employee account with MANAGE_STAFF_MOVEMENT_CONFIGURATION. Organization records are company-scoped.
+      description: Requires an eligible employee account with MANAGE_STAFF_MOVEMENT_CONFIGURATION. Organisation records are company-scoped.
       responses:
         '200': { description: Configuration records }
         '403': { description: Insufficient configuration authority }
@@ -2999,11 +2999,11 @@ paths:
   /hr-documents/initialize:
     post:
       tags: [HR Documents]
-      summary: Initialize default document folders
+      summary: Initialise default document folders
       description: Requires MANAGE_DOCUMENTS permission.
       responses:
         '200':
-          description: Default folders initialized
+          description: Default folders initialised
 
   /hr-documents/documents:
     get:
@@ -3522,15 +3522,15 @@ paths:
   # ═══════════════════════════════════════════════════════════════════════════
   /pending-authorization:
     get:
-      tags: [Pending Authorization]
-      summary: Get all pending authorizations dashboard
+      tags: [Pending Authorisation]
+      summary: Get all pending authorisations dashboard
       responses:
         '200':
           description: Pending items dashboard
 
   /pending-authorization/counts:
     get:
-      tags: [Pending Authorization]
+      tags: [Pending Authorisation]
       summary: Get counts of pending items per module
       responses:
         '200':
@@ -3538,7 +3538,7 @@ paths:
 
   /pending-authorization/{moduleName}:
     get:
-      tags: [Pending Authorization]
+      tags: [Pending Authorisation]
       summary: Get pending items for a specific module
       parameters:
         - name: moduleName

@@ -1,7 +1,7 @@
 # Leave Management security remediation
 
 **Completed:** 4 Dec 2026
-**Scope:** authenticated Leave Management access, record ownership and existing supervisor authorization.
+**Scope:** authenticated Leave Management access, record ownership and existing supervisor authorisation.
 
 ## Findings and remediation
 
@@ -22,7 +22,7 @@ No migration, permission, shared-role or application-policy change was introduce
 - Focused backend lint: `npx eslint src/features/leave/leave.controller.ts src/features/leave/__tests__/leave.notifications.test.ts` — passed; only the existing package-module warning was emitted.
 - Live test: set `BROWSER_BIN` to the installed Microsoft Edge executable, then run `node tests/leave-security.live.mjs` from the frontend — passed against the actual frontend, backend and local `orbit360_dev` MySQL database.
 - Live HTTP results: unauthenticated `401`; cross-employee `403`; supervisor cancellation `403`; HR Officer cancellation `403`; approved owner request `400`; eligible owner cancellation through rendered UI `200`; legitimate direct-report supervisor rejection `200`.
-- MySQL checks confirmed every denied record remained unchanged, the authorized deletion persisted after browser reload, and another employee's leave did not appear in the owner's rendered list.
+- MySQL checks confirmed every denied record remained unchanged, the authorised deletion persisted after browser reload, and another employee's leave did not appear in the owner's rendered list.
 - Desktop and 390 px mobile screenshots are in ignored `Orbit360-FE/test-results/leave-security/`. The mobile table remains horizontally scrollable for its action column; no unrelated responsive redesign was included.
 
 The live script uses active synthetic accounts `sm.fixture.employee@example.invalid`, `sm.fixture.subject.same@example.invalid`, `sm.fixture.initiator@example.invalid` and `sm.fixture.hr.officer@example.invalid`. It creates uniquely tagged leave rows, tracks their primary keys, deletes only those exact remaining rows and newly created exact-entity notifications, closes Edge and removes its isolated temporary profile in `finally`.
@@ -39,7 +39,7 @@ The focused isolated Edge rerun against the actual frontend, backend and `orbit3
 
 - the HR Officer's approvals table was empty because the account had no direct reports; their own leave remained available only through employee self-service;
 - the HR Manager, acting as the HR Officer's persisted supervisor, saw the direct report's pending rows, opened details and completed both approval and rejection through rendered controls;
-- the authorized HR Manager received `200` for the direct report's detail, history and balance endpoints;
+- the authorised HR Manager received `200` for the direct report's detail, history and balance endpoints;
 - the HR Officer retained `200` access to their own detail, history and balance but received `404` for the manager's unrelated record, history and balance;
 - after the decisions, the employee retained access to their own approved/rejected history and received `404` for the manager's record;
 - MySQL stored the approved and rejected outcomes, and the harness then removed its exact leave/notification fixtures and restored the employee's prior status.
@@ -48,4 +48,4 @@ Focused frontend lint and the production build passed. The build retained the ex
 
 ## Remaining security ownership
 
-Performance Management route authentication and record-level authorization remain urgent and are owned by Gbenga. This assignment did not modify Performance, KPI, Appraisal or Disciplinary Action code. Deployment environments still require their ordinary configuration and regression validation before release.
+Performance Management route authentication and record-level authorisation remain urgent and are owned by Gbenga. This assignment did not modify Performance, KPI, Appraisal or Disciplinary Action code. Deployment environments still require their ordinary configuration and regression validation before release.

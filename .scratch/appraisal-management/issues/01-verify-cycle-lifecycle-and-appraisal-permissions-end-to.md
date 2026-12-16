@@ -1,4 +1,4 @@
-# Verify cycle lifecycle and appraisal permissions/end-to-end behavior, including employee and manager identity mapping
+# Verify cycle lifecycle and appraisal permissions/end-to-end behaviour, including employee and manager identity mapping
 
 Triage: needs-triage
 Status: open
@@ -7,7 +7,7 @@ Source: [PROJECT-TODO.md, line 117](../../../docs/archive/OLD-PROJECT-TODO.md#L1
 
 ## Backlog item
 
-Verify cycle lifecycle and appraisal permissions/end-to-end behavior, including employee and manager identity mapping.
+Verify cycle lifecycle and appraisal permissions/end-to-end behaviour, including employee and manager identity mapping.
 
 ## Comments
 

@@ -9,6 +9,6 @@ Status: open
 
 - [ ] Require and retain the requester's reason; preserve maker-checker rules, decision notes, history and notifications.
 - [ ] Implement append-only application audit events for requests, decisions, regeneration, supersession and payment, with actors and applicable reasons; document the required restricted database write privileges.
-- [ ] Move the official generated-payroll CSV download behind a permission-checked backend endpoint that enforces the override/replacement export guard. Normal authorized payroll viewing and separate uploaded report downloads remain available.
+- [ ] Move the official generated-payroll CSV download behind a permission-checked backend endpoint that enforces the override/replacement export guard. Normal authorised payroll viewing and separate uploaded report downloads remain available.
 - [ ] Block exports while an override is pending or approved before its first replacement decision, and whenever a replacement is pending. Rejection releases the block; creating another replacement reapplies it.
-- [ ] Verify permission checks, reasons, append-only behavior, CSV guard transitions and separate viewing through service and interface tests.
+- [ ] Verify permission checks, reasons, append-only behaviour, CSV guard transitions and separate viewing through service and interface tests.

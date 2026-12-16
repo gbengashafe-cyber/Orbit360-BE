@@ -8,4 +8,4 @@
 
 - [ ] The declared last working day drives employment status and account deactivation at the end of the day in Africa/Lagos time, independently of outstanding clearance.
 - [ ] The employee sees and is notified of the cutoff; HR and IT are alerted to immediate departures.
-- [ ] Failed deactivation is recorded, retried and alerted until resolved; authorized corrections are auditable.
+- [ ] Failed deactivation is recorded, retried and alerted until resolved; authorised corrections are auditable.

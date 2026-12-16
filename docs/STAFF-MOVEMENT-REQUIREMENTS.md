@@ -1,12 +1,12 @@
 # Orbit360 HRIS – Staff Movement Module
 
-> **Final approved workflow (accepted 4 Dec 2026):** the employee's current supervisor selects an existing direct report and initiates; HR Officer and HR Manager authorize sequentially; the receiving supervisor accepts and later confirms actual resumption; the system atomically completes reassignment and notifications. This fixed Revision 6 workflow supersedes the multi-path initiation and configurable approval proposals below wherever they conflict. See [the revision plan](STAFF-MOVEMENT-REVISION-PLAN.md). Final acceptance was a product review and did not independently repeat every recorded verification scenario.
+> **Final approved workflow (accepted 4 Dec 2026):** the employee's current supervisor selects an existing direct report and initiates; HR Officer and HR Manager authorise sequentially; the receiving supervisor accepts and later confirms actual resumption; the system atomically completes reassignment and notifications. This fixed Revision 6 workflow supersedes the multi-path initiation and configurable approval proposals below wherever they conflict. See [the revision plan](STAFF-MOVEMENT-REVISION-PLAN.md). Final acceptance was a product review and did not independently repeat every recorded verification scenario.
 
 ## Product Requirements Document (PRD)
 
 The Staff Movement Module should manage the entire lifecycle of employee transfers from one department, unit, branch, business location or subsidiary to another, from initiation and approval to documentation and automatic updating of employee records.
 
-The module should be designed around proper authorization, workforce planning, segregation of duties, accountability and audit trail management.
+The module should be designed around proper authorisation, workforce planning, segregation of duties, accountability and audit trail management.
 
 ## 1. Who should initiate staff movement?
 
@@ -21,7 +21,7 @@ Orbit360 should not restrict staff movement initiation to the HR department alon
 
 Executive management should also be able to direct staff movement through HR.
 
-Regardless of who initiates the movement, HR should coordinate the process, and the Head of HR should be the final approving authority for routine staff movements, subject to the organization's approval matrix.
+Regardless of who initiates the movement, HR should coordinate the process, and the Head of HR should be the final approving authority for routine staff movements, subject to the organisation's approval matrix.
 
 ## 2. Stakeholders and responsibilities
 
@@ -39,7 +39,7 @@ Regardless of who initiates the movement, HR should coordinate the process, and 
 
 ## 3. Types of staff movement
 
-Orbit360 should allow the organization to configure different movement categories.
+Orbit360 should allow the organisation to configure different movement categories.
 
 **Interdepartmental transfer**
 
@@ -59,7 +59,7 @@ Temporary movement for competency development.
 
 **Redeployment**
 
-Movement based on organizational requirements.
+Movement based on organisational requirements.
 
 **Secondment**
 
@@ -83,7 +83,7 @@ Where an HOD initiates a request, the system should capture their departmental e
 
 ### Stage 1: Initiation of staff movement
 
-The authorized initiator logs into Orbit360 and navigates to:
+The authorised initiator logs into Orbit360 and navigates to:
 
 Staff Movement → Initiate New Movement
 
@@ -132,7 +132,7 @@ The HR Officer should be able to verify:
 - Employee competencies and qualifications.
 - Existing pending movement requests.
 - Potential compensation and grade implications.
-- Compliance with the organization's staff movement policy.
+- Compliance with the organisation's staff movement policy.
 
 The HR Officer can forward the request, return it for correction or decline it with documented reasons, subject to assigned authority.
 
@@ -158,7 +158,7 @@ Available system actions:
 
 An objection from the current HOD should not necessarily terminate the request. HR should be able to escalate the matter to the Head of HR or management for resolution.
 
-This prevents departmental heads from indefinitely obstructing legitimate organizational redeployment.
+This prevents departmental heads from indefinitely obstructing legitimate organisational redeployment.
 
 ### Stage 4: Receiving HOD acceptance
 
@@ -212,7 +212,7 @@ Executive management approval should be configurable for movements involving sen
 
 ### Stage 7: Automatic generation of staff movement letter
 
-Once all required approvals have been obtained, Orbit360 should automatically generate a Staff Movement Letter using the organization's approved letter template.
+Once all required approvals have been obtained, Orbit360 should automatically generate a Staff Movement Letter using the organisation's approved letter template.
 
 The letter should contain:
 
@@ -223,7 +223,7 @@ The letter should contain:
 - Effective date.
 - Handover requirements.
 - Applicable movement conditions.
-- Authorized signatory.
+- Authorised signatory.
 - Movement reference number.
 
 The approved letter should automatically be stored in the employee's electronic personnel file and made available on the employee self-service portal.
@@ -259,7 +259,7 @@ Orbit360 should automatically generate a movement clearance checklist.
 
 Implementation readiness: Clearance pending.
 
-Each stakeholder should be able to complete their assigned clearance task independently. Mandatory outstanding clearances should prevent implementation or trigger an authorized exception process.
+Each stakeholder should be able to complete their assigned clearance task independently. Mandatory outstanding clearances should prevent implementation or trigger an authorised exception process.
 
 ### Stage 10: Automatic implementation on the effective date
 
@@ -274,15 +274,15 @@ On the effective date, provided all mandatory requirements have been satisfied, 
 | Orbit360 module | Automatic action |
 |---|---|
 | Employee Master Record | Update department, designation and location. |
-| Organizational Structure | Move employee to the new reporting hierarchy. |
+| Organisational Structure | Move employee to the new reporting hierarchy. |
 | Job Description | Assign the approved job description. |
 | KPI Management | Assign new KPIs and preserve previous KPI records. |
 | Performance Management | Update appraiser and preserve previous appraisals. |
-| Payroll | Apply separately authorized compensation and cost centre changes. |
+| Payroll | Apply separately authorised compensation and cost centre changes. |
 | Leave Management | Update leave approval hierarchy. |
-| User Management | Update authorized role-based access permissions. |
+| User Management | Update authorised role-based access permissions. |
 | Staff Movement | Record completed movement history. |
-| Notification Center | Notify all relevant stakeholders. |
+| Notification Centre | Notify all relevant stakeholders. |
 | Document Management | Archive movement letter and approval records. |
 | Learning and Development | Assign relevant training requirements. |
 
@@ -395,28 +395,28 @@ Historical records must not be overwritten whenever an employee moves to another
 
 ## 10. Internal controls and risk management
 
-To make Orbit360 suitable for corporate organizations, the following controls should be mandatory.
+To make Orbit360 suitable for corporate organisations, the following controls should be mandatory.
 
 | Control | Requirement |
 |---|---|
 | Maker-checker control | An initiator cannot independently give final approval to their own request. |
-| Role-based access | Users can only perform authorized actions. |
+| Role-based access | Users can only perform authorised actions. |
 | Audit trail | Record every action, comment, timestamp and change. |
 | Duplicate prevention | Prevent conflicting active movement requests for the same employee. |
 | Headcount validation | Check approved manpower requirements. |
 | Effective date control | Prevent premature implementation. |
 | Historical data preservation | Preserve previous assignments, KPIs and appraisals. |
-| Approval delegation | Support authorized acting HODs and HR approvers. |
+| Approval delegation | Support authorised acting HODs and HR approvers. |
 | Escalation management | Escalate requests exceeding defined turnaround times. |
 | Data confidentiality | Restrict sensitive movement and compensation information. |
 | Reversal control | Require formal approval to reverse completed movements. |
 | Implementation integrity | Prevent partial or inconsistent updates across modules. |
-| Temporary movement expiry | Trigger review or authorized return at the end of secondment or rotation. |
+| Temporary movement expiry | Trigger review or authorised return at the end of secondment or rotation. |
 | Material amendment control | Require renewed approval when approved movement details are materially changed. |
 
 ## 11. Automatic notifications
 
-The Staff Movement Module should integrate directly with the Orbit360 Notification Center.
+The Staff Movement Module should integrate directly with the Orbit360 Notification Centre.
 
 | Trigger | Recipient |
 |---|---|
@@ -485,7 +485,7 @@ Staff Movement
 
 Rather than hard-coding the approval process, Orbit360 should support a configurable workflow engine.
 
-Different client organizations will have different approval hierarchies.
+Different client organisations will have different approval hierarchies.
 
 | Movement category | Recommended approval authority |
 |---|---|
@@ -504,16 +504,16 @@ The approval matrix should allow administrators to configure approval levels, ma
 
 The Staff Movement Module should be built around five fundamental principles:
 
-**Decentralized initiation:** Employees, departmental heads and HR can initiate appropriate movement requests.
+**Decentralised initiation:** Employees, departmental heads and HR can initiate appropriate movement requests.
 
-**Centralized HR coordination:** HR validates and coordinates every formal movement.
+**Centralised HR coordination:** HR validates and coordinates every formal movement.
 
 **Departmental consultation:** Both releasing and receiving departments participate in the decision.
 
-**Controlled approval:** The Head of HR or designated executive authorizes the movement.
+**Controlled approval:** The Head of HR or designated executive authorises the movement.
 
 **Automated implementation:** Orbit360 updates all relevant modules on the approved effective date while preserving historical records.
 
-The proposed approval hierarchy assumes that the Head of HR has delegated authority over routine staff transfers. Since client organizations may operate differently, this should be a configurable default rather than a fixed system rule.
+The proposed approval hierarchy assumes that the Head of HR has delegated authority over routine staff transfers. Since client organisations may operate differently, this should be a configurable default rather than a fixed system rule.
 
-Ultimately, the Staff Movement Module should not simply be a transfer request and approval feature. It should function as an enterprise workforce mobility management system, fully integrated with employee records, organizational structure, performance management, payroll, access management and workforce planning.
+Ultimately, the Staff Movement Module should not simply be a transfer request and approval feature. It should function as an enterprise workforce mobility management system, fully integrated with employee records, organisational structure, performance management, payroll, access management and workforce planning.

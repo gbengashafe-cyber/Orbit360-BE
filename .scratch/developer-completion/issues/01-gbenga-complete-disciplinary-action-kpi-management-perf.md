@@ -3,7 +3,7 @@
 Triage: needs-triage
 Status: open
 
-Source: [PROJECT-TODO.md, line 41](../../../docs/archive/OLD-PROJECT-TODO.md#L41) — Stabilization ownership and workstreams
+Source: [PROJECT-TODO.md, line 41](../../../docs/archive/OLD-PROJECT-TODO.md#L41) — Stabilisation ownership and workstreams
 
 ## Backlog item
 

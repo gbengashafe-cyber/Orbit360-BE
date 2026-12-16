@@ -10,7 +10,7 @@ Linked repayments are effective when their batch is approved or paid. Pending an
 
 Repayments without a reliable match retain their existing financial values and remain current. Their `batch_id` is empty. This includes duplicate loan-period repayments, repayments left by rejected payrolls and records with no company where a rejected or cancelled batch in the same period makes the match ambiguous.
 
-An authorized operator can identify records requiring review with:
+An authorised operator can identify records requiring review with:
 
 ```sql
 SELECT id, employee_id, loan_id, company_id, amount

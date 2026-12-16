@@ -20,7 +20,7 @@ When a proposed requirement contradicts an established and verified business dec
 
 ## Live verification for user-facing changes
 
-Codex and Claude Code must run the local frontend and backend, sign in through the visible application, and exercise each affected user journey using the rendered controls. Inspect desktop and mobile layouts, browser console errors and failed network requests. Confirm writes reach the real backend and survive a page refresh. Use isolated authorized test accounts and remove temporary fixtures after verification.
+Codex and Claude Code must run the local frontend and backend, sign in through the visible application, and exercise each affected user journey using the rendered controls. Inspect desktop and mobile layouts, browser console errors and failed network requests. Confirm writes reach the real backend and survive a page refresh. Use isolated authorised test accounts and remove temporary fixtures after verification.
 
 Report backend automated tests, frontend automated tests, mocked browser tests, live browser tests and product-owner acceptance separately. Record the specific tooling or setup blocker and the journeys still pending whenever a live check cannot run. Fixture responses alone do not establish live acceptance.
 
@@ -37,4 +37,4 @@ For disposable automated fixtures, finish with targeted cleanup. Use `npm.cmd ru
 
 ## Test-data integrity
 
-Automated tests may delete only records they explicitly created or uniquely own. Never use broad notification dedupe patterns, delete unrelated development data, or remove product-owner manual acceptance fixtures. Use targeted, repeatable cleanup by tracked IDs or exact owned entity identifiers. Report unintended data changes immediately and do not fabricate or reconstruct missing history without evidence and explicit authorization.
+Automated tests may delete only records they explicitly created or uniquely own. Never use broad notification dedupe patterns, delete unrelated development data, or remove product-owner manual acceptance fixtures. Use targeted, repeatable cleanup by tracked IDs or exact owned entity identifiers. Report unintended data changes immediately and do not fabricate or reconstruct missing history without evidence and explicit authorisation.

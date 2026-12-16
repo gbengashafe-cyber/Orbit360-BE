@@ -21,7 +21,7 @@
 
 The business has replaced the original HR-led, multi-path, configurable movement workflow with a **supervisor-led transfer with a fixed sequence**:
 
-> Current supervisor initiates → HR Officer authorizes → HR Manager authorizes → receiving supervisor accepts → **Awaiting resumption** → receiving supervisor confirms resumption → system updates the employee record in one transaction → **Completed** → HR and the employee are notified.
+> Current supervisor initiates → HR Officer authorises → HR Manager authorises → receiving supervisor accepts → **Awaiting resumption** → receiving supervisor confirms resumption → system updates the employee record in one transaction → **Completed** → HR and the employee are notified.
 
 **What the existing implementation (Phases 1–3) already provides:**
 - Request and draft persistence
@@ -31,9 +31,9 @@ The business has replaced the original HR-led, multi-path, configurable movement
 - Protected history
 - Assignment snapshots
 - Reference numbers
-- The Notification Center category and three events
+- The Notification Centre category and three events
 - Review UI building blocks: Stepper, Combobox, detail and decision panels
-- An Authorization Center tab
+- An Authorisation Centre tab
 
 All of this is reusable.
 
@@ -57,7 +57,7 @@ All of this is reusable.
   - A pending employee maintenance draft would silently revert the transfer.
   - A cross-SBU move can break payroll generation. Cross-SBU movement is approved (D10), so cross-SBU **completion** stays blocked until the payroll questions in Revision 2 §8 are resolved.
 - **Legacy data:** two existing `EMPLOYEE_VOLUNTARY` drafts in local `orbit360_dev` hold the employees' active slots.
-- **Group HR scoping:** current actor scoping limits HR to their own company, but group HR sits in Famous Holdings while staff are in other SBUs. D20 requires explicit, permission-based organizational scope.
+- **Group HR scoping:** current actor scoping limits HR to their own company, but group HR sits in Famous Holdings while staff are in other SBUs. D20 requires explicit, permission-based organisational scope.
 
 **Recommended approach:** add a new fixed-sequence **supervisor transfer flow** alongside the existing engine, distinguished by `path = 'SUPERVISOR_TRANSFER'`.
 - Reuse the persistence, concurrency, audit and notification layers.
@@ -76,8 +76,8 @@ These requirements are confirmed by the product owner (29 Nov 2026) and **supers
 |---|---|
 | R1 | Only the employee's **current supervisor** (the employee's `supervisor_id` resolves to the initiator's employee record) may initiate a movement, and only for a member of their own team. |
 | R2 | The initiating supervisor may save **drafts** and submit later. Drafts send no notifications. |
-| R3 | After submission, an **HR Officer** authorizes. |
-| R4 | Then an **HR Manager** authorizes. Nobody can bypass the HR Manager, including HR Officers, admins and the initiator. |
+| R3 | After submission, an **HR Officer** authorises. |
+| R4 | Then an **HR Manager** authorises. Nobody can bypass the HR Manager, including HR Officers, admins and the initiator. |
 | R5 | Then the **receiving supervisor** accepts the employee. |
 | R6 | Acceptance sets status **Awaiting Resumption**. Acceptance **must not** change the employee's department or supervisor. |
 | R7 | The receiving supervisor **confirms resumption**. The system records the actual resumption date, the confirming person and a timestamp. |
@@ -85,7 +85,7 @@ These requirements are confirmed by the product owner (29 Nov 2026) and **supers
 | R9 | Only after a successful update does the request become **Completed**. |
 | R10 | Completion notifications go to **HR** and to the **employee**. |
 | R11 | The employee receives **no internal stage notifications** and cannot see confidential comments. |
-| R12 | Ordinary employees cannot initiate, authorize, accept or confirm. |
+| R12 | Ordinary employees cannot initiate, authorise, accept or confirm. |
 | R13 | Every transition is audited with actor, time and the change. |
 
 **Superseded (historical, kept for record):**
@@ -96,7 +96,7 @@ These requirements are confirmed by the product owner (29 Nov 2026) and **supers
 - `APPROVED` → `SCHEDULED` → `COMPLETED` by effective-date processing (D7). Resumption confirmation replaces it.
 - Employee outcome notifications at every terminal state.
 
-D3 (controlled cancellation and reversal), D4 (no fabricated organization data), D5 (protected letters), D6 (Recruitment owns requisitions), D8 (central Notification Center) and D9 (single role-appropriate entry, contextual tabs) remain valid unless a §12 decision changes them.
+D3 (controlled cancellation and reversal), D4 (no fabricated organisation data), D5 (protected letters), D6 (Recruitment owns requisitions), D8 (central Notification Centre) and D9 (single role-appropriate entry, contextual tabs) remain valid unless a §12 decision changes them.
 
 ---
 
@@ -136,7 +136,7 @@ D3 (controlled cancellation and reversal), D4 (no fabricated organization data),
 | `Decision.jsx` | Generic action form with evidence and a confirmation step. |
 | `Configuration.jsx` | Workflows and versions, master data, HOD and approver assignments, delegations. |
 | `contract.js` | Statuses, paths, stages, 18 actions, `tabs()`, `validate()`, evidence rules. |
-| Authorization Center | The `staffMovement` tab is **link-only** and opens `/staff-movement?view=assigned`. |
+| Authorisation Centre | The `staffMovement` tab is **link-only** and opens `/staff-movement?view=assigned`. |
 | Notifications | `destination.js` routes the three events to `/staff-movement/:id`. |
 | Navigation | HR: HR resources › Workforce management › Staff Movement. Supervisor entry under Team management exists but is switched off (`SUPERVISOR_STAFF_MOVEMENT_READY = false`). |
 | Reusable components | `Stepper {steps, current, onRevisit}`, the shared `Combobox`, `fields.jsx` (Field, Comparison, Facts), `StatusBadge`, `PageHeader`, `FilterSelect`, tabs. |
@@ -185,7 +185,7 @@ Legend: **Reuse** = unchanged. **Adapt** = change in place, keeping compatibilit
 | Status set | 17 statuses | Add `PENDING_HR_OFFICER_AUTHORIZATION`, `PENDING_HR_MANAGER_AUTHORIZATION`, `PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE` (Rev 2) and `AWAITING_RESUMPTION` (Rev 3); reuse DRAFT, RETURNED, WITHDRAWN, CANCELLED, COMPLETED | **Adapt** `MOVEMENT_STATES` | `foundation.ts`, FE `contract.js` | — | Reusing old names (for example `PENDING_HR_VALIDATION`) would mix semantics; use new names |
 | Initiation paths | Five paths, including EMPLOYEE_VOLUNTARY | Supervisor only (D1) | **Replace:** create and submit accept only `SUPERVISOR_TRANSFER`. Legacy paths are rejected for new drafts and remain readable. | `intake.ts`, `requests.ts` | D1 | Breaks old tests; must be rewritten |
 | Initiator check | HOD or approver assignment | `subject.supervisor_id === initiator.employeeId`; initiator ACTIVE; subject ACTIVE or ON_LEAVE; not self | **Build** `validateSupervisorInitiator`, rechecked at submit inside the lock | `participants.ts` | `identity()` | Supervisor may change between draft and submit, so revalidate at submit |
-| HR Officer and HR Manager authority | `principalFor` with explicit approver assignments, company-scoped actor | Officer, then Manager, independent of each other and of the initiator, within explicit organizational scope (D20) | **Build:** permission (`REVIEW_STAFF_MOVEMENT` = HR Officer, `APPROVE_STAFF_MOVEMENT` = HR Manager) **plus** an explicit `sm_hr_scopes` grant per SBU or group-wide. Cross-SBU requests need scope over both SBUs. Legacy approver assignments are not used. | `authority.ts`, new `staff-movement.scope.ts`, new migration | D13, D20 | No scope rows means no HR access; grants must be administered |
+| HR Officer and HR Manager authority | `principalFor` with explicit approver assignments, company-scoped actor | Officer, then Manager, independent of each other and of the initiator, within explicit organisational scope (D20) | **Build:** permission (`REVIEW_STAFF_MOVEMENT` = HR Officer, `APPROVE_STAFF_MOVEMENT` = HR Manager) **plus** an explicit `sm_hr_scopes` grant per SBU or group-wide. Cross-SBU requests need scope over both SBUs. Legacy approver assignments are not used. | `authority.ts`, new `staff-movement.scope.ts`, new migration | D13, D20 | No scope rows means no HR access; grants must be administered |
 | Receiving supervisor | Receiving HOD by `sm_hod_assignments` | A named employee chosen at initiation | **Build:** store `receiving_supervisor_id`; actor = the user mapped by email to that employee | `intake.ts`, `requests.ts`, new migration | §7 | Receiving supervisor without a user account cannot act, so validate at submit |
 | Workflow configuration engine | Versioned workflows, mandatory stages, publish and retire | Fixed sequence | **Freeze:** no workflow version needed for `SUPERVISOR_TRANSFER`. Keep tables and endpoints read-only; hide the Workflows sub-tab. | `configuration.ts`, `Configuration.jsx` | D13 | Configuration tests stay; no destructive removal |
 | `sm_approval_decisions` | `stage_id` NOT NULL FK | Fixed stage codes | **Adapt (migration):** add `stage_code VARCHAR(40) NULL` and make `stage_id` nullable | new migration | §7 | Altering nullability is a new migration, not an edit of the applied one |
@@ -198,8 +198,8 @@ Legend: **Reuse** = unchanged. **Adapt** = change in place, keeping compatibilit
 | Legacy employee-created drafts (874 and 875 locally) | EMPLOYEE_VOLUNTARY, holding slots | Read-only; audited HR withdrawal (D14) | **Adapt:** a general rule for every non-`SUPERVISOR_TRANSFER` record: read-only, not submittable, visible only to scoped HR; scoped HR can withdraw a legacy draft with a mandatory reason. Never deleted, reassigned or converted. | `requests.ts`, `MovementPage.jsx` | D14 | They block new requests for those two employees until withdrawn |
 | FE wizard | Four steps, path selector, many fields | Four steps: Employee (own team), Destination, Reason, Review | **Adapt** `RequestForm.jsx`, reusing `Stepper`, `Combobox` and `FormField` | FE | §9 | Remove unused master fields from the form, not from the database |
 | FE page and tabs | Generic view tabs | Role tabs (§9) | **Adapt** `MovementPage.jsx` and `contract.js` `tabs()` | FE | `/auth/me` `isSupervisor` | — |
-| FE decision panel | Generic actions with evidence | Authorize, return, cancel, accept, decline, confirm resumption | **Reuse** `Decision.jsx`; add a resumption form | FE | — | — |
-| Authorization Center | Link-only tab | Inline list for HR Officer and HR Manager queues | **Adapt** to a list with a count | FE `AuthorizationCenter`, BE `pending-authorization` | — | Badge count must use new statuses |
+| FE decision panel | Generic actions with evidence | Authorise, return, cancel, accept, decline, confirm resumption | **Reuse** `Decision.jsx`; add a resumption form | FE | — | — |
+| Authorisation Centre | Link-only tab | Inline list for HR Officer and HR Manager queues | **Adapt** to a list with a count | FE `AuthorizationCenter`, BE `pending-authorization` | — | Badge count must use new statuses |
 | Navigation | Supervisor flag off | Supervisor entry on in Rev 4 | **Implemented:** capability-driven supervisor entry; ordinary employees remain excluded | FE `Layout.jsx` | Rev 4 done | Live role and direct-route checks passed |
 | Tests | Old flow | New flow | **Rewrite** workflow, concurrency ("approved states"), foundation stage tests and FE browser tests. **Keep** migration, database and configuration tests. | `__tests__`, FE `tests/` | — | Do not edit tests to hide failures |
 
@@ -223,12 +223,12 @@ These are relationships and explicit grants checked on every action, not job-tit
 | Create or edit draft | No | Own direct reports only | No (unless also current supervisor of the subject) | No (D1) | No (D1) | No |
 | Submit, discard draft | No | Own drafts | No | No | No | No |
 | Read request | No (D9) | Own initiated (drafts only while still the supervisor) | Requests naming them, from `PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE` onward | Submitted requests in scope | Submitted requests in scope | No |
-| HR Officer authorize or return | No | No | No | Yes, if in scope and not conflicted | No | No |
-| HR Manager authorize or return | No | No | No | No | Yes, if in scope, not conflicted and not an HR Officer authorizer of the same request | No |
+| HR Officer authorise or return | No | No | No | Yes, if in scope and not conflicted | No | No |
+| HR Manager authorise or return | No | No | No | No | Yes, if in scope, not conflicted and not an HR Officer authoriser of the same request | No |
 | Accept or decline (Rev 3, D2) | No | No | Yes | No | No | No |
 | Confirm resumption (Rev 3) | No | No | Yes | No | No | No |
-| Authorize a revised early resumption date (Rev 3, D6) | No | No | No | Yes | Yes | No |
-| Cancel (D4, D7) | No | Before any HR Officer authorization | No | No | After HR Officer authorization, before completion | No |
+| Authorise a revised early resumption date (Rev 3, D6) | No | No | No | Yes | Yes | No |
+| Cancel (D4, D7) | No | Before any HR Officer authorisation | No | No | After HR Officer authorisation, before completion | No |
 | Withdraw a legacy employee-created draft (D14) | No | No | No | Yes, in scope, with reason | Yes, in scope, with reason | No |
 | See confidential comments | No | Return reasons addressed to them | No decision notes | Yes | Yes | No |
 | Receive notifications (Rev 5) | Completion only (D9) | Return, cancellation, acceptance (D12), completion | Acceptance required, resumption due | Queue arrival, acceptance (D12), completion | Queue arrival, acceptance (D12), completion | None |
@@ -236,9 +236,9 @@ These are relationships and explicit grants checked on every action, not job-tit
 
 **Separation of duties (fail closed with 403):**
 - The subject can never read or act on their own movement.
-- The initiator cannot authorize.
+- The initiator cannot authorise.
 - The HR Officer and HR Manager decisions on one request must be made by **different users** (any cycle).
-- An HR user who is also the subject's current supervisor or the receiving supervisor cannot authorize, return or cancel that request.
+- An HR user who is also the subject's current supervisor or the receiving supervisor cannot authorise, return or cancel that request.
 - Admins have no implicit authority to read or decide.
 
 **Scope (D20):** explicit `sm_hr_scopes` grants: one row per SBU (`company_id`) or a group-wide row (`company_id` NULL) that is granted deliberately. A cross-SBU request needs scope over both the source and destination SBUs. Nobody receives group-wide authority automatically.
@@ -265,15 +265,15 @@ WITHDRAWN                                └──resubmit──▶ PENDING_HR_O
 | T3 | discard draft | Initiator | none | none (a former supervisor may still discard) | DRAFT | WITHDRAWN | Status; slot released | None | TRANSITION | 409 wrong state |
 | T3a | withdraw legacy draft (D14) | HR Officer or HR Manager | Permission + scope over the subject's SBU | Not the subject or initiator | Legacy path, DRAFT; reason required | WITHDRAWN | Decision row with reason; slot released | None | TRANSITION | 400 no reason; 403 |
 | T4 | submit | Initiator | none | **Rechecked under lock**: still supervisor | Destination SBU, department and receiving supervisor valid (§ Revision 2 §6); department changes; expected resumption date ≥ today; reason; no pending employee amendment (D19) | PENDING_HR_OFFICER_AUTHORIZATION | Snapshots CURRENT and PROPOSED (first), V\<revision\>; reference; category | HR Officers in scope | TRANSITION | 400 field errors; 403; 409 |
-| T5 | HR Officer authorize | HR Officer | `REVIEW_STAFF_MOVEMENT` + scope over both SBUs | Not initiator, subject, current or receiving supervisor, or an HR Manager authorizer of this request | PENDING_HR_OFFICER_AUTHORIZATION | PENDING_HR_MANAGER_AUTHORIZATION | Decision (`stage_code = HR_OFFICER`, cycle) | HR Managers in scope | TRANSITION | 403; 409 |
+| T5 | HR Officer authorise | HR Officer | `REVIEW_STAFF_MOVEMENT` + scope over both SBUs | Not initiator, subject, current or receiving supervisor, or an HR Manager authoriser of this request | PENDING_HR_OFFICER_AUTHORIZATION | PENDING_HR_MANAGER_AUTHORIZATION | Decision (`stage_code = HR_OFFICER`, cycle) | HR Managers in scope | TRANSITION | 403; 409 |
 | T6 | HR Officer return | HR Officer | same | same | reason required | RETURNED | Decision | Initiator | TRANSITION | 400 no reason |
-| T7 | HR Manager authorize | HR Manager | `APPROVE_STAFF_MOVEMENT` + scope over both SBUs | Not initiator, subject, current or receiving supervisor, or an HR Officer authorizer of this request | PENDING_HR_MANAGER_AUTHORIZATION; HR Officer authorization exists in the current cycle | PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE | Decision (`HR_MANAGER`) | Receiving supervisor | TRANSITION | 403; 409 |
+| T7 | HR Manager authorise | HR Manager | `APPROVE_STAFF_MOVEMENT` + scope over both SBUs | Not initiator, subject, current or receiving supervisor, or an HR Officer authoriser of this request | PENDING_HR_MANAGER_AUTHORIZATION; HR Officer authorisation exists in the current cycle | PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE | Decision (`HR_MANAGER`) | Receiving supervisor | TRANSITION | 403; 409 |
 | T8 | HR Manager return | HR Manager | same | same | reason required | RETURNED | Decision | Initiator | TRANSITION | 400 |
 | T9 | resubmit | Initiator | none | Still supervisor | RETURNED; same checks as T4 | PENDING_HR_OFFICER_AUTHORIZATION, cycle +1 (D3) | V\<revision\> snapshot; earlier decisions kept | HR Officers in scope | TRANSITION | 403 |
-| T10 | cancel | Initiator before any HR Officer authorization; HR Manager after it (D4) | HR Manager: permission + scope | Not conflicted | Not terminal, not DRAFT; reason required | CANCELLED | Decision with reason; slot released | Initiator, HR, receiver if handed off | TRANSITION | 403 |
+| T10 | cancel | Initiator before any HR Officer authorisation; HR Manager after it (D4) | HR Manager: permission + scope | Not conflicted | Not terminal, not DRAFT; reason required | CANCELLED | Decision with reason; slot released | Initiator, HR, receiver if handed off | TRANSITION | 403 |
 | T11 | accept (Rev 3) | Receiving supervisor | none | `actor.employeeId = receiving_supervisor_id` | PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE; receiver still ACTIVE | AWAITING_RESUMPTION | Decision; **no employee write** | Initiator and HR (D12) | TRANSITION | 403; 409 |
 | T12 | decline (Rev 3, D2) | Receiving supervisor | none | same | reason required | RETURNED to initiator | Decision | Initiator and HR | TRANSITION | 400 |
-| T13 | confirm resumption (Rev 3) | Receiving supervisor | none | same | AWAITING_RESUMPTION; early date authorized by HR (D6); late date has a reason (D6); no pending amendment (D19); subject has no active direct reports (D18); cross-SBU payroll readiness | COMPLETED | Resumption record; employee and user updated; history; slot released, **one transaction** | HR and employee (D9) | TRANSITION | 409 with reason; full rollback |
+| T13 | confirm resumption (Rev 3) | Receiving supervisor | none | same | AWAITING_RESUMPTION; early date authorised by HR (D6); late date has a reason (D6); no pending amendment (D19); subject has no active direct reports (D18); cross-SBU payroll readiness | COMPLETED | Resumption record; employee and user updated; history; slot released, **one transaction** | HR and employee (D9) | TRANSITION | 409 with reason; full rollback |
 | T14 | failure to resume (D7) | HR Manager | permission + scope | Not conflicted | AWAITING_RESUMPTION (Rev 3); reason required | CANCELLED | Decision with reason | Initiator, HR, receiver | TRANSITION | 400 |
 
 `IMPLEMENTATION_FAILED` is **not used** for the new flow: a failed completion rolls back atomically and the request stays `AWAITING_RESUMPTION`. HR rejection is not part of the approved rules; HR returns or (HR Manager) cancels.
@@ -293,7 +293,7 @@ WITHDRAWN                                └──resubmit──▶ PENDING_HR_O
 | Migration (proposed, Rev 2–3) | Change | Why |
 |---|---|---|
 | `20261129100000-staff-movement-supervisor-transfer` (**applied, Rev 2**) | `sm_request_details`: `current_supervisor_id`, `receiving_supervisor_id`, `proposed_company_id` (nullable FKs, named indexes). `sm_approval_decisions`: `stage_code`, `approval_cycle`; `stage_id` nullable (FK kept). The expected resumption date uses the existing `sm_requests.effective_date`. | Queues and cross-SBU scope need indexed columns; fixed-sequence decisions have no configurable stage row |
-| `20261129101000-staff-movement-hr-scopes` (**applied, Rev 2**) | New `sm_hr_scopes` (user, authority HR_OFFICER/HR_MANAGER, company or NULL for group-wide, effective dates, granted/revoked by) | Explicit organizational scope (D20) |
+| `20261129101000-staff-movement-hr-scopes` (**applied, Rev 2**) | New `sm_hr_scopes` (user, authority HR_OFFICER/HR_MANAGER, company or NULL for group-wide, effective dates, granted/revoked by) | Explicit organisational scope (D20) |
 | `…-staff-movement-resumptions` (Rev 3) | New `sm_resumptions (request_id PK/FK, expected_date, actual_date NOT NULL, confirmed_by_user_id, confirmed_by_employee_id, confirmed_at, late_reason, revised_date_authorized_by, notes, created_at)`, protected from update and delete | Resumption record (D5, D6) |
 | `…-employee-assignment-history` (Rev 3) | New `employee_assignment_history (id, employee_id, field VARCHAR(40), previous_value, new_value, effective_date, source VARCHAR(32), source_id, applied_by_user_id, applied_at)`, indexed `(employee_id, applied_at)` and `(source, source_id)` | Preserve previous values (D11) |
 | *(not needed)* | D7 handles failure to resume with cancellation, so the active-slot expression is unchanged | — |
@@ -386,8 +386,8 @@ The path selector and the branch, location, grade, cost-centre, legal-entity and
 
 | Tab | Content |
 |---|---|
-| Awaiting my authorization | `PENDING_HR_OFFICER_AUTHORIZATION` (Officer) or `PENDING_HR_MANAGER_AUTHORIZATION` (Manager) |
-| In progress | Authorized and awaiting acceptance or resumption |
+| Awaiting my authorisation | `PENDING_HR_OFFICER_AUTHORIZATION` (Officer) or `PENDING_HR_MANAGER_AUTHORIZATION` (Manager) |
+| In progress | Authorised and awaiting acceptance or resumption |
 | Completed | Completed, with the history link |
 | Closed | Withdrawn and cancelled; legacy drafts (with Withdraw for HR, D14) |
 | Configuration | Configuration admins only: master data and HR scope grants (legacy workflow configuration hidden, D13) |
@@ -397,7 +397,7 @@ The path selector and the branch, location, grade, cost-centre, legal-entity and
 - A new **Confirm resumption** form: actual date (defaulting to today) and an optional note, with a confirmation dialog that explains the record will update.
 - Replace "Approved. Implementation is pending." with status-specific text.
 
-**Authorization Center:** replace the link-only tab with an inline list of the user's HR queue (reference, employee, destination, submitted, Review). The badge counts `PENDING_HR_OFFICER_AUTHORIZATION` or `PENDING_HR_MANAGER_AUTHORIZATION` within scope. Supervisor acceptance and resumption counts join the supervisor badge.
+**Authorisation Centre:** replace the link-only tab with an inline list of the user's HR queue (reference, employee, destination, submitted, Review). The badge counts `PENDING_HR_OFFICER_AUTHORIZATION` or `PENDING_HR_MANAGER_AUTHORIZATION` within scope. Supervisor acceptance and resumption counts join the supervisor badge.
 
 **Employee profile (D9):** the employee has no Staff Movement module. They see their updated profile after completion and receive the completion notification only.
 
@@ -410,8 +410,8 @@ All events use the existing `STAFF_MOVEMENT` category, `notifyAfterCommit`, dedu
 | Trigger | Event | Recipients | Not sent to | Message (summary) |
 |---|---|---|---|---|
 | T4 submit, T10 resubmit | `MOVEMENT_REVIEW_REQUIRED` | Holders of `REVIEW_STAFF_MOVEMENT`, excluding conflicted users | Employee | "Movement ORB/SM/… awaits HR Officer authorization" |
-| T5 HR Officer authorize | `MOVEMENT_REVIEW_REQUIRED` | Holders of `APPROVE_STAFF_MOVEMENT`, excluding conflicted users | Employee | "… awaits HR Manager authorization" |
-| T8 HR Manager authorize | `MOVEMENT_REVIEW_REQUIRED` | Receiving supervisor | Employee | "A team member transfer awaits your acceptance" |
+| T5 HR Officer authorise | `MOVEMENT_REVIEW_REQUIRED` | Holders of `APPROVE_STAFF_MOVEMENT`, excluding conflicted users | Employee | "… awaits HR Manager authorization" |
+| T8 HR Manager authorise | `MOVEMENT_REVIEW_REQUIRED` | Receiving supervisor | Employee | "A team member transfer awaits your acceptance" |
 | T6, T9, T12 return | `MOVEMENT_CORRECTION_REQUIRED` | Initiator | Employee | "… was returned for correction" |
 | T10, T14 cancel | `MOVEMENT_OUTCOME` | Initiator; HR in scope; receiver if handed off | **Employee (changed from today)** | "… was cancelled" |
 | T11 accept | `MOVEMENT_RESUMPTION_DUE` (new) | Receiving supervisor | Employee | "Confirm resumption for ORB/SM/… on or after DD/MM/YYYY" |
@@ -437,14 +437,14 @@ All events use the existing `STAFF_MOVEMENT` category, `notifyAfterCommit`, dedu
 | Team membership | Live `supervisor_id` | Moves immediately | None |
 | Leave approvals | Live `supervisor_id` at decision time | The subject's **pending** leave moves to the new supervisor. The old supervisor gets 403, and the original notification stays with the old supervisor. | D17: transfer and re-notify the new supervisor (Rev 3/5) |
 | Training approvals | Same, supervisor stage | Same | Same |
-| Subject's own reports (if the subject is a supervisor) | Their reports' `supervisor_id` | Would still point to the moved supervisor | D18: completion is blocked until the reports are reassigned through an authorized process (Rev 3) |
+| Subject's own reports (if the subject is a supervisor) | Their reports' `supervisor_id` | Would still point to the moved supervisor | D18: completion is blocked until the reports are reassigned through an authorised process (Rev 3) |
 | Employee maintenance | Full-snapshot drafts | Pending draft would revert the transfer | Block both ways (§8) |
 | Staff Movement HOD and approver assignments | Live department and company | Moving an assigned HOD or approver stalls legacy requests | Warn at submit if the subject holds an active assignment |
 | Payroll | Live `company_id` at generation | Department change is safe; company change can break the batch | Cross-SBU completion blocked until the Revision 2 §8 blockers are resolved |
 | Leave balances, loans, exits, complaints | Employee id or permissions | None | None |
 | Appraisals | Stored `manager_id` and department text | Stale, not broken | Inform only |
 | Notifications | Live supervisor at dispatch | Past notices are not retargeted | As above |
-| Pending authorization badges | Live supervisor and permissions | Recalculated | Add the new statuses to the counts |
+| Pending authorisation badges | Live supervisor and permissions | Recalculated | Add the new statuses to the counts |
 
 ---
 
@@ -456,30 +456,30 @@ These decisions (D1–D20 on 29 Nov 2026, D21–D26 on 30 Nov 2026) are approved
 |---|---|---|
 | D1 | Only the employee's current supervisor can initiate. HR cannot initiate on their behalf. | 2 |
 | D2 | If the receiving supervisor declines, the request returns to the initiating supervisor with a mandatory reason. | 3 (uses the Rev 2 return mechanism) |
-| D3 | Corrected and resubmitted requests restart from HR Officer authorization. | 2 |
-| D4 | The initiating supervisor can cancel before HR Officer authorization. After HR Officer authorization, only the HR Manager can cancel, before completion. | 2 |
+| D3 | Corrected and resubmitted requests restart from HR Officer authorisation. | 2 |
+| D4 | The initiating supervisor can cancel before HR Officer authorisation. After HR Officer authorisation, only the HR Manager can cancel, before completion. | 2 |
 | D5 | Expected resumption date, actual resumption date and confirmation timestamp are stored separately. | 2 (expected), 3 (actual, timestamp) |
-| D6 | Early resumption requires HR authorization of the revised date. Late resumption requires a recorded reason. | 3 |
+| D6 | Early resumption requires HR authorisation of the revised date. Late resumption requires a recorded reason. | 3 |
 | D7 | If the employee fails to resume, the HR Manager can cancel with a mandatory reason. | 3 |
-| D8 | Completed movements are reversed through a new authorized Staff Movement request. | 3 (no special reversal action) |
+| D8 | Completed movements are reversed through a new authorised Staff Movement request. | 3 (no special reversal action) |
 | D9 | Employees receive only the final completion notification and see their updated profile. No Staff Movement module or workflow visibility. | 2 (no access), 5 (notification) |
 | D10 | Both same-SBU and cross-SBU movements are supported. | 2 (initiation to handoff), 3 (completion, payroll-gated) |
 | D11 | Completion updates department, reporting supervisor and the corresponding employee and user-account associations; cross-SBU completion also updates the authoritative SBU/company association where required. | 3 |
-| D12 | Notify the initiating supervisor and authorized HR when the receiving supervisor accepts. | 5 |
+| D12 | Notify the initiating supervisor and authorised HR when the receiving supervisor accepts. | 5 |
 | D13 | Freeze and hide the legacy configurable approval workflows; use the mandatory sequential chain. | 2 (backend freeze), 4 (UI) |
-| D14 | Preserve legacy employee-created drafts read-only; authorized HR can withdraw them with an audited reason. | 2 |
+| D14 | Preserve legacy employee-created drafts read-only; authorised HR can withdraw them with an audited reason. | 2 |
 | D15 | One active Staff Movement request per employee. | Existing constraint |
 | D16 | Movement letters are deferred. | — |
 | D17 | Pending supervisor-level approvals transfer to the new supervisor, who receives appropriate notifications. | 3, 5 |
-| D18 | Employees with active direct reports cannot complete Staff Movement until their reports are reassigned through an authorized process. | 3 |
+| D18 | Employees with active direct reports cannot complete Staff Movement until their reports are reassigned through an authorised process. | 3 |
 | D19 | Conflicting employee-record amendments and Staff Movement operations are blocked in both directions. | 2 (submission and amendment guards), 3 (completion recheck) |
-| D20 | Group HR access uses explicit permission-based organizational scope, not the HR user's own SBU or role title. | 2 |
+| D20 | Group HR access uses explicit permission-based organisational scope, not the HR user's own SBU or role title. | 2 |
 | D21 | Only employees with authoritative supervisory eligibility can be receiving supervisors; a login alone is not enough. The mechanism must support newly appointed supervisors without direct reports. | 3 |
-| D22 | Cross-SBU movements may be initiated and authorized at any time; completion must occur at a payroll-safe effective date. No mid-period split or proration. | 3 |
+| D22 | Cross-SBU movements may be initiated and authorised at any time; completion must occur at a payroll-safe effective date. No mid-period split or proration. | 3 |
 | D23 | SBUs are sister companies in one group, each with its own employees. Cross-SBU movement is an internal transfer, not termination and rehire. Identical statutory or legal-employer arrangements are not assumed. | 3 |
 | D24 | The HR Manager explicitly confirms destination payroll readiness (audited) before a cross-SBU movement can complete; readiness is revalidated at completion. | 3 |
 | D25 | Each SBU generates and manages payroll independently; one SBU's generation never depends on another's. Historical payroll keeps its original SBU. Group access stays permission-based. | 3 |
-| D26 | Payroll eligibility follows the authoritative employee SBU automatically after any authorized SBU change (Staff Movement or Employee Management), with no manual membership lists, preserved history, salary, loans and deductions, no duplicate or missed pay, and HR notified (delivery in Rev 5). | 3, 5 |
+| D26 | Payroll eligibility follows the authoritative employee SBU automatically after any authorised SBU change (Staff Movement or Employee Management), with no manual membership lists, preserved history, salary, loans and deductions, no duplicate or missed pay, and HR notified (delivery in Rev 5). | 3, 5 |
 
 **Resolution in Revision 3:** D21 adds the `SUPERVISE_EMPLOYEES` eligibility permission; D22, D24, D25 and D26 are enforced through HR Manager payroll readiness, the shared payroll transfer guard and independent payroll generation (see [Revision 3](STAFF-MOVEMENT-REVISION-3.md) §4–§5). Legal-employer and statutory differences between SBUs remain unmodelled (D23).
 
@@ -491,9 +491,9 @@ Each phase ends with an evidence report and documentation update. The developer 
 
 | Phase | Scope | Depends on | Checkpoint |
 |---|---|---|---|
-| **Rev 2: Backend permissions, initiation and authorization** | Migrations (supervisor and destination columns, decision stage code and cycle, HR scope grants); new statuses; `SUPERVISOR_TRANSFER` path; supervisor initiation at create, edit and submit; same- and cross-SBU destination validation; legacy paths rejected; legacy drafts read-only with audited HR withdrawal; HR Officer and HR Manager authorization with explicit scope and separation of duties; return, resubmit and cancel; role-scoped read and count APIs; legacy configuration freeze; amendment conflict guard; permission grants in seeds and local database; tests | Approved D1, D3, D4, D9, D10, D13, D14, D15, D19, D20 | `npm test`, `tsc`, migration verification, API exercise against the running backend; report |
+| **Rev 2: Backend permissions, initiation and authorisation** | Migrations (supervisor and destination columns, decision stage code and cycle, HR scope grants); new statuses; `SUPERVISOR_TRANSFER` path; supervisor initiation at create, edit and submit; same- and cross-SBU destination validation; legacy paths rejected; legacy drafts read-only with audited HR withdrawal; HR Officer and HR Manager authorisation with explicit scope and separation of duties; return, resubmit and cancel; role-scoped read and count APIs; legacy configuration freeze; amendment conflict guard; permission grants in seeds and local database; tests | Approved D1, D3, D4, D9, D10, D13, D14, D15, D19, D20 | `npm test`, `tsc`, migration verification, API exercise against the running backend; report |
 | **Rev 3: Acceptance, resumption and automatic update** | Receiving supervisor accept and decline (D2); Awaiting Resumption; `sm_resumptions` and `employee_assignment_history`; early and late resumption rules (D6); failure-to-resume cancellation (D7); `applyMovement` transaction with readiness checks, `users` sync and history (D11); direct-report prerequisite (D18); pending approval transfer (D17); amendment recheck (D19); cross-SBU completion once payroll blockers are resolved; rollback and concurrency tests | Rev 2; payroll decisions | Tests prove atomic rollback and history; report |
-| **Rev 4: Frontend — complete and approved 1 Dec 2026** | Supervisor tabs, wizard (same- and cross-SBU), HR tabs, detail and resumption form, Authorization Center inline list, legacy draft banner, hide legacy workflow configuration (D13), capability-driven supervisor navigation, access-denied for employees (D9); `DESIGN.md` compliance; lint and build | Rev 3 | **PASS:** isolated Playwright Core/installed-Edge A–G run against the real frontend, backend and MySQL; desktop/mobile screenshots inspected. See [Revision 4](STAFF-MOVEMENT-REVISION-4.md) |
+| **Rev 4: Frontend — complete and approved 1 Dec 2026** | Supervisor tabs, wizard (same- and cross-SBU), HR tabs, detail and resumption form, Authorisation Centre inline list, legacy draft banner, hide legacy workflow configuration (D13), capability-driven supervisor navigation, access-denied for employees (D9); `DESIGN.md` compliance; lint and build | Rev 3 | **PASS:** isolated Playwright Core/installed-Edge A–G run against the real frontend, backend and MySQL; desktop/mobile screenshots inspected. See [Revision 4](STAFF-MOVEMENT-REVISION-4.md) |
 | **Rev 5: Notifications — complete 1 Dec 2026** | Revised stage events, completion/payroll notices; acceptance notices (D12); supervisor-transfer notices (D17); recipients, exclusions and dedupe; destinations, search/read state, preferences and security | Rev 3, Rev 4 | **PASS:** focused real-MySQL tests and isolated-Edge A–H live acceptance. See [Revision 5](STAFF-MOVEMENT-REVISION-5.md) |
 | **Rev 6: Final UX and acceptance — implemented 2 Dec 2026** | Permission-aware HR navigation; actor-identified audit/timeline; action-specific CTAs and direct confirmation modals; Lagos-aware resumption validation; targeted regression, safe fixture cleanup and final documentation | Rev 2–5 | **PASS:** 214 backend tests, TypeScript, 11 frontend tests, build, frontend focused lint, Swagger parse, whitespace checks and targeted isolated-Edge live acceptance. Backend focused lint reports only four documented pre-existing findings in touched files. Final product-owner acceptance remains. See [Revision 6](STAFF-MOVEMENT-REVISION-6.md) |
 
@@ -504,7 +504,7 @@ Each phase ends with an evidence report and documentation update. The developer 
 1. An ordinary employee cannot see the module, and every create or action API returns 403 for them.
 2. A supervisor can create a draft only for a current direct report. Any other subject returns 403. The draft survives refresh. Submit rechecks the relationship.
 3. A second active request for the same employee returns 409 with the existing reference.
-4. A submitted request reaches only HR Officers. The HR Officer who authorizes cannot also authorize as HR Manager. The initiator, subject and receiver cannot authorize.
+4. A submitted request reaches only HR Officers. The HR Officer who authorises cannot also authorise as HR Manager. The initiator, subject and receiver cannot authorise.
 5. The HR Manager step cannot be skipped by any API call, including by an admin.
 6. Acceptance sets `AWAITING_RESUMPTION` and leaves `employees.department_id` and `supervisor_id` **unchanged** (verified in the database).
 7. Resumption confirmation records the actual date, confirmer and timestamp. It updates department and supervisor, syncs `users`, writes history rows and sets `COMPLETED`, all in one transaction. An injected failure leaves everything unchanged.
@@ -527,7 +527,7 @@ Each phase ends with an evidence report and documentation update. The developer 
   - Notification recipients and exclusions.
 - **Real MySQL tests:**
   - Active slot with the new statuses.
-  - Revision races (double authorize, double confirm).
+  - Revision races (double authorise, double confirm).
   - `applyMovement` rollback on injected failure.
   - Maintenance guard both ways.
   - History rows.
@@ -545,9 +545,9 @@ Each phase ends with an evidence report and documentation update. The developer 
 
 **Revision 4 result (1 Dec 2026): PASS and approved.** `tests/staff-movement.live.mjs` used tracked Playwright Core with installed Microsoft Edge and an isolated OS-temporary profile. It completed A–G against ports 5173/3000 and local `orbit360_dev`, then removed synthetic fixtures. No personal browser session or request interception was used. Zero `STAFF_MOVEMENT` notification rows were observed, confirming that notification delivery remains Revision 5 work.
 
-**Revision 5 result (1 Dec 2026): PASS.** `tests/staff-movement.live.mjs` and `tests/notification-workflows.live.mjs` completed the revised A–H matrix using isolated temporary Edge profiles against ports 5173/3000 and local `orbit360_dev`. They verified actual workflow transitions, scoped/sequential delivery, employee privacy, pending supervisor approval reassignment, ownership/deep-link security, database persistence/dedupe, Notification Center desktop/mobile behavior and polling/toast suppression. No personal browser session, response mocking or request interception was used. Revision 6 remains separate.
+**Revision 5 result (1 Dec 2026): PASS.** `tests/staff-movement.live.mjs` and `tests/notification-workflows.live.mjs` completed the revised A–H matrix using isolated temporary Edge profiles against ports 5173/3000 and local `orbit360_dev`. They verified actual workflow transitions, scoped/sequential delivery, employee privacy, pending supervisor approval reassignment, ownership/deep-link security, database persistence/dedupe, Notification Centre desktop/mobile behaviour and polling/toast suppression. No personal browser session, response mocking or request interception was used. Revision 6 remains separate.
 
-**Revision 6 result (2–4 Dec 2026): PASS and accepted.** `tests/staff-movement.rev6.live.mjs` used Playwright Core, installed Edge and an isolated temporary profile against the actual services and MySQL. Targeted navigation, direct authorization modals, cancellation non-mutation, sequential completion, actor timeline/audit, future-date UX, persistence and final employee notification passed. The original workflow was restored and reverified on 3 Dec; the product owner accepted the restored workflow and user experience on 4 Dec. Final acceptance reused this evidence and did not repeat every scenario. See [Revision 6](STAFF-MOVEMENT-REVISION-6.md).
+**Revision 6 result (2–4 Dec 2026): PASS and accepted.** `tests/staff-movement.rev6.live.mjs` used Playwright Core, installed Edge and an isolated temporary profile against the actual services and MySQL. Targeted navigation, direct authorisation modals, cancellation non-mutation, sequential completion, actor timeline/audit, future-date UX, persistence and final employee notification passed. The original workflow was restored and reverified on 3 Dec; the product owner accepted the restored workflow and user experience on 4 Dec. Final acceptance reused this evidence and did not repeat every scenario. See [Revision 6](STAFF-MOVEMENT-REVISION-6.md).
 - Run the real frontend (5173), backend (3000) and `orbit360_dev`, signing in through the UI as each persona:
   - The test supervisor (initiator, with 4 reports).
   - The test HR Officer.
@@ -556,7 +556,7 @@ Each phase ends with an evidence report and documentation update. The developer 
   - An ordinary employee (negative checks).
 - **Journeys:**
   - Draft, then submit.
-  - HR Officer authorize, then HR Manager authorize.
+  - HR Officer authorise, then HR Manager authorise.
   - Accept, then confirm resumption.
   - Profile, team and directory show the new values after refresh.
   - Return, decline and cancel.

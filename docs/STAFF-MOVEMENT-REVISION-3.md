@@ -10,7 +10,7 @@ Baseline: [revision plan](STAFF-MOVEMENT-REVISION-PLAN.md) (D1–D26 in §12), [
 |---|---|
 | D2 | Receiving supervisor `DECLINE` (reason required) → `RETURNED` to the initiator; resubmission restarts at HR Officer in a new cycle |
 | D5 | Expected date (`sm_requests.effective_date`), actual date and UTC confirmation timestamp (`sm_resumptions`) are separate |
-| D6 | Early resumption needs an HR authorization of the revised date (`AUTHORIZE_RESUMPTION_DATE`); late resumption needs a reason |
+| D6 | Early resumption needs an HR authorisation of the revised date (`AUTHORIZE_RESUMPTION_DATE`); late resumption needs a reason |
 | D7 | In-scope HR Manager may `CANCEL` from `AWAITING_RESUMPTION` with a reason |
 | D8 | Completed requests are immutable; reversal is a new request through the full chain (no shortcut) |
 | D11 | Completion updates department, reporting supervisor, SBU (cross-SBU) and `users.department_id` in one transaction |
@@ -18,11 +18,11 @@ Baseline: [revision plan](STAFF-MOVEMENT-REVISION-PLAN.md) (D1–D26 in §12), [
 | D17 | Supervisor-dependent approvals follow the live reporting line (verified); reassignment event contract for Revision 5 |
 | D18 | Completion is blocked while the subject has active direct reports |
 | D19 | Amendment guard re-checked inside completion |
-| D21 | Receiving supervisor eligibility (§4) re-checked at options, draft save, submit, both HR authorizations, acceptance and completion |
+| D21 | Receiving supervisor eligibility (§4) re-checked at options, draft save, submit, both HR authorisations, acceptance and completion |
 | D22–D26 | Payroll-safe cross-SBU completion (§5) |
 
 ## 2. Infrastructure reused
-Revision 2 request, detail, snapshot, decision (`stage_code`, `approval_cycle`, `evidence`), audit and HR scope tables; `persistMovementTransition` compare-and-swap; `access()` single permission function; `resolveDestination`; amendment guards; `identity()`; `job_role_permissions`; payroll batch and payroll tables. No new approval stage is introduced: payroll readiness is captured in the HR Manager authorization decision.
+Revision 2 request, detail, snapshot, decision (`stage_code`, `approval_cycle`, `evidence`), audit and HR scope tables; `persistMovementTransition` compare-and-swap; `access()` single permission function; `resolveDestination`; amendment guards; `identity()`; `job_role_permissions`; payroll batch and payroll tables. No new approval stage is introduced: payroll readiness is captured in the HR Manager authorisation decision.
 
 ## 3. SBU architecture findings
 
@@ -73,7 +73,7 @@ The permission route supports newly appointed supervisors without reports; it is
    - the destination has no batch for any period ≥ P that is not REJECTED or CANCELLED (else the employee would be missed in an existing destination batch);
    - if the employee has any payroll history, a row for P−1 exists (the origin has settled the last period: no missed pay).
 
-   Locking reads serialize it with concurrent generation.
+   Locking reads serialise it with concurrent generation.
 4. **Staff Movement (D22, D24):** for cross-SBU requests, the HR Manager's `AUTHORIZE` requires `payrollReadiness: { confirmed: true, payrollPeriod: 'YYYY-MM' }` (period ≥ current Lagos period) plus optional notes. It is stored in that decision's `evidence` with origin and destination SBU ids (audited, tied to the approval cycle). A return, decline or resubmission starts a new cycle, so an old confirmation is never reused. At completion the system requires a current-cycle confirmation whose origin and destination match the live request, **and** re-runs the transfer guard; HR confirmation cannot override a detected conflict. Completion therefore waits until the origin has paid through P−1.
 5. **Employee Management (D26):** `approveMaintenance` runs the same guard when the draft changes `company_id`, with P = the period after the employee's latest payroll row (or the current period if none). It also records assignment history.
 6. **No proration or mid-period split.** The origin pays through P−1, the destination from P, independent of the resumption day.
@@ -86,7 +86,7 @@ The permission route supports newly appointed supervisors without reports; it is
 |---|---|
 | `staff-movement.foundation.ts` | `AWAITING_RESUMPTION`; edges handoff → AWAITING_RESUMPTION / RETURNED / CANCELLED; AWAITING_RESUMPTION → COMPLETED / CANCELLED |
 | `staff-movement.intake.ts` | D21 eligibility in `resolveDestination` |
-| `staff-movement.requests.ts` | Actions `ACCEPT`, `DECLINE`, `AUTHORIZE_RESUMPTION_DATE`, `CONFIRM_RESUMPTION`; payroll readiness on HR Manager authorization; receiver revalidation at HR stages |
+| `staff-movement.requests.ts` | Actions `ACCEPT`, `DECLINE`, `AUTHORIZE_RESUMPTION_DATE`, `CONFIRM_RESUMPTION`; payroll readiness on HR Manager authorisation; receiver revalidation at HR stages |
 | `staff-movement.completion.ts` (new) | Readiness checks and the transactional reassignment |
 | `staff-movement.events.ts` (new) | Event names and recipient resolution contract (no dispatch until Revision 5) |
 | `staff-movement.transitions.ts` | Same-status audited commands (`AUTHORIZE_RESUMPTION_DATE`) |
@@ -108,7 +108,7 @@ Both are additive, protected from update and delete by model hooks, and have `do
 | `ACCEPT` | PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE → AWAITING_RESUMPTION | Designated receiving supervisor | Still eligible (D21); no employee write |
 | `DECLINE` | same → RETURNED | same | Reason required; decision `RECEIVING_SUPERVISOR` |
 | `AUTHORIZE_RESUMPTION_DATE` | AWAITING_RESUMPTION (same status) | In-scope HR Officer or HR Manager, not conflicted | `revisedResumptionDate` earlier than the expected date, not in the future relative to today; reason required; decision `RESUMPTION_DATE` with original and revised dates |
-| `CONFIRM_RESUMPTION` | AWAITING_RESUMPTION → COMPLETED | Designated receiving supervisor | `actualResumptionDate` ≤ today and ≥ acceptance date; early requires a current-cycle authorization equal to the actual date; late requires `comments` |
+| `CONFIRM_RESUMPTION` | AWAITING_RESUMPTION → COMPLETED | Designated receiving supervisor | `actualResumptionDate` ≤ today and ≥ acceptance date; early requires a current-cycle authorisation equal to the actual date; late requires `comments` |
 | `CANCEL` | AWAITING_RESUMPTION → CANCELLED | In-scope HR Manager (D7) | Reason required |
 
 **Completion transaction** (`completeMovement`), one transaction, lock order request → employee → user → payroll reads:
@@ -125,7 +125,7 @@ Both are additive, protected from update and delete by model hooks, and have `do
 Any failure rolls back everything, and the request stays AWAITING_RESUMPTION. Repeat or concurrent confirmations fail on the revision compare-and-swap (409). The `sm_resumptions` primary key also prevents a second record.
 
 ## 9. Cross-module dependencies (D17, D18, D19)
-- Leave and training supervisor approvals, and the pending-authorization supervisor badge, read the **live** `employees.supervisor_id`, so pending items move to the new supervisor at completion and the old supervisor loses authority immediately. Decided items keep their stored approver. No reassignment records are needed. Notifications already sent cannot authorize anything: each decision re-checks the live relationship.
+- Leave and training supervisor approvals, and the pending-authorization supervisor badge, read the **live** `employees.supervisor_id`, so pending items move to the new supervisor at completion and the old supervisor loses authority immediately. Decided items keep their stored approver. No reassignment records are needed. Notifications already sent cannot authorise anything: each decision re-checks the live relationship.
 - D18 is enforced in completion. The team must be reassigned first through Employee Management (maker-checker).
 - D19 is checked both ways. All paths lock request rows before the employee row.
 
@@ -133,7 +133,7 @@ Any failure rolls back everything, and the request stays AWAITING_RESUMPTION. Re
 `staff-movement.events.ts` defines event names, payloads (ids, revision, SBU and department ids only) and recipient resolution with explicit HR scope. Each transition audit row records the event name. See the handover §7 for the full matrix.
 
 ## 11. Security and concurrency safeguards
-Same `access()` for every read and action; 404 for unreadable requests; designated receiver only for accept, decline and confirm; HR date authorization needs scope over both SBUs and no conflict; payroll readiness cannot override the guard; all writes in one transaction with compare-and-swap; consistent lock order; protected history tables.
+Same `access()` for every read and action; 404 for unreadable requests; designated receiver only for accept, decline and confirm; HR date authorisation needs scope over both SBUs and no conflict; payroll readiness cannot override the guard; all writes in one transaction with compare-and-swap; consistent lock order; protected history tables.
 
 ## 12. Tests and acceptance criteria
 Receiving supervisor, resumption, reassignment, payroll, cross-module and Employee Management cases as listed in the Revision 3 brief, on local MySQL with synthetic fixtures; live API run through `/api/auth/login`. Results are in §13.
@@ -151,7 +151,7 @@ Applied by name. Verified: `sm_resumptions` has 11 columns and `employee_assignm
 |---|---|
 | `npx tsc --noEmit` | Pass |
 | `staff-movement.completion.test.ts` (new, real MySQL) | 6/6 pass: eligibility; accept and decline; early, late and distinct dates; failure to resume, D18, stale source, D19, injected rollback, concurrent confirmation; cross-SBU payroll (independent generation, history ownership, payslips, duplicate, destination and origin guards, same-SBU unaffected, Employee Management guard and history); scoped recipients |
-| `staff-movement.revised.test.ts` | 10/10. Fixtures updated: receivers hold `SUPERVISE_EMPLOYEES` (D21); cross-SBU HR Manager authorization supplies payroll readiness (D24) |
+| `staff-movement.revised.test.ts` | 10/10. Fixtures updated: receivers hold `SUPERVISE_EMPLOYEES` (D21); cross-SBU HR Manager authorisation supplies payroll readiness (D24) |
 | `staff-movement.database.test.ts` | 3/3 (table count 21 with `sm_resumptions`) |
 | Full `npm test` | **209/209 pass**; after the closeout: **210/210** (adds the both-order concurrency test; `staff-movement.completion.test.ts` 7/7) |
 | Swagger validation | Valid |
@@ -183,7 +183,7 @@ Then `--remove`. Verified: no fixture users, companies, roles, history, resumpti
 ### Payroll concurrency (resolved)
 **Finding:** payroll generation read employees without locks. An origin-SBU generation that selected an employee just before a cross-SBU completion committed could still insert that employee's row for the destination's effective period P. The unique index prevented a second payment, but SBU ownership was wrong.
 
-**Correction:** a shared serialization point, `lockPayrollCompanies` in `payroll-transfer.guard.ts`, locks the `companies` rows (`SELECT … FOR UPDATE`, ascending id):
+**Correction:** a shared serialisation point, `lockPayrollCompanies` in `payroll-transfer.guard.ts`, locks the `companies` rows (`SELECT … FOR UPDATE`, ascending id):
 - `PayrollService.generateBatch` locks its SBU as the first statement of its transaction, before any employee read.
 - Cross-SBU completion locks the origin and destination SBUs after the request row and before the employee row.
 - An Employee Management approval that changes `company_id` locks both SBUs from the `assertNoSubmittedMovement` hook, after the movement read and before the employee lock. It then verifies that the locked SBUs still match.
@@ -206,7 +206,7 @@ Ordinary roles get nothing. The seed admin accounts that share those job roles r
 
 ### Ownership of the remaining revisions
 - Revision 4 (frontend): **Codex**
-- Revision 5 (notifications, alongside Notification Center completion): **Claude Code**
+- Revision 5 (notifications, alongside Notification Centre completion): **Claude Code**
 - Revision 6 (regression and acceptance): **Codex**
 
 ### Remaining limitations

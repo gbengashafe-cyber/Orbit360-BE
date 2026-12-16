@@ -11,4 +11,4 @@ Status: open
 - [ ] Prevent more than one pending replacement, including concurrent attempts. A failed or successful generation does not consume the override.
 - [ ] Preserve ambiguous legacy repayments flagged for reconciliation; do not associate or switch them automatically. Prevent duplicate current repayment before reconciliation.
 - [ ] Keep v1 payroll, payslips and repayments effective; v2 payroll and repayments are non-current until v2 approval. Reapply the export guard while v2 is pending.
-- [ ] Verify eligibility, authorization, data isolation, concurrency and rollback against a disposable database. Keep the user-facing regeneration guard until ticket 08 is complete.
+- [ ] Verify eligibility, authorisation, data isolation, concurrency and rollback against a disposable database. Keep the user-facing regeneration guard until ticket 08 is complete.

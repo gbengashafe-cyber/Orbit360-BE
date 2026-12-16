@@ -11,13 +11,13 @@ Status reviewed 5 Dec 2026: **development-complete and product-owner accepted.**
 - Recent requests: up to five owner-scoped records across those five request types, ordered by creation date. Complaint copy is generic; never return complaint contents or identity beyond the authenticated owner.
 - Recent notifications: existing authenticated notification feed, up to five, with existing destination permission checks and no extra polling.
 
-## Backend and authorization
+## Backend and authorisation
 
 Add an authenticated employee summary endpoint under the existing dashboard router. Derive employee identity from the authenticated account's linked employee record, never from query input; users without one receive a graceful empty profile response. Queries are scoped by employee ID, counts use database aggregation, and each request source retrieves only its five newest records. No schema change, new notification event or workflow change is required.
 
 Pending states reflect existing workflows: leave `pending`; loan `PENDING_REVIEW`/`PENDING_APPROVAL`; training `PENDING_SUPERVISOR_APPROVAL`/`PENDING_HR_REVIEW`/`PENDING_HR_APPROVAL`; exit `submitted`/`under_review`/`clearance_pending` excluding terminal decisions; complaint `PENDING_REVIEW`/`PENDING_APPROVAL`. Only `ACTIVE` loans count as active. Latest payslip uses existing approved payroll records. Dates are presented in Africa/Lagos; raw timestamps remain UTC.
 
-## UI behavior and acceptance
+## UI behaviour and acceptance
 
 Use existing page shell, tokens, `StatCard`, `StatusBadge`, date helpers, responsive grid and existing routes. Summary and notifications load independently with explicit loading, error and empty states; no profile is handled gracefully. Do not provide a dead View All link. Verify authentication, cross-employee isolation, missing/empty records, counts, ordering, notification ownership, destinations, responsiveness and design system compliance through focused tests and build. UI acceptance remains separate from automated checks.
 
@@ -36,7 +36,7 @@ Passed live scenarios:
 - a pending leave appeared in the count and recent requests, then an authenticated supervisor rejection changed the count and status after reload and produced the employee notification;
 - ordinary employee, persisted supervisor, HR Officer and HR Manager accounts each received only their own employee profile and personal statistics;
 - sequential account changes did not retain the prior employee, and the dashboard now waits for the authenticated user identity before fetching to avoid the earlier account-context reload flicker;
-- all six quick actions reached their existing modules, and the recent-notification action reached the existing Notification Center;
+- all six quick actions reached their existing modules, and the recent-notification action reached the existing Notification Centre;
 - 1440, 1024, 768, 390 and 320 pixel viewports had no horizontal page overflow, clipped actions or broken stacking; long employee names were included in the disposable mobile fixture;
 - keyboard traversal reached named controls with visible focus treatment;
 - summary and notification loading states rendered; separately identified browser fault-injection checks aborted each request once, showed the inline error and Retry control, then continued to the live endpoint successfully on retry;
@@ -48,7 +48,7 @@ Confirmed fixes:
 - summary and notification panels have keyboard-accessible Retry controls and labelled loading skeletons;
 - unread notifications retain explicit text and now also use the existing neutral surface/font emphasis;
 - dashboard data resets and refetches when the authenticated account changes, without briefly rendering a stale account response.
-- employee navigation now requires both a current direct-report relationship and `SUPERVISE_EMPLOYEES` authority before showing supervisor-only Authorization Center and Staff Movement links; HR and administrator authorization access is preserved;
+- employee navigation now requires both a current direct-report relationship and `SUPERVISE_EMPLOYEES` authority before showing supervisor-only Authorisation Centre and Staff Movement links; HR and administrator authorisation access is preserved;
 - recent-request rows use fixed responsive title, date and status columns so dates and badges align consistently instead of shifting with label length.
 - missing latest-payslip data uses an em dash instead of the word `Unavailable`; stat values retain the shared 24px/600 typography;
 - the employment summary places the initials avatar beside the employee name, and the sidebar footer reuses the same employee initials avatar beside the logout control.
@@ -69,4 +69,4 @@ Stable local accounts retained for Amelia's manual review (use the configured lo
 
 Amelia completed her visual and product-owner review and accepted the existing Employee Dashboard implementation. This acceptance closes the approved Employee Dashboard development scope and preserves the technical verification evidence above as the authoritative record. It does not assert that Amelia independently repeated all automated or live acceptance scenarios.
 
-Limitations: the fault-injection error checks are deliberately separate from live integration evidence; their Retry actions returned to the real API. A missing leave balance continues to show `Unavailable`, while a missing latest payslip shows an em dash. No new notification event, permission policy, migration or navigation behavior was introduced.
+Limitations: the fault-injection error checks are deliberately separate from live integration evidence; their Retry actions returned to the real API. A missing leave balance continues to show `Unavailable`, while a missing latest payslip shows an em dash. No new notification event, permission policy, migration or navigation behaviour was introduced.

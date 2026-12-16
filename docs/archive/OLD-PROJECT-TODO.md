@@ -2,7 +2,7 @@
 
 **Employee Dashboard closeout (5 Dec 2026):** development is complete for the approved scope, and Amelia has accepted the existing implementation following her visual and product-owner review. Existing automated and live verification remains authoritative; this acceptance does not claim that Amelia independently repeated every recorded scenario. Evidence: [employee dashboard specification](EMPLOYEE-DASHBOARD-UX.md).
 
-**Staff Movement closeout (4 Dec 2026):** the product owner has accepted the restored Revision 6 workflow and user experience. Staff Movement development is complete for the approved scope. Existing automated and live evidence remains authoritative; final acceptance was a product review, not a repeat of every recorded scenario. Production deployment, organization data, statutory decisions and the documented limitations below remain separate. Evidence: [Revision 6](STAFF-MOVEMENT-REVISION-6.md), [revision plan](STAFF-MOVEMENT-REVISION-PLAN.md) and [handover](STAFF-MOVEMENT-CODEX-HANDOVER.md).
+**Staff Movement closeout (4 Dec 2026):** the product owner has accepted the restored Revision 6 workflow and user experience. Staff Movement development is complete for the approved scope. Existing automated and live evidence remains authoritative; final acceptance was a product review, not a repeat of every recorded scenario. Production deployment, organisation data, statutory decisions and the documented limitations below remain separate. Evidence: [Revision 6](STAFF-MOVEMENT-REVISION-6.md), [revision plan](STAFF-MOVEMENT-REVISION-PLAN.md) and [handover](STAFF-MOVEMENT-CODEX-HANDOVER.md).
 
 Canonical backlog for both repositories. Evidence is a source-code/documentation review, not proof of end-to-end operation. Update status, tasks, dependencies, blockers, decisions and verification as work proceeds. Do not mark a feature complete without appropriate verification. Read the relevant feature specification before planning; where none exists, identify the missing specification and obtain decisions before implementing.
 
@@ -10,13 +10,13 @@ Statuses: **Completed**, **Partially implemented**, **Pending**, **Blocked**, **
 
 Full regression is tracked in [FULL-REGRESSION-TEST-PLAN.md](FULL-REGRESSION-TEST-PLAN.md); execution is incomplete. The confirmed Leave cancellation IDOR and related Leave read scoping gap were remediated and focused-live-verified on 4 Dec 2026; see the [security record](LEAVE-MANAGEMENT-SECURITY-REMEDIATION.md).
 
-## Stabilization ownership and workstreams
+## Stabilisation ownership and workstreams
 
 Both repositories remain on `amelia/phase-2`; this ownership reconciliation does not rename or create branches. There is no separate Phase 2 feature-development assignment for Amelia.
 
-**Amelia:** Staff Movement (completed and product-owner accepted), Notification Center (completed for approved scope), Design System foundation (completed), Employee Dashboard (development-complete and product-owner accepted), HR Analytics Dashboard enhancement (next task), existing functional bug fixes, cross-module UI/UX consistency, navigation and responsive improvements, and product acceptance/integration oversight.
+**Amelia:** Staff Movement (completed and product-owner accepted), Notification Centre (completed for approved scope), Design System foundation (completed), Employee Dashboard (development-complete and product-owner accepted), HR Analytics Dashboard enhancement (next task), existing functional bug fixes, cross-module UI/UX consistency, navigation and responsive improvements, and product acceptance/integration oversight.
 
-**Gbenga:** Disciplinary Action, KPI Management, Performance Management and Appraisals. The urgent Performance authentication and record-level authorization findings remain assigned to Gbenga and must not be remediated through Amelia's implementation scope.
+**Gbenga:** Disciplinary Action, KPI Management, Performance Management and Appraisals. The urgent Performance authentication and record-level authorisation findings remain assigned to Gbenga and must not be remediated through Amelia's implementation scope.
 
 **Other developers:** Recruitment, including new-staff and replacement requisitions, and completion of the existing partial User Management implementation.
 
@@ -25,10 +25,10 @@ Both repositories remain on `amelia/phase-2`; this ownership reconciliation does
 - [x] Close Leave cancellation cross-record deletion and related Leave read IDORs without adding permissions or migrations; 12 focused tests, TypeScript, lint and isolated Edge/MySQL verification passed. See the [security record](LEAVE-MANAGEMENT-SECURITY-REMEDIATION.md).
 - [ ] Gbenga: secure Performance Management routes and enforce record-level ownership/permissions before exposure.
 
-### Functional stabilization
+### Functional stabilisation
 
 - [ ] Amelia: investigate and fix verified existing functional bugs, with focused regression and ownership checks.
-- [ ] Verify the outstanding loan, training and approval-transition follow-ups listed below; do not reopen completed Staff Movement or Notification Center scope without a confirmed dependency.
+- [ ] Verify the outstanding loan, training and approval-transition follow-ups listed below; do not reopen completed Staff Movement or Notification Centre scope without a confirmed dependency.
 
 ### UI/UX improvements
 
@@ -43,26 +43,26 @@ Both repositories remain on `amelia/phase-2`; this ownership reconciliation does
 
 ### Integration and product acceptance
 
-- [ ] Amelia: coordinate integration and product acceptance of completed existing modules, preserving module-owner boundaries and reporting blockers or unverified behavior.
+- [ ] Amelia: coordinate integration and product acceptance of completed existing modules, preserving module-owner boundaries and reporting blockers or unverified behaviour.
 
 ### Production readiness
 
 - [ ] Verify deployment migrations, role grants, HR scopes, onboarding permissions and environment configuration.
 - [ ] Resolve the Staff Movement authoritative-organization-data, statutory and confidential-document prerequisites without reopening its accepted workflow.
 
-## Notification Center and workflow recipients
+## Notification Centre and workflow recipients
 
 **Status:** Completed for the approved in-app scope; external environments still require migration/configuration verification. **Owner:** Amelia. **Priority:** High. **Documentation:** [NOTIFICATIONS.md](NOTIFICATIONS.md), [workflow map](NOTIFICATION-WORKFLOW-MAP.md), [role-based notifications plan](ROLE-BASED-NOTIFICATIONS-PLAN.md), [Revision 5 result](STAFF-MOVEMENT-REVISION-5.md).
 
-Product has approved the role-notification D1–D5. Training HR-stage enforcement, reviewer event delivery, new categories, workflow occurrence dedupe and focused tests are implemented. Revision 5 A–H records representative cross-role browser verification against the actual frontend, backend and MySQL. Performance/appraisal notifications remain deferred behind their separate authorization work.
+Product has approved the role-notification D1–D5. Training HR-stage enforcement, reviewer event delivery, new categories, workflow occurrence dedupe and focused tests are implemented. Revision 5 A–H records representative cross-role browser verification against the actual frontend, backend and MySQL. Performance/appraisal notifications remain deferred behind their separate authorisation work.
 
-Regression follow-up: the loan form now reads the newly selected loan type's tenure; the authorization view exposes pending supervisor decisions from the supervisor-scoped queue and selects an available initial tab. These specific corrections still require representative browser and database-backed workflow verification. Both notification migrations were applied to local `orbit360_dev` on 25 November 2026; other environments have not been verified.
+Regression follow-up: the loan form now reads the newly selected loan type's tenure; the authorisation view exposes pending supervisor decisions from the supervisor-scoped queue and selects an available initial tab. These specific corrections still require representative browser and database-backed workflow verification. Both notification migrations were applied to local `orbit360_dev` on 25 November 2026; other environments have not been verified.
 
-Historical verification includes the 162-test checkpoint and the later Revision 5 full result of 213/213 backend tests plus live scenarios A–H. Authenticated local loan return cycles confirmed `PENDING_REVIEW` and occurrence-specific reviewer notifications; the misleading final-rejection response was corrected and retested. The remaining notification work is deployment/configuration verification outside local development and separately approved reliability or new-event scope, not completion of the approved in-app Notification Center.
+Historical verification includes the 162-test checkpoint and the later Revision 5 full result of 213/213 backend tests plus live scenarios A–H. Authenticated local loan return cycles confirmed `PENDING_REVIEW` and occurrence-specific reviewer notifications; the misleading final-rejection response was corrected and retested. The remaining notification work is deployment/configuration verification outside local development and separately approved reliability or new-event scope, not completion of the approved in-app Notification Centre.
 
 Implemented: central registry, service and recipient resolution; owner-facing leave, loan, training, complaint and exit events; reliever on approved leave; channel preferences, polling and acknowledgement. Frontend has notification history, preferences and central self-toast suppression. These are implementation observations, not a new acceptance test.
 
-- [x] Deliver supervisor, HR Officer/Manager and eligible reviewer/approver workflow events through the central Notification Center.
+- [x] Deliver supervisor, HR Officer/Manager and eligible reviewer/approver workflow events through the central Notification Centre.
 - [x] Resolve recipients from a persisted supervisor or active existing-permission queue, with maker/checker and account eligibility exclusions.
 - [x] Preserve after-commit dispatch, preferences, polling acknowledgement, self-toast suppression, and complaint confidentiality.
 - [x] Apply `20261126120000-extend-workflow-notification-categories.cjs` and `20261126120100-onboarding-decision-version.cjs` to local development with explicit approval.
@@ -114,7 +114,7 @@ Implemented: backend goal CRUD/progress and dashboard routes; frontend goal and 
 
 Implemented: backend cycle and appraisal create/update/submit/review routes. Employee UI, quarterly rules and reporting are not established by route existence.
 
-- [ ] Verify cycle lifecycle and appraisal permissions/end-to-end behavior, including employee and manager identity mapping.
+- [ ] Verify cycle lifecycle and appraisal permissions/end-to-end behaviour, including employee and manager identity mapping.
 - [ ] Specify quarterly cycles, employee/manager goal agreements, employee appraisal screens, review and reporting.
 - [ ] Assess approval, return and notification requirements against real transitions.
 
@@ -122,43 +122,43 @@ Implemented: backend cycle and appraisal create/update/submit/review routes. Emp
 
 ## Staff movement
 
-**Status:** Completed for the approved development scope and accepted by the product owner on 4 Dec 2026. **Owner:** Amelia. **Final approved workflow:** current supervisor selects an existing direct report and initiates → HR Officer authorizes → HR Manager authorizes → receiving supervisor accepts → receiving supervisor confirms actual resumption → the system atomically completes reassignment and notifications. Production readiness remains separate. **Priority:** Closeout. See the [revision plan](STAFF-MOVEMENT-REVISION-PLAN.md), [Revision 6](STAFF-MOVEMENT-REVISION-6.md), [requirements](STAFF-MOVEMENT-REQUIREMENTS.md) and [technical specification](STAFF-MOVEMENT-SPEC.md).
+**Status:** Completed for the approved development scope and accepted by the product owner on 4 Dec 2026. **Owner:** Amelia. **Final approved workflow:** current supervisor selects an existing direct report and initiates → HR Officer authorises → HR Manager authorises → receiving supervisor accepts → receiving supervisor confirms actual resumption → the system atomically completes reassignment and notifications. Production readiness remains separate. **Priority:** Closeout. See the [revision plan](STAFF-MOVEMENT-REVISION-PLAN.md), [Revision 6](STAFF-MOVEMENT-REVISION-6.md), [requirements](STAFF-MOVEMENT-REQUIREMENTS.md) and [technical specification](STAFF-MOVEMENT-SPEC.md).
 
-- [x] Record approved D1?D9 and implement organizational configuration, effective-dated assignments and Staff Movement notification category.
+- [x] Record approved D1?D9 and implement organisational configuration, effective-dated assignments and Staff Movement notification category.
 - [x] Register company-scoped configuration APIs, implement principal and delegate checks for all six authority roles, append transactional audit, enforce persisted state guards and protect historical workflow versions and stages.
 - [x] Verify the four backend controls with 13 focused tests, 179 full-suite tests, TypeScript and both repository diff checks.
 - [x] Recover `20261126161000-staff-movement-active-request-constraint.cjs` on local `orbit360_dev`. The generated slot and unique employee/slot index passed real competing-transaction, rollback, status and recovery tests. All four Staff Movement migrations are recorded. Final verification passed 27 focused tests, 193 backend tests, six frontend notification tests, TypeScript and both repository diff checks. See the specification for deployment compatibility and the separate path for an already-applied trigger migration.
 - [x] Implement Phase 2 request intake, review queues, independent approvals, corrections, audit and notification dispatch. See the [Phase 2 implementation and verification record](STAFF-MOVEMENT-PHASE-2.md).
 - [x] Build HR and employee Staff Movement intake, personal and assigned queues, request details, revisioned decisions and configuration. See the [Phase 3 implementation and acceptance record](STAFF-MOVEMENT-PHASE-3.md).
 - [x] Product-owner acceptance of the restored Revision 6 workflow and user experience recorded on 4 Dec 2026. This acceptance reused existing verification evidence and did not independently repeat every automated or manual scenario.
-- [ ] Before production, replace synthetic organization data with authoritative organization data and publish the approved approval matrices. Confidential supporting files require movement-scoped storage and access checks before enablement.
+- [ ] Before production, replace synthetic organisation data with authoritative organisation data and publish the approved approval matrices. Confidential supporting files require movement-scoped storage and access checks before enablement.
 - [ ] Other developers: specify and implement Request New Staff and replacement requisitions under Recruitment, linked to approved positions and headcount when available.
 - [x] Integrate review, correction and outcome notifications for submission and approval.
 - [ ] Implement downstream events and scheduled reminders with their respective workflow phases.
 
-**Approved:** D1–D9, including explicit scoped assignments, protected letters, separate consent, effective-date processing and Recruitment ownership of new-staff requisitions. Remaining external inputs include authoritative organization data, approver assignments, approved letter templates and consent policy. KPI, Performance and Appraisal integrations remain deferred; existing regression and security release blockers remain unchanged.
+**Approved:** D1–D9, including explicit scoped assignments, protected letters, separate consent, effective-date processing and Recruitment ownership of new-staff requisitions. Remaining external inputs include authoritative organisation data, approver assignments, approved letter templates and consent policy. KPI, Performance and Appraisal integrations remain deferred; existing regression and security release blockers remain unchanged.
 
 ### Staff Movement requirements revision (completed and accepted)
 
-**Status:** Revisions 1–6 are implemented, development-verified and accepted by the product owner. Final canonical workflow: current supervisor initiates for an existing direct report -> HR Officer authorizes -> HR Manager authorizes -> receiving supervisor accepts -> Awaiting Resumption -> receiving supervisor confirms -> atomic reassignment and completion notifications.
+**Status:** Revisions 1–6 are implemented, development-verified and accepted by the product owner. Final canonical workflow: current supervisor initiates for an existing direct report -> HR Officer authorises -> HR Manager authorises -> receiving supervisor accepts -> Awaiting Resumption -> receiving supervisor confirms -> atomic reassignment and completion notifications.
 
 - [x] Revision 1: audit existing implementation, reuse and remediation matrix, permission matrix, state machine, database and cross-module impact, phased plan (29 Nov 2026). No code, migration or data changes.
 - [x] Product approval of the plan and the 20 decisions D1–D20 (29 Nov 2026; revision plan §12). Cross-SBU movement is approved (D10).
-- [x] Rev 2: backend supervisor-only initiation, same- and cross-SBU destination validation, HR Officer and HR Manager authorization with explicit `sm_hr_scopes` scope (D20), return/resubmit, cancellation (D4), legacy freeze and read-only legacy drafts with audited HR withdrawal (D13, D14), amendment conflict guard (D19). Migrations `20261129100000` and `20261129101000` applied locally. 203/203 backend tests, 37/37 live API checks. See [STAFF-MOVEMENT-REVISION-2.md](STAFF-MOVEMENT-REVISION-2.md). Backend only; no browser acceptance.
+- [x] Rev 2: backend supervisor-only initiation, same- and cross-SBU destination validation, HR Officer and HR Manager authorisation with explicit `sm_hr_scopes` scope (D20), return/resubmit, cancellation (D4), legacy freeze and read-only legacy drafts with audited HR withdrawal (D13, D14), amendment conflict guard (D19). Migrations `20261129100000` and `20261129101000` applied locally. 203/203 backend tests, 37/37 live API checks. See [STAFF-MOVEMENT-REVISION-2.md](STAFF-MOVEMENT-REVISION-2.md). Backend only; no browser acceptance.
 - [x] Approved D21–D26 (30 Nov 2026): supervisory eligibility, payroll-safe cross-SBU completion, SBU structure, HR Manager payroll readiness, independent SBU payroll, automatic payroll eligibility.
-- [x] Rev 3: receiving supervisor acceptance and decline, Awaiting Resumption, early-date authorization and late reasons, transactional completion (employee, user, assignment history, resumption evidence), D18/D19 checks, cross-SBU payroll guard and readiness, independent payroll generation, Employee Management payroll guard and history, event and recipient contracts, fixture script. Migrations `20261130100000` and `20261130101000` applied locally. See [STAFF-MOVEMENT-REVISION-3.md](STAFF-MOVEMENT-REVISION-3.md) and the [Codex handover](STAFF-MOVEMENT-CODEX-HANDOVER.md).
-- [x] Revision 3 closeout (30 Nov 2026): payroll generation, cross-SBU completion and Employee Management SBU changes serialize on the SBU rows (`lockPayrollCompanies`); verified in both operation orders on MySQL. Local test-role grants applied with `npm run seed:staff-movement:test-access` (approved); synthetic fixtures via `npm run seed:staff-movement:fixtures`.
+- [x] Rev 3: receiving supervisor acceptance and decline, Awaiting Resumption, early-date authorisation and late reasons, transactional completion (employee, user, assignment history, resumption evidence), D18/D19 checks, cross-SBU payroll guard and readiness, independent payroll generation, Employee Management payroll guard and history, event and recipient contracts, fixture script. Migrations `20261130100000` and `20261130101000` applied locally. See [STAFF-MOVEMENT-REVISION-3.md](STAFF-MOVEMENT-REVISION-3.md) and the [Codex handover](STAFF-MOVEMENT-CODEX-HANDOVER.md).
+- [x] Revision 3 closeout (30 Nov 2026): payroll generation, cross-SBU completion and Employee Management SBU changes serialise on the SBU rows (`lockPayrollCompanies`); verified in both operation orders on MySQL. Local test-role grants applied with `npm run seed:staff-movement:test-access` (approved); synthetic fixtures via `npm run seed:staff-movement:fixtures`.
 - [ ] Other environments: apply the seed grants (`REVIEW_STAFF_MOVEMENT`, `APPROVE_STAFF_MOVEMENT`, `SUPERVISE_EMPLOYEES`) and explicit HR scope grants through the configuration API after approval.
 - [x] Revision 4 frontend ownership — Codex. Implemented and live-verified 1 Dec 2026 with isolated Playwright/Edge against the real frontend, backend and `orbit360_dev`; A–G passed and desktop/mobile screenshots were inspected.
 - [x] Revisions 5 and 6 implemented and development-verified; product-owner acceptance recorded 4 Dec 2026. The developer retains all staging, commit and push ownership.
 - [ ] Confirm SBU legal-employer and statutory reporting requirements (PAYE remittance, pension employer codes, registration) before production cross-SBU payroll transfers (D23); not modelled.
 - [x] Revised frontend replaces the legacy form, paths and actions and is compatible with the revised API. `/staff-movement` passed supervisor, HR, receiver and negative-access live acceptance.
 - [ ] Staff Movement code complexity: refactor `staff-movement.requests.ts` (`applyCommand`, `access`), `completion.ts`, `intake.ts` and `events.ts` into smaller handlers; several functions exceed the lint complexity threshold.
-- [x] Rev 4: supervisor and HR views, fixed movement wizard, action dialogs, HR scope configuration, Authorization Center inline list, role navigation, isolated Playwright automation and live A–G verification. Full frontend lint was run but remains red on the unrelated repository baseline (123 errors, 22 warnings); focused changed-file lint, build, focused tests and mocked browser pass.
+- [x] Rev 4: supervisor and HR views, fixed movement wizard, action dialogs, HR scope configuration, Authorisation Centre inline list, role navigation, isolated Playwright automation and live A–G verification. Full frontend lint was run but remains red on the unrelated repository baseline (123 errors, 22 warnings); focused changed-file lint, build, focused tests and mocked browser pass.
 - [x] Rev 5: notification events (resumption due, completion), approved recipient matrix and employee-final-only delivery. See [Revision 5](STAFF-MOVEMENT-REVISION-5.md).
 - [x] Rev 6 development: navigation, actor audit/timeline, action-specific confirmations, resumption validation, targeted regression and manual fixture preparation. See [Revision 6](STAFF-MOVEMENT-REVISION-6.md).
-- [x] Final product-owner acceptance completed 4 Dec 2026. Existing evidence was reviewed; this closeout does not claim every prior scenario was rerun. Preserve or remove the local manual fixture only through an explicitly authorized, exact-ownership cleanup.
-- [ ] Dispose of the two local legacy `EMPLOYEE_VOLUNTARY` drafts (ids 874 and 875) through the audited HR withdrawal when explicitly authorized (D14). They are read-only and still hold their employees' active slots.
+- [x] Final product-owner acceptance completed 4 Dec 2026. Existing evidence was reviewed; this closeout does not claim every prior scenario was rerun. Preserve or remove the local manual fixture only through an explicitly authorised, exact-ownership cleanup.
+- [ ] Dispose of the two local legacy `EMPLOYEE_VOLUNTARY` drafts (ids 874 and 875) through the audited HR withdrawal when explicitly authorised (D14). They are read-only and still hold their employees' active slots.
 
 ### Employee maintenance enhancement (separate from Staff Movement)
 
@@ -168,7 +168,7 @@ Implemented: backend cycle and appraisal create/update/submit/review routes. Emp
 - [x] Navigation: Staff Movement removed from ordinary employee navigation and placed under HR resources › Workforce management (29 Nov 2026, frontend `docs/NAVIGATION-RESTRUCTURE.md`).
 - [x] Supervisor entry under Team management is enabled only when authoritative capabilities allow initiation; ordinary employees have no entry and direct-route access is denied.
 - [x] Legacy `EMPLOYEE_VOLUNTARY` initiation is frozen outside the revised flow; revised routes enforce server-side capability, participant and scope checks.
-- [x] Role-specific Outgoing, Incoming, Drafts/History, authorization, resumption and closed/completed views are contained inside the module without extra sidebar links.
+- [x] Role-specific Outgoing, Incoming, Drafts/History, authorisation, resumption and closed/completed views are contained inside the module without extra sidebar links.
 - [x] Revised specification was approved and Revisions 2–4 were implemented.
 
 ## Navigation and information architecture
@@ -228,7 +228,7 @@ Known prior results: frontend focused lint reported existing unused imports/vari
 - [ ] Assess build warnings, dependencies and bundle size without changing them as part of unrelated work.
 - [ ] Verify backend test/type-check and integration coverage in a suitable environment; record results and blockers.
 
-**Product decisions:** prioritize any scope-changing security, reliability or workflow fixes separately.
+**Product decisions:** prioritise any scope-changing security, reliability or workflow fixes separately.
 
 ## Design system compliance
 
@@ -238,20 +238,20 @@ Implemented: tokens, shared patterns and documented designer sign-off. Sign-off 
 
 - [ ] Follow `DESIGN.md` for every future frontend feature; reuse tokens, components and formatting.
 - [ ] Create a Markdown implementation plan only for genuinely new or unresolved feature/UX scope; reuse approved specifications and include design-system compliance in verification.
-- [ ] Document reusable pattern additions centrally and verify responsive and role-specific behavior.
+- [ ] Document reusable pattern additions centrally and verify responsive and role-specific behaviour.
 
 **Product decisions:** approve new patterns or departures where requirements are unclear.
 
 ## Proposed sequence
 
-1. Gbenga: remediate the Performance route authentication and record-authorization exposure before release. Leave authorization remediation is complete.
+1. Gbenga: remediate the Performance route authentication and record-authorization exposure before release. Leave authorisation remediation is complete.
 2. Verify required migrations, role grants, HR scopes and onboarding permission deployment in each non-local environment.
 3. Amelia: enhance the HR Analytics Dashboard as the next task; verify the specific loan follow-up browser checks separately.
 4. Resolve Staff Movement production data, legal/statutory and confidential-document prerequisites without reopening the accepted workflow.
 5. Other developers: continue Recruitment and User Management completion as their policy decisions are resolved.
 6. Gbenga: continue KPI, Performance/Appraisal and Disciplinary Action only after their specifications and security dependencies are approved.
 
-**Dependency on Gbenga's implementation:** Performance security is a release dependency for Performance/Appraisal exposure and related notification expansion. KPI and Appraisal also depend on the approved Performance model. Amelia's stabilization work must report these dependencies and must not modify Gbenga's Performance, KPI, Appraisal or Disciplinary Action implementations on `amelia/phase-2`.
+**Dependency on Gbenga's implementation:** Performance security is a release dependency for Performance/Appraisal exposure and related notification expansion. KPI and Appraisal also depend on the approved Performance model. Amelia's stabilisation work must report these dependencies and must not modify Gbenga's Performance, KPI, Appraisal or Disciplinary Action implementations on `amelia/phase-2`.
 
 ### Staff Movement production readiness
 

@@ -1,4 +1,4 @@
-# Staff Movement Revision 2: backend permissions, supervisor initiation and HR authorization
+# Staff Movement Revision 2: backend permissions, supervisor initiation and HR authorisation
 
 **Branch:** `amelia/phase-2` (backend). **Prepared:** 29 Nov 2026. **Status:** implemented and verified on local MySQL; see §14. Staff Movement is not complete.
 
@@ -8,16 +8,16 @@ Related: [revision plan](STAFF-MOVEMENT-REVISION-PLAN.md) (approved decisions D1
 
 Revision 2 delivers the backend for the first half of the revised workflow:
 
-> Current supervisor creates a draft → submits → HR Officer authorizes → HR Manager authorizes → **`PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE`**.
+> Current supervisor creates a draft → submits → HR Officer authorises → HR Manager authorises → **`PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE`**.
 
 **In scope:**
 1. Supervisor-only initiation based on `employees.supervisor_id`.
 2. Relationship-based employee eligibility, rechecked on every operation.
 3. Draft creation, persistence, saved step, retrieval, editing, discard and submission.
 4. Same-SBU and cross-SBU destination validation (SBU, department, receiving supervisor).
-5. HR Officer and HR Manager authorization, with explicit organizational scope and separation of duties.
+5. HR Officer and HR Manager authorisation, with explicit organisational scope and separation of duties.
 6. Handoff to the designated receiving supervisor.
-7. Return, correction and resubmission, restarting at HR Officer authorization.
+7. Return, correction and resubmission, restarting at HR Officer authorisation.
 8. Cancellation and discard rules.
 9. Role-scoped list, detail, count and option APIs.
 10. Legacy workflow freeze, legacy record read-only rule and audited HR withdrawal of legacy drafts.
@@ -34,10 +34,10 @@ Revision 2 delivers the backend for the first half of the revised workflow:
 |---|---|
 | D1 | Only the subject's current supervisor (live `employees.supervisor_id`) may create, edit or submit. HR permissions give no exception. An HR user who is a current supervisor is evaluated by the same rule. |
 | D3 | `RESUBMIT` always enters `PENDING_HR_OFFICER_AUTHORIZATION` and starts a new approval cycle. Earlier decisions stay as history and do not count. |
-| D4 | The initiator can cancel while no HR Officer authorization exists on the request (any cycle). After one exists, only an in-scope HR Manager can cancel, before completion. A reason is mandatory for every cancellation. |
+| D4 | The initiator can cancel while no HR Officer authorisation exists on the request (any cycle). After one exists, only an in-scope HR Manager can cancel, before completion. A reason is mandatory for every cancellation. |
 | D5 | The expected resumption date is captured at initiation and stored in `sm_requests.effective_date`. Actual date and confirmation timestamp are Revision 3. |
 | D9 | Employees have no Staff Movement list, detail, initiation, decision or count access, including for their own movement. |
-| D10 | Same-SBU and cross-SBU requests can be initiated, submitted and authorized. Completion is not part of this revision. |
+| D10 | Same-SBU and cross-SBU requests can be initiated, submitted and authorised. Completion is not part of this revision. |
 | D13 | Legacy workflow, version, HOD, approver and delegation **creation and activation** endpoints are frozen. History stays readable. New requests do not use any legacy configuration. |
 | D14 | Every record whose path is not `SUPERVISOR_TRANSFER` is a legacy record: read-only, visible only to scoped HR, never converted or reassigned. Scoped HR can withdraw a legacy **draft** with a mandatory reason. |
 | D15 | The existing database-enforced active-request slot is unchanged. |
@@ -97,7 +97,7 @@ Both are additive. Applied migration files are not modified. Each `down` removes
 
 **Deferred to Revision 3:** `sm_resumptions` and `employee_assignment_history`. Nothing in Revision 2 depends on them. The expected resumption date uses the existing `sm_requests.effective_date`.
 
-## 6. Authorization model
+## 6. Authorisation model
 
 ### Actors
 Every operation starts with `identity()`: an ACTIVE user mapped by exact email to exactly one employee whose status is ACTIVE or ON_LEAVE.
@@ -123,10 +123,10 @@ Every operation starts with `identity()`: an ACTIVE user mapped by exact email t
 - No grants are seeded. Local test grants are created by tests and removed afterwards.
 
 ### Separation of duties
-For HR authorize, return and HR Manager cancel, the actor must not be:
+For HR authorise, return and HR Manager cancel, the actor must not be:
 - the initiator, the subject, the subject's current supervisor or the receiving supervisor;
-- for the HR Officer stage, anyone who authorized the HR Manager stage of the same request in any cycle;
-- for the HR Manager stage, anyone who authorized the HR Officer stage of the same request in any cycle.
+- for the HR Officer stage, anyone who authorised the HR Manager stage of the same request in any cycle;
+- for the HR Manager stage, anyone who authorised the HR Officer stage of the same request in any cycle.
 
 An account holding both permissions can therefore act at only one HR stage per request.
 
@@ -150,8 +150,8 @@ Company records are the SBUs used across Orbit360 (employee validator "SBU (Comp
 | Status code | Display label |
 |---|---|
 | `DRAFT` | Draft |
-| `PENDING_HR_OFFICER_AUTHORIZATION` | Awaiting HR Officer authorization |
-| `PENDING_HR_MANAGER_AUTHORIZATION` | Awaiting HR Manager authorization |
+| `PENDING_HR_OFFICER_AUTHORIZATION` | Awaiting HR Officer authorisation |
+| `PENDING_HR_MANAGER_AUTHORIZATION` | Awaiting HR Manager authorisation |
 | `PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE` | Awaiting receiving supervisor acceptance |
 | `RETURNED` | Returned for correction |
 | `CANCELLED` | Cancelled |
@@ -163,10 +163,10 @@ Company records are the SBUs used across Orbit360 (employee validator "SBU (Comp
 | `SUBMIT` | DRAFT | PENDING_HR_OFFICER_AUTHORIZATION | Current supervisor | Full validation, D19 guard, snapshots, reference, category |
 | `WITHDRAW` | DRAFT | WITHDRAWN | Initiator (even if no longer the supervisor); scoped HR for legacy drafts with a reason | Releases the slot |
 | `AUTHORIZE` | PENDING_HR_OFFICER_AUTHORIZATION | PENDING_HR_MANAGER_AUTHORIZATION | HR Officer | Decision `HR_OFFICER` |
-| `AUTHORIZE` | PENDING_HR_MANAGER_AUTHORIZATION | PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE | HR Manager | Requires an HR Officer authorization in the current cycle |
+| `AUTHORIZE` | PENDING_HR_MANAGER_AUTHORIZATION | PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE | HR Manager | Requires an HR Officer authorisation in the current cycle |
 | `RETURN` | either HR stage | RETURNED | HR Officer or HR Manager of that stage | Reason required |
 | `RESUBMIT` | RETURNED | PENDING_HR_OFFICER_AUTHORIZATION | Current supervisor | New cycle; same checks as SUBMIT |
-| `CANCEL` | any submitted, non-terminal status | CANCELLED | Initiator before any HR Officer authorization; in-scope HR Manager after | Reason required |
+| `CANCEL` | any submitted, non-terminal status | CANCELLED | Initiator before any HR Officer authorisation; in-scope HR Manager after | Reason required |
 
 **Concurrency:** every command carries the expected `revision`. Rows are locked `FOR UPDATE`, and the compare-and-swap write rejects stale or competing commands with 409. Duplicate active requests are rejected by the unique slot index (409).
 
@@ -225,7 +225,7 @@ Local inventory on 29 Nov 2026 (read-only): 2 requests, ids 874 and 875, both `E
 | Direction | Guard |
 |---|---|
 | Movement submit or resubmit | Locks the employee row (`FOR UPDATE`) and refuses (409) while an `employee_change_requests` row for the employee is `PENDING_APPROVAL`. The subject's `PENDING_APPROVAL` status also fails eligibility. |
-| HR authorization | Re-checks the same condition, so a pre-existing conflict cannot advance. |
+| HR authorisation | Re-checks the same condition, so a pre-existing conflict cannot advance. |
 | Amendment initiation | Locks the employee row and refuses (409) while the employee has a **submitted, unfinished** movement (any status other than DRAFT, COMPLETED, REJECTED, WITHDRAWN, CANCELLED). Drafts do not block amendments. |
 | Amendment approval | Refuses (409) under the same condition, covering amendments raised before this guard existed. |
 
@@ -239,7 +239,7 @@ Unrelated employee operations (reads, payroll, leave, creation of new employees)
 
 - Every check runs server-side inside the request transaction. Client-supplied employee, supervisor, department, SBU and request ids are never trusted.
 - Unreadable requests return **404** (no existence leak). Readable requests where the action is not permitted return **403**.
-- Lists, counts and the Authorization Center badge use the same per-request access check as the detail endpoint.
+- Lists, counts and the Authorisation Centre badge use the same per-request access check as the detail endpoint.
 - Actors without any Staff Movement capability receive 403 from the list and option endpoints.
 - Confidential decision notes are returned only to HR in scope. The initiator sees the latest return reason. The receiving supervisor sees no notes.
 - The subject is excluded from every view, even when they also hold HR permissions.
@@ -252,7 +252,7 @@ Unrelated employee operations (reads, payroll, leave, creation of new employees)
 | Receiving supervisor acceptance (T11) | `PENDING_RECEIVING_SUPERVISOR_ACCEPTANCE` → `AWAITING_RESUMPTION`; no employee write |
 | Decline and return (D2) | Reuses `RETURNED` and the cycle mechanism; mandatory reason |
 | Expected and actual resumption dates (D5) | `sm_resumptions` table; actual date, confirmer, timestamp |
-| Early resumption (D6) | HR authorization of the revised date before confirmation |
+| Early resumption (D6) | HR authorisation of the revised date before confirmation |
 | Late resumption (D6) | Reason recorded |
 | Failure to resume (D7) | HR Manager cancel from `AWAITING_RESUMPTION` with reason |
 | Atomic employee and user update (D11) | Department, supervisor, company for cross-SBU; `users.department_id` sync; rollback on any failure |
@@ -272,8 +272,8 @@ Planned coverage (results in §14):
 | Initiation | Current supervisor creates and submits; ordinary employee, HR without relationship, unrelated supervisor and inactive account are refused; changed reporting line blocks edit and submit; incomplete drafts persist with saved step; submission needs no legacy workflow; duplicate and concurrent creation give one success and one 409 |
 | Destination | Same-SBU and cross-SBU accepted; department outside SBU, inactive receiver, receiver outside department, self, initiator, circular chain and same department refused |
 | Scope | HR with scope can read and decide; HR without scope, or with only one side of a cross-SBU request, gets 404 and no count; ordinary employee and subject get 403 or 404 everywhere |
-| Workflow | Submit → HR Officer → HR Manager → handoff; HR Manager cannot act first; one account cannot authorize both stages; unauthorized actors refused; concurrent authorizations yield one success; stale revisions refused; return and resubmit restart at HR Officer in a new cycle with history intact; cancellation rules per D4 release the slot |
-| Compatibility | Legacy drafts read-only; legacy paths refused; scoped HR withdrawal audited; frozen configuration endpoints refused; amendment guard in both directions; employee record unchanged after authorization; no notifications sent to the employee; existing suites pass |
+| Workflow | Submit → HR Officer → HR Manager → handoff; HR Manager cannot act first; one account cannot authorise both stages; unauthorised actors refused; concurrent authorisations yield one success; stale revisions refused; return and resubmit restart at HR Officer in a new cycle with history intact; cancellation rules per D4 release the slot |
+| Compatibility | Legacy drafts read-only; legacy paths refused; scoped HR withdrawal audited; frozen configuration endpoints refused; amendment guard in both directions; employee record unchanged after authorisation; no notifications sent to the employee; existing suites pass |
 
 ## 14. Implementation and verification record (29–30 Nov 2026)
 
@@ -304,10 +304,10 @@ Requests 874 and 875 were unchanged (DRAFT, revision 2, active slot held). The m
 **Retired test:** `staff-movement.workflow.test.ts` encoded the superseded employee-initiated, five-stage configurable workflow (D1, D13) and was replaced by `staff-movement.revised.test.ts`. `staff-movement.configuration.test.ts` now asserts the D13 freeze instead of legacy workflow creation.
 
 ### Live API verification (running backend on port 3000, local MySQL)
-A script created synthetic SBUs, departments, job roles and 12 accounts, signed each in through `POST /api/auth/login`, exercised the HTTP API and removed every fixture (verified: 0 fixture users, companies, scopes; only requests 874 and 875 remain). **37/37 checks passed**, covering: ordinary employee and unauthorized admin refused (list, options, initiation); supervisor options, departments and receivers; unrelated supervisor and HR refused initiation; legacy path refused; cross-SBU draft saved and re-read; subject and HR cannot see drafts; submit; stale revision 409; one-sided HR scope cannot read and its badge excludes the request; group HR badge counts it; HR Manager cannot act first; Officer then Manager authorization hands off; receiver sees it only after handoff, without notes or form; employee record unchanged; same-SBU return, return reason, resubmit at HR Officer, initiator cancellation; no Staff Movement notifications.
+A script created synthetic SBUs, departments, job roles and 12 accounts, signed each in through `POST /api/auth/login`, exercised the HTTP API and removed every fixture (verified: 0 fixture users, companies, scopes; only requests 874 and 875 remain). **37/37 checks passed**, covering: ordinary employee and unauthorised admin refused (list, options, initiation); supervisor options, departments and receivers; unrelated supervisor and HR refused initiation; legacy path refused; cross-SBU draft saved and re-read; subject and HR cannot see drafts; submit; stale revision 409; one-sided HR scope cannot read and its badge excludes the request; group HR badge counts it; HR Manager cannot act first; Officer then Manager authorisation hands off; receiver sees it only after handoff, without notes or form; employee record unchanged; same-SBU return, return reason, resubmit at HR Officer, initiator cancellation; no Staff Movement notifications.
 
 ### Local permission data
-Seeds now grant `REVIEW_STAFF_MOVEMENT` to the HR Officer job role (Compensation and Benefits Officer) and `APPROVE_STAFF_MOVEMENT` to the HR Manager job role (Chief Human Resource Manager). **Local `orbit360_dev` grants and HR scope rows were not inserted** (no existing records were changed). Before Revision 4 browser testing, an authorized change must add both grants and explicit scope rows for the test HR accounts.
+Seeds now grant `REVIEW_STAFF_MOVEMENT` to the HR Officer job role (Compensation and Benefits Officer) and `APPROVE_STAFF_MOVEMENT` to the HR Manager job role (Chief Human Resource Manager). **Local `orbit360_dev` grants and HR scope rows were not inserted** (no existing records were changed). Before Revision 4 browser testing, an authorised change must add both grants and explicit scope rows for the test HR accounts.
 
 ### Frontend compatibility (temporary)
 The committed frontend still sends the legacy form, paths and actions. Against the Revision 2 backend it will receive 400 (form, path, legacy actions), 403 (non-supervisors, including employees opening `/staff-movement`) and different option payloads. The frontend is **not ready for product acceptance**; Revision 4 replaces it.
