@@ -5,6 +5,7 @@ import { logger } from './logger';
 // Email transporter configuration
 const transporter = nodemailer.createTransport({
   service: 'gmail',
+  secure: true,
   auth: {
     user: env.MAIL_USERNAME || 'noreply@orbit360.com',
     pass: env.MAIL_PASSWORD || '',
