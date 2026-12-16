@@ -12,6 +12,7 @@ export class AuthorizationController {
       page,
       rows,
       permissions: req.user?.permissions || [],
+      userId: req.user?.id as number,
       employeeId: req.user?.employeeRecord?.id,
     });
     res.json(ApiResponse({ ...result, message: '' }));

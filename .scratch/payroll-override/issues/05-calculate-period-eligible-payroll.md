@@ -12,4 +12,5 @@ Status: open
 - [ ] Prorate part-month and paid, unpaid or partially paid suspension earnings by calendar days using recorded pay terms. Stop for an authorised resolution when required suspension dates or pay terms are missing.
 - [ ] Recalculate statutory deductions from prorated earnings. For PAYE, multiply the prorated monthly amount by 12, apply the existing annual calculation and divide by 12.
 - [ ] Use full scheduled instalments. Block generation if instalments exceed pay available after statutory deductions; do not create partial payroll or repayments.
+- [ ] Verify the ticket 04 instalment schedule against partial-month and partial-suspension payroll.
 - [ ] Permit generation for any payroll period, subject to the final `PAID` restriction. Verify eligibility, missing history, suspension, proration, PAYE, loans and atomic rollback through service tests and a disposable database.

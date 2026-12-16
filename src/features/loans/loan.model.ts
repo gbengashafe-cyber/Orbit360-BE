@@ -1,4 +1,3 @@
-import { addMonths, format } from 'date-fns';
 import { CreationOptional, DataTypes, ForeignKey, InferAttributes, InferCreationAttributes, Model } from 'sequelize';
 import { db } from '../../db';
 import { Employee } from '../employee/employee.model';
@@ -25,6 +24,8 @@ export class Loan extends Model<InferAttributes<Loan>, InferCreationAttributes<L
   declare interestRate: number;
   declare tenureMonths: number;
   declare startDate: Date;
+  declare disbursementDate: CreationOptional<string | null>;
+  declare payoffDate: CreationOptional<string | null>;
   declare endDate: CreationOptional<string>;
   declare reviewedBy: ForeignKey<User['id']>;
   declare reviewerDecision: (typeof reviewerDecisionOptions)[number];
@@ -68,6 +69,8 @@ Loan.init(
       type: DataTypes.DATEONLY,
       allowNull: false,
     },
+    disbursementDate: { type: DataTypes.DATEONLY, allowNull: true },
+    payoffDate: { type: DataTypes.DATEONLY, allowNull: true },
     reviewedBy: {
       type: DataTypes.INTEGER,
       allowNull: true,
@@ -108,11 +111,17 @@ Loan.init(
       get() {
         const startDate = this.getDataValue('startDate');
         const tenureMonths = this.getDataValue('tenureMonths');
+        const disbursementDate = this.getDataValue('disbursementDate');
 
         if (startDate && tenureMonths) {
-          const endDate = addMonths(new Date(startDate), tenureMonths);
-
-          return format(endDate, 'yyyy-MM-dd');
+          const monthNumber = (value: string | Date) => {
+            const text = value instanceof Date ? value.toISOString() : value;
+            return Number(text.slice(0, 4)) * 12 + Number(text.slice(5, 7)) - 1;
+          };
+          const agreedStart = monthNumber(startDate);
+          const firstMonth = Math.max(agreedStart, disbursementDate ? monthNumber(disbursementDate) + 1 : agreedStart);
+          const lastMonth = firstMonth + tenureMonths - 1;
+          return `${Math.floor(lastMonth / 12)}-${String((lastMonth % 12) + 1).padStart(2, '0')}-01`;
         }
         return null;
       },

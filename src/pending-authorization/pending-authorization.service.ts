@@ -18,17 +18,19 @@ export class AuthorizationService {
     page,
     rows,
     permissions,
+    userId,
     employeeId,
   }: {
     page: number;
     rows: number;
     permissions: string[];
+    userId: number;
     employeeId?: number;
   }) => {
     const canApproveLoans = permissions.includes('APPROVE_LOANS');
     const canApproveEmployees = permissions.includes('APPROVE_EMPLOYEES') && permissions.includes('MANAGE_EMPLOYEES');
     const [loans, leaves, employees] = await Promise.all([
-      canApproveLoans ? AuthorizationRepository.getPendingLoans(rows) : [],
+      canApproveLoans ? AuthorizationRepository.getPendingLoans(rows, userId, employeeId) : [],
       employeeId ? AuthorizationRepository.getPendingLeaves({ limit: rows, supervisorId: employeeId }) : [],
       canApproveEmployees ? AuthorizationRepository.getPendingEmployees(rows) : [],
     ]);

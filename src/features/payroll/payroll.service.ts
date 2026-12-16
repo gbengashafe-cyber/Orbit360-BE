@@ -106,7 +106,7 @@ export class PayrollService {
     totalNet: number;
   }> => {
     const employeeIds = activeEmployees.map((e) => e.id);
-    const allLoansForChunk = await LoanRepository.readEmployeesActiveLoans(employeeIds, transaction);
+    const allLoansForChunk = await LoanRepository.readEmployeesPayrollLoans(employeeIds, transaction);
 
     const payrollData = [] as CreationAttributes<Payroll>[];
     const loanPaymentsData = [] as CreationAttributes<LoanPayment>[];
@@ -114,13 +114,13 @@ export class PayrollService {
     let totalNet = 0;
 
     for (const _employee of activeEmployees) {
-      const employeeActiveLoans = allLoansForChunk.filter((l) => l.employeeId === _employee.id);
+      const employeePayrollLoans = allLoansForChunk.filter((l) => l.employeeId === _employee.id);
 
       const { payroll, applicableLoansForPeriod, netSalary } = calculatePayroll({
         employee: _employee,
         payPeriod,
         pensionRate,
-        activeLoans: employeeActiveLoans,
+        payrollLoans: employeePayrollLoans,
       });
 
       payrollData.push({

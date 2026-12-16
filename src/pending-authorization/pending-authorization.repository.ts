@@ -18,6 +18,7 @@ import { JobRole } from '../features/job-role/job-role.model';
 import { Leave } from '../features/leave/leave.model';
 import { LoanType } from '../features/loans/loan-types/loan-types.model';
 import { Loan } from '../features/loans/loan.model';
+import { LoanEventRequest } from '../features/loans/loan-event-request.model';
 import { PayrollBatch } from '../features/payroll/payroll-batch.model';
 import { PayrollOverride } from '../features/payroll/payroll-override.model';
 import { JobApplication } from '../features/recruitment/job-application.model';
@@ -42,6 +43,11 @@ const authorizationScope = ({ supervisorEmployeeId, includeHrApprovals }: Traini
 };
 
 export class AuthorizationRepository {
+  private static pendingLoanScope(userId: number, userEmployeeId?: number) {
+    const excludeOwner = userEmployeeId ? ` AND \`Loan\`.\`employee_id\` <> ${db.escape(userEmployeeId)}` : '';
+    const event = `EXISTS (SELECT 1 FROM loan_event_requests ler WHERE ler.loan_id = \`Loan\`.\`id\` AND ler.status = 'PENDING_APPROVAL' AND ler.requested_by <> ${db.escape(userId)}${excludeOwner})`;
+    return { [Op.or]: [{ status: 'PENDING_APPROVAL' }, db.literal(event)] };
+  }
   private static pendingLeaveScope(supervisorEmployeeId: number, attributes: string[] = []) {
     return {
       where: { status: 'PENDING_APPROVAL', employeeId: { [Op.ne]: supervisorEmployeeId } },
@@ -93,17 +99,24 @@ export class AuthorizationRepository {
     };
   }
 
-  static readonly getPendingLoans = async (limit: number) => {
-    return Loan.findAll({
-      where: { status: 'PENDING_APPROVAL' },
+  static readonly getPendingLoans = async (limit: number, userId: number, userEmployeeId?: number) => {
+    const loans = await Loan.findAll({
+      where: this.pendingLoanScope(userId, userEmployeeId),
       include: [
         { model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName'] },
         { model: User, as: 'reviewer', attributes: ['id', 'firstName', 'lastName'] },
+        {
+          model: LoanEventRequest,
+          as: 'eventRequests',
+          where: { status: 'PENDING_APPROVAL' },
+          required: false,
+          separate: true,
+          include: [{ model: User, as: 'requester', attributes: ['id', 'firstName', 'lastName'] }],
+        },
       ],
       limit,
-      raw: true,
-      nest: true,
     });
+    return loans.map((loan) => loan.get({ plain: true }));
   };
 
   static readonly getPendingLeaves = async ({ limit, supervisorId }: { limit: number; supervisorId: number }) => {
@@ -190,7 +203,7 @@ export class AuthorizationRepository {
 
     if (modules.includes('LOANS')) {
       tasks.push(
-        Loan.count({ where: { status: 'PENDING_APPROVAL' } }).then((c) => ({
+        Loan.count({ where: this.pendingLoanScope(userId, userEmployeeId) }).then((c) => ({
           key: 'loans',
           count: c,
         })),
@@ -330,13 +343,21 @@ export class AuthorizationRepository {
         });
       case 'LOANS':
         return Loan.findAndCountAll({
-          where: { status: 'PENDING_APPROVAL' },
+          where: this.pendingLoanScope(userId, userEmployeeId),
           limit: rows,
           offset: offset,
           include: [
             { model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName', 'email', 'staffId'] },
             { model: User, as: 'reviewer', attributes: ['id', 'firstName', 'lastName'] },
             { model: LoanType },
+            {
+              model: LoanEventRequest,
+              as: 'eventRequests',
+              where: { status: 'PENDING_APPROVAL' },
+              required: false,
+              separate: true,
+              include: [{ model: User, as: 'requester', attributes: ['id', 'firstName', 'lastName'] }],
+            },
           ],
           order: [['createdAt', 'DESC']],
         });

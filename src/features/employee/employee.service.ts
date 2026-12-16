@@ -599,7 +599,7 @@ export class EmployeeService {
       // Check that salary advance is not more than monthly net monthly pay
       const payrollCalculations = calculatePayroll({
         employee,
-        activeLoans: activeLoans,
+        payrollLoans: activeLoans,
         payPeriod: '2025-01',
         pensionRate: 0.08,
       });

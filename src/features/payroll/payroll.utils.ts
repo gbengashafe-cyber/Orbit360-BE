@@ -3,6 +3,7 @@ import { CreationAttributes } from 'sequelize';
 import { Employee } from '../employee/employee.model';
 import { LoanPayment } from '../loans/loan-payment.model';
 import { Loan } from '../loans/loan.model';
+import { LoanService } from '../loans/loan-service';
 
 type TaxBreakDown = {
   band: string;
@@ -112,12 +113,12 @@ export type PayPeriod = `${Year}-${Month}`;
 
 type CalculatePayroll = {
   employee: Employee;
-  activeLoans: Loan[];
+  payrollLoans: Loan[];
   payPeriod: PayPeriod;
   pensionRate: number;
 };
 
-const calculatePayroll = ({ employee, activeLoans, payPeriod, pensionRate = 0.08 }: CalculatePayroll) => {
+const calculatePayroll = ({ employee, payrollLoans, payPeriod, pensionRate = 0.08 }: CalculatePayroll) => {
   const { annualBasicSalary, annualHousingAllowance, annualTransportAllowance, annualLeaveAllowance, annualOtherAllowances } =
     employee;
 
@@ -152,25 +153,11 @@ const calculatePayroll = ({ employee, activeLoans, payPeriod, pensionRate = 0.08
 
   const applicableLoansForPeriod = [] as CreationAttributes<LoanPayment>[];
 
-  const periodDate = new Date(payPeriod + '-01');
-  const periodYear = periodDate.getFullYear();
-  const periodMonth = periodDate.getMonth();
-
   let loanDeduction = new Decimal(0);
-  for (const loan of activeLoans) {
-    const startDate = new Date(loan.startDate);
-    const endDate = new Date(loan.endDate);
-
-    // Create dates for the first day of start and end months for proper comparison
-    const loanStartMonth = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
-    const loanEndMonth = new Date(endDate.getFullYear(), endDate.getMonth(), 1);
-    const payPeriodMonth = new Date(periodYear, periodMonth, 1);
-
-    // Check if the pay period falls within the loan's active period
-    if (payPeriodMonth >= loanStartMonth && payPeriodMonth <= loanEndMonth) {
-      const principal = new Decimal(loan.principalAmount);
-      const totalInterest = principal.mul(loan.interestRate / 100).mul(loan.tenureMonths / 12);
-      const loanMonthlyDeduction = principal.plus(totalInterest).div(loan.tenureMonths);
+  for (const loan of payrollLoans) {
+    const amount = LoanService.scheduledInstalment(loan, payPeriod);
+    if (amount !== null) {
+      const loanMonthlyDeduction = new Decimal(amount);
       loanDeduction = loanDeduction.plus(loanMonthlyDeduction);
 
       applicableLoansForPeriod.push({

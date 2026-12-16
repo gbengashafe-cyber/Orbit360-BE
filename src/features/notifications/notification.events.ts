@@ -497,6 +497,22 @@ export const NOTIFICATION_EVENTS = {
     'Loan approval required',
     'A request is awaiting your approval.',
   ),
+  LOAN_EVENT_APPROVED: workflowEvent(
+    'LOAN_EVENT_APPROVED',
+    'LOAN',
+    'loan',
+    'maker',
+    'Loan event approved',
+    'Your loan event request was approved.',
+  ),
+  LOAN_EVENT_REJECTED: workflowEvent(
+    'LOAN_EVENT_REJECTED',
+    'LOAN',
+    'loan',
+    'maker',
+    'Loan event rejected',
+    'Your loan event request was rejected.',
+  ),
   COMPLAINT_REVIEW: workflowEvent(
     'COMPLAINT_REVIEW',
     'COMPLAINT',

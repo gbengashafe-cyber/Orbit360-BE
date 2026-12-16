@@ -31,6 +31,9 @@ test('replacement storage preserves current payroll and repayments without doubl
       employee_id INT NOT NULL, pay_period VARCHAR(7) NOT NULL, amount DECIMAL(15,2) NOT NULL, payment_date DATE NOT NULL,
       created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL)`);
     for (const table of ['employees', 'companies', 'loans']) await db.query(`CREATE TABLE \`${table}\` LIKE \`${source}\`.\`${table}\``);
+    const loanColumns = await db.getQueryInterface().describeTable('loans');
+    if (!loanColumns.disbursement_date) await db.getQueryInterface().addColumn('loans', 'disbursement_date', { type: Sequelize.DATEONLY, allowNull: true });
+    if (!loanColumns.payoff_date) await db.getQueryInterface().addColumn('loans', 'payoff_date', { type: Sequelize.DATEONLY, allowNull: true });
     await db.query("INSERT INTO companies (id, name, created_at, updated_at) VALUES (1, 'Example', NOW(), NOW()), (3, 'Generation', NOW(), NOW()), (4, 'Rejection', NOW(), NOW())");
     await db.query(`INSERT INTO employees (id, company_id, job_role_id, department_id, staff_id, first_name, last_name, email, phone, dob, hire_date, annual_basic_salary, annual_housing_allowance, annual_transport_allowance, annual_leave_allowance, annual_other_allowances, annual_rent_amount, nhf_applicable, created_by, status)
       VALUES (1, 1, 1, 1, 'EMP1', 'Ada', 'Obi', 'ada@example.test', '111', '1990-01-01', '2020-01-01', 1200000, 0, 0, 0, 0, 0, 0, 1, 'ACTIVE'),
@@ -100,7 +103,7 @@ test('replacement storage preserves current payroll and repayments without doubl
     await assert.rejects(db.transaction((transaction) => assertPayrollSafeTransfer({ employeeId: 2, fromCompanyId: 1, toCompanyId: 2, period: '2026-12' }, transaction)), { code: 409 });
     const { NotificationService } = require('../../src/features/notifications/notification.service');
     NotificationService.notifyAfterCommit = () => {};
-    await db.query("INSERT INTO loans (id, employee_id, loan_type_id, principal_amount, interest_rate, tenure_months, start_date, status, updated_at) VALUES (7, 3, 1, 1200, 0, 12, '2026-01-01', 'ACTIVE', NOW()), (8, 4, 1, 1200, 0, 12, '2026-01-01', 'ACTIVE', NOW())");
+    await db.query("INSERT INTO loans (id, employee_id, loan_type_id, principal_amount, interest_rate, tenure_months, start_date, disbursement_date, status, updated_at) VALUES (7, 3, 1, 1200, 0, 12, '2026-01-01', '2025-12-01', 'ACTIVE', NOW()), (8, 4, 1, 1200, 0, 12, '2026-01-01', '2025-12-01', 'ACTIVE', NOW())");
     const generated = await PayrollService.generateBatch({ companyId: 3, payPeriod: '2026-10', makerId: 1, overwrite: false });
     assert.equal(generated.status, 'PENDING_APPROVAL');
     const [generatedPayments] = await db.query('SELECT batch_id, company_id FROM loan_payments WHERE loan_id = 7');

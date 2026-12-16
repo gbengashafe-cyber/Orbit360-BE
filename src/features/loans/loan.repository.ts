@@ -50,6 +50,10 @@ export class LoanRepository {
     });
   };
 
+  static readonly readEmployeesPayrollLoans = (employeeId: (number | string)[], transaction?: Transaction) => {
+    return Loan.findAll({ where: { employeeId, status: ['ACTIVE', 'PAID_OFF'] }, transaction });
+  };
+
   static readonly readEmployeesActiveLoans = (employeeId: (number | string)[], transaction?: Transaction) => {
     return Loan.findAll({ where: { employeeId, status: 'active' }, transaction });
   };

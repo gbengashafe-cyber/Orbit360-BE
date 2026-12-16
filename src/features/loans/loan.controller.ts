@@ -7,6 +7,37 @@ import { LoanService } from './loan-service';
 import { LoanRepository } from './loan.repository';
 
 export class LoanController {
+  static readonly requestEvent = async (req: Request, res: Response) => {
+    const { eventType, effectiveDate } = z
+      .object({ eventType: z.enum(['DISBURSEMENT', 'PAYOFF']), effectiveDate: z.iso.date() })
+      .parse(req.body);
+    const request = await LoanService.requestEvent({
+      loanId: Number(req.params.loanId),
+      requesterId: req.user!.id,
+      eventType,
+      effectiveDate,
+    });
+    return res.status(201).json(ApiResponse({ data: request, message: 'Loan event submitted for approval' }));
+  };
+
+  static readonly decideEvent = async (req: Request, res: Response) => {
+    const approved = req.path.endsWith('/approval');
+    const comment = z
+      .string()
+      .max(300)
+      .nullable()
+      .parse(ApprovalUtil.parseComment(req.body, approved ? 'APPROVED' : 'REJECTED'));
+    const request = await LoanService.decideEvent({
+      loanId: Number(req.params.loanId),
+      requestId: Number(req.params.requestId),
+      checkerId: req.user!.id,
+      checkerEmployeeId: req.user?.employeeRecord?.id as number,
+      approved,
+      comment,
+    });
+    return res.json(ApiResponse({ data: request, message: 'Loan event reviewed' }));
+  };
+
   static readonly getDashboard = async (_req: Request, res: Response) => {
     const result = await LoanRepository.getDashboard();
 
