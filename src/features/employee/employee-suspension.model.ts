@@ -13,7 +13,6 @@ export class EmployeeSuspension extends Model<InferAttributes<EmployeeSuspension
   declare createdRequestId: number;
   declare endedRequestId: CreationOptional<number | null>;
   declare statusAppliedAt: CreationOptional<Date | null>;
-  // Prevents a completed recall from reinstating the employee again after a later HR decision.
   declare status: CreationOptional<'ACTIVE' | 'CLOSED' | 'CANCELLED'>;
   declare version: CreationOptional<number>;
 }
