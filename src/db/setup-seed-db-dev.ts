@@ -228,7 +228,7 @@ const setupSystemConfiguration = async () => {
 
 async function seed() {
   if (env.NODE_ENV === 'production') {
-    throw 'Running setup script is not allowed in production environment';
+    throw new Error('Running setup script is not allowed in production environment');
   }
 
   await seedOrganizationalStructure();
@@ -428,4 +428,4 @@ async function seed() {
   }
 }
 
-seed();
+void seed();
