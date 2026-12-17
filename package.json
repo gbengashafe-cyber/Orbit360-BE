@@ -12,7 +12,7 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "check": "npm run lint && npm run format:check && npm run typecheck",
-    "build": "rm -rf dist && tsc",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc",
     "start": "node dist/index.js",
     "migrate": "npx sequelize-cli db:migrate",
     "prepare": "husky",
@@ -22,6 +22,7 @@
     "seed:staff-movement:dev": "ts-node src/db/seed-staff-movement-dev.ts",
     "seed:staff-movement:fixtures": "ts-node src/db/seed-staff-movement-fixtures-dev.ts",
     "seed:staff-movement:test-access": "ts-node src/db/grant-staff-movement-test-access-dev.ts",
+    "seed:hr-analytics:test-access": "ts-node src/db/seed-hr-analytics-test-access-dev.ts",
     "seed:leave-balances": "ts-node src/db/seed-leave-balances.ts",
     "migrate:asset": "ts-node run-asset-migration.ts"
   },

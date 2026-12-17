@@ -160,7 +160,7 @@ export async function completeMovement(
   }
 
   // Writes (D11). Only organizational fields change; identity, designation, salary, loans and leave are untouched.
-  const users = await User.findAll({ where: { email: subject.email }, transaction: tx, lock: tx.LOCK.UPDATE, limit: 2 });
+  const users = await User.findAll({ where: { employeeId: subject.id }, transaction: tx, lock: tx.LOCK.UPDATE, limit: 2 });
   if (users.length > 1) {
     throw ApiError.conflict('The employee has more than one user account; resolve this before completion');
   }
@@ -215,7 +215,7 @@ export async function completeMovement(
 
   // D17: pending supervisor approvals follow the live reporting line; detect them for the Revision 5 notice.
   const pending =
-    (await Leave.count({ where: { employeeId: subject.id, status: 'pending' }, transaction: tx })) +
+    (await Leave.count({ where: { employeeId: subject.id, status: 'PENDING_APPROVAL' }, transaction: tx })) +
     (await TrainingRequest.count({
       where: { employeeId: subject.id, status: 'PENDING_SUPERVISOR_APPROVAL' },
       transaction: tx,

@@ -4,10 +4,11 @@ import type { Permission } from '../permissions';
 import { logger } from '../../utils/logger';
 import { Employee } from '../employee/employee.model';
 import { User } from '../users/user.model';
+import { filterUsersInHrScopeForEmployee } from '../../dashboard/hr-dashboard/hr-workflow-scope';
 
 /**
  * A recipient as an event knows it. Employee-facing events usually know the employee record;
- * user accounts are resolved from it with the existing email convention (users.email = employees.email).
+ * user accounts are resolved from the explicit users.employee_id relationship.
  *
  * Reviewer events use persisted assignment or action permissions, subject to employment and maker exclusions.
  */
@@ -20,6 +21,8 @@ export interface WorkflowRecipient {
   assignedUserId?: number;
   excludeEmployeeId?: number;
   excludeUserId?: number;
+  requiresHrScope?: boolean;
+  scopeEmployeeId?: number;
 }
 type UserRef = Extract<RecipientRef, { kind: 'user' }>;
 type EmployeeRef = Extract<RecipientRef, { kind: 'employee' }>;
@@ -45,8 +48,6 @@ const describe = (ref: RecipientRef) => {
   return 'workflow reviewer';
 };
 
-const normaliseEmail = (email: string | null | undefined) => email?.trim().toLowerCase() || null;
-
 /** Ids of existing, non-deleted users (users are paranoid, so soft-deleted accounts are excluded). */
 const findExistingUserIds = async (refs: UserRef[]) => {
   if (!refs.length) {
@@ -60,37 +61,28 @@ const findExistingUserIds = async (refs: UserRef[]) => {
   return new Set(users.map((user) => user.id));
 };
 
-/** employeeId -> userId (or null when the employee exists but has no matching account). Missing employees are absent. */
+/** employeeId -> userId (or null when the employee exists but has no linked account). Missing employees are absent. */
 const mapEmployeesToUsers = async (refs: EmployeeRef[]) => {
   const result = new Map<number, number | null>();
-  if (!refs.length) {
-    return result;
-  }
-
-  const employees = await Employee.findAll({
-    where: { id: { [Op.in]: [...new Set(refs.map((ref) => ref.employeeId))] } },
-    attributes: ['id', 'email'],
-    logging: false,
-  });
-
-  const emails = [
-    ...new Set(employees.map((employee) => normaliseEmail(employee.email)).filter((email): email is string => !!email)),
-  ];
-  const userIdByEmail = new Map<string, number>();
-  if (emails.length) {
-    const users = await User.findAll({ where: { email: { [Op.in]: emails } }, attributes: ['id', 'email'], logging: false });
-    users.forEach((user) => {
-      const email = normaliseEmail(user.email);
-      if (email) {
-        userIdByEmail.set(email, user.id);
-      }
+  if (refs.length) {
+    const employees = await Employee.findAll({
+      where: { id: { [Op.in]: [...new Set(refs.map((ref) => ref.employeeId))] } },
+      attributes: ['id'],
+      logging: false,
     });
+    const employeeIds = employees.map((employee) => employee.id);
+    const users = employeeIds.length
+      ? await User.findAll({
+          where: { employeeId: { [Op.in]: employeeIds } },
+          attributes: ['id', 'employeeId'],
+          logging: false,
+        })
+      : [];
+    const userIdByEmployeeId = new Map(
+      users.filter((user) => user.employeeId !== null).map((user) => [Number(user.employeeId), user.id]),
+    );
+    employees.forEach((employee) => result.set(employee.id, userIdByEmployeeId.get(employee.id) ?? null));
   }
-
-  employees.forEach((employee) => {
-    const email = normaliseEmail(employee.email);
-    result.set(employee.id, (email && userIdByEmail.get(email)) || null);
-  });
   return result;
 };
 
@@ -136,24 +128,16 @@ export class NotificationRecipients {
     if (!ref.permission && !ref.supervisorOf && !ref.assignedUserId && !ref.assignedEmployeeId) {
       return [];
     }
-    let email: string | undefined;
+    let employeeId: number | undefined;
     if (ref.assignedEmployeeId) {
-      const assigned = await Employee.findByPk(ref.assignedEmployeeId, { attributes: ['email'], logging: false });
-      if (!assigned?.email) {
-        return [];
-      }
-      email = assigned.email;
+      employeeId = ref.assignedEmployeeId;
     }
     if (ref.supervisorOf) {
       const owner = await Employee.findByPk(ref.supervisorOf, { attributes: ['supervisorId'], logging: false });
       if (!owner?.supervisorId || owner.supervisorId === ref.supervisorOf) {
         return [];
       }
-      const supervisor = await Employee.findByPk(owner.supervisorId, { attributes: ['email'], logging: false });
-      if (!supervisor?.email) {
-        return [];
-      }
-      email = supervisor.email;
+      employeeId = owner.supervisorId;
     }
     const roles = ref.permission
       ? await JobRolePermissions.findAll({
@@ -165,27 +149,27 @@ export class NotificationRecipients {
     const candidates = await User.findAll({
       where: {
         status: 'ACTIVE',
-        ...(email && { email }),
+        ...(employeeId && { employeeId }),
         ...(ref.assignedUserId && { id: ref.assignedUserId }),
       },
-      attributes: ['id', 'email'],
+      attributes: ['id', 'employeeId'],
       logging: false,
     });
-    if (!candidates.length || (email && candidates.length !== 1)) {
+    if (!candidates.length || (employeeId && candidates.length !== 1)) {
       return [];
     }
+    const candidateEmployeeIds = candidates.map((user) => user.employeeId).filter((id): id is number => typeof id === 'number');
     const employees = await Employee.findAll({
-      where: { email: candidates.map((user) => user.email) },
-      attributes: ['id', 'email', 'status', 'jobRoleId'],
+      where: { id: { [Op.in]: candidateEmployeeIds } },
+      attributes: ['id', 'status', 'jobRoleId'],
       logging: false,
     });
-    return candidates
+    const eligibleUserIds = candidates
       .filter((user) => {
-        const matches = employees.filter((employee) => normaliseEmail(employee.email) === normaliseEmail(user.email));
-        if (user.id === ref.excludeUserId || matches.length > 1) {
+        const employee = employees.find((candidate) => candidate.id === user.employeeId);
+        if (user.id === ref.excludeUserId) {
           return false;
         }
-        const employee = matches[0];
         if (!employee) {
           return false;
         }
@@ -195,6 +179,13 @@ export class NotificationRecipients {
         return ['ACTIVE', 'ON_LEAVE'].includes(employee.status) && employee.id !== ref.excludeEmployeeId;
       })
       .map((user) => user.id);
+    if (!ref.requiresHrScope) {
+      return eligibleUserIds;
+    }
+    if (!ref.scopeEmployeeId) {
+      return [];
+    }
+    return filterUsersInHrScopeForEmployee(eligibleUserIds, ref.scopeEmployeeId);
   }
 
   private static lookup(

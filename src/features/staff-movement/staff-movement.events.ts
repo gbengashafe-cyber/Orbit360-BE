@@ -47,12 +47,8 @@ export async function userForEmployee(employeeId: number | null, transaction: Tr
   if (!employeeId) {
     return null;
   }
-  const employee = await Employee.findByPk(employeeId, { attributes: ['email'], transaction });
-  if (!employee) {
-    return null;
-  }
   const users = await User.findAll({
-    where: { email: employee.email, status: 'ACTIVE' },
+    where: { employeeId, status: 'ACTIVE' },
     attributes: ['id'],
     limit: 2,
     transaction,

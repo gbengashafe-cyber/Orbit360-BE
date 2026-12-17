@@ -269,7 +269,16 @@ function workflowEvent(
       if (policy === 'supervisor') {
         return p.employeeId ? [{ kind: 'workflow', supervisorOf: p.employeeId }] : [];
       }
-      return [{ kind: 'workflow', permission: policy, excludeEmployeeId: p.employeeId, excludeUserId: p.userId }];
+      return [
+        {
+          kind: 'workflow',
+          permission: policy,
+          excludeEmployeeId: p.employeeId,
+          excludeUserId: p.userId,
+          requiresHrScope: category === 'LOAN',
+          scopeEmployeeId: category === 'LOAN' ? p.employeeId : undefined,
+        },
+      ];
     },
     title: () => title,
     message: () => message,

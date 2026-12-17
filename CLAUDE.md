@@ -38,3 +38,9 @@ For disposable automated fixtures, finish with targeted cleanup. Use `npm.cmd ru
 ## Test-data integrity
 
 Automated tests may delete only records they explicitly created or uniquely own. Never use broad notification dedupe patterns, delete unrelated development data, or remove product-owner manual acceptance fixtures. Use targeted, repeatable cleanup by tracked IDs or exact owned entity identifiers. Report unintended data changes immediately and do not fabricate or reconstruct missing history without evidence and explicit authorisation.
+
+---
+
+@AGENTS.md
+
+Follow the imported backend instructions and their authoritative documentation references. Do not duplicate project history or infer approval from existing code.

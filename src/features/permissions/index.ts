@@ -1,4 +1,5 @@
 export const PERMISSION_CATALOG = {
+  VIEW_HR_ANALYTICS: 'View HR analytics',
   MANAGE_STAFF_MOVEMENT_CONFIGURATION: 'Manage staff movement configuration',
   SUPERVISE_EMPLOYEES: 'Supervise employees',
   REVIEW_STAFF_MOVEMENT: 'Review staff movement',
@@ -21,7 +22,7 @@ export const PERMISSION_CATALOG = {
   VIEW_AUDIT_LOGS: 'View audit event metadata',
   AUDIT_LIST_LEAVES: 'View restricted leave request data for audit',
   LIST_TRAINING_REQUESTS: 'View training requests',
-  MANAGE_RECRUITMENTS: 'Manage recruitment',
+  MANAGE_RECRUITMENT: 'Manage recruitment',
   MANAGE_LOANS: 'Manage loans',
   MANAGE_ONBOARDING: 'Manage onboarding',
   MANAGE_PAYROLLS: 'Manage payroll',

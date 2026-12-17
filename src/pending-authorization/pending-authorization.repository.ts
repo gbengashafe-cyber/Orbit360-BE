@@ -1,4 +1,4 @@
-import { Op } from 'sequelize';
+import { Op, WhereOptions } from 'sequelize';
 import { db } from '../db';
 import { CompanyChangeRequest } from '../features/company/company-change-request.model';
 import { Company } from '../features/company/company.model';
@@ -46,7 +46,16 @@ export class AuthorizationRepository {
   private static pendingLoanScope(userId: number, userEmployeeId?: number) {
     const excludeOwner = userEmployeeId ? ` AND \`Loan\`.\`employee_id\` <> ${db.escape(userEmployeeId)}` : '';
     const event = `EXISTS (SELECT 1 FROM loan_event_requests ler WHERE ler.loan_id = \`Loan\`.\`id\` AND ler.status = 'PENDING_APPROVAL' AND ler.requested_by <> ${db.escape(userId)}${excludeOwner})`;
-    return { [Op.or]: [{ status: 'PENDING_APPROVAL' }, db.literal(event)] };
+    return {
+      [Op.or]: [
+        {
+          status: 'PENDING_APPROVAL',
+          reviewedBy: { [Op.ne]: userId },
+          ...(userEmployeeId ? { employeeId: { [Op.ne]: userEmployeeId } } : {}),
+        },
+        db.literal(event),
+      ],
+    };
   }
   private static pendingLeaveScope(supervisorEmployeeId: number, attributes: string[] = []) {
     return {
@@ -99,11 +108,21 @@ export class AuthorizationRepository {
     };
   }
 
-  static readonly getPendingLoans = async (limit: number, userId: number, userEmployeeId?: number) => {
+  static readonly getPendingLoans = async ({
+    limit,
+    userId,
+    userEmployeeId,
+    employeeWhere,
+  }: {
+    limit: number;
+    userId: number;
+    userEmployeeId?: number;
+    employeeWhere: WhereOptions;
+  }) => {
     const loans = await Loan.findAll({
       where: this.pendingLoanScope(userId, userEmployeeId),
       include: [
-        { model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName'] },
+        { model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName'], required: true, where: employeeWhere },
         { model: User, as: 'reviewer', attributes: ['id', 'firstName', 'lastName'] },
         {
           model: LoanEventRequest,
@@ -163,6 +182,7 @@ export class AuthorizationRepository {
     userId: number,
     userEmployeeId: number,
     trainingScope: TrainingAuthorizationScope = { includeHrApprovals: false },
+    loanScope?: { employeeWhere: WhereOptions; userId: number; userEmployeeId?: number },
   ) => {
     const tasks: Array<Promise<{ key: string; count: number }>> = [];
 
@@ -202,11 +222,12 @@ export class AuthorizationRepository {
     }
 
     if (modules.includes('LOANS')) {
+      const scope = loanScope ?? { employeeWhere: { id: -1 }, userId, userEmployeeId };
       tasks.push(
-        Loan.count({ where: this.pendingLoanScope(userId, userEmployeeId) }).then((c) => ({
-          key: 'loans',
-          count: c,
-        })),
+        Loan.count({
+          where: this.pendingLoanScope(scope.userId, scope.userEmployeeId),
+          include: [{ model: Employee, as: 'employee', attributes: [], required: true, where: scope.employeeWhere }],
+        }).then((c) => ({ key: 'loans', count: c })),
       );
     }
     if (modules.includes('PAYROLLS')) {
@@ -290,9 +311,11 @@ export class AuthorizationRepository {
     userEmployeeId,
     userId,
     trainingScope = { includeHrApprovals: false },
+    employeeWhere,
   }: BaseRepositoryParams &
     Omit<PendingModuleItemsProps, 'usersPermissions' | 'userIsSupervisor' | 'isUserAdmin'> & {
       trainingScope?: TrainingAuthorizationScope;
+      employeeWhere?: WhereOptions;
     }) => {
     const offset = (page - 1) * rows;
 
@@ -347,7 +370,13 @@ export class AuthorizationRepository {
           limit: rows,
           offset: offset,
           include: [
-            { model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName', 'email', 'staffId'] },
+            {
+              model: Employee,
+              as: 'employee',
+              attributes: ['id', 'firstName', 'lastName', 'email', 'staffId'],
+              required: true,
+              where: employeeWhere,
+            },
             { model: User, as: 'reviewer', attributes: ['id', 'firstName', 'lastName'] },
             { model: LoanType },
             {

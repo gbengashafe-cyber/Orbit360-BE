@@ -1,0 +1,384 @@
+# ORBIT 360 project backlog
+
+**Shared authorization preservation checkpoint (15 Dec 2026):** shared HR organizational authorization implementation is paused pending coordination with the lead developer, who intends to implement the shared mechanism and introduce user/employee organizational scope fields. The incomplete, unapproved and not live-browser-verified work is preserved on `review/shared-hr-authorization` at backend commit `0953f3e` and frontend commit `1954314`; these are review checkpoints, not implementation-completion claims. The guarded restoration of the local `orbit360_dev` database completed successfully, and database compatibility with backend development checkpoint `53c8f70` was confirmed. The existing verified `users.employee_id` relationship remains the authoritative employee identity. D2 and dedicated database isolation remain unresolved; customer-provided client infrastructure does not by itself confirm one dedicated database per customer. Amelia must not resume this implementation before ownership and architecture coordination. Engineering governance is now active: G1 is the documentation-only foundation, while G2 and later stages remain unstarted.
+
+**Famous Orbit360 controlled integration (12 Dec 2026):** conflict reconciliation and the loan reviewer eligibility correction are complete. Dedicated installed-Edge/MySQL suites now evidence Staff Movement, Employee Dashboard, HR Analytics, Notification/Authorization workflows, Leave security and exact-scope loan review/authorization. Employee Management, Onboarding, Document Management and Payroll/Payslip state-changing journeys do not yet have complete live acceptance and remain explicitly unverified. Both merges remain open and technically ready for Amelia's targeted local merge commits; no commit, push, central-branch acceptance, staging/production verification or product-owner acceptance is claimed. Evidence: [integration report](FAMOUS-ORBIT360-INTEGRATION-REPORT.md).
+
+**Employee Dashboard closeout (5 Dec 2026):** development is complete for the approved scope, and Amelia has accepted the existing implementation following her visual and product-owner review. Existing automated and live verification remains authoritative; this acceptance does not claim that Amelia independently repeated every recorded scenario. Evidence: [employee dashboard specification](EMPLOYEE-DASHBOARD-UX.md).
+
+**HR Analytics Dashboard development closeout (7 Dec 2026):** approved D1–D5 are implemented and live-verified against the real frontend, backend, Edge and local MySQL database. Explicit fail-closed organizational scope, corrected workforce metrics, reliable group hiring, actionable backlogs, filter enforcement and analytics-dependency security remediation are complete. Amelia's product-owner acceptance and non-local deployment remain separate. Evidence: [HR Analytics Dashboard specification](HR-ANALYTICS-DASHBOARD.md).
+
+**Staff Movement closeout (4 Dec 2026):** the product owner has accepted the restored Revision 6 workflow and user experience. Staff Movement development is complete for the approved scope. Existing automated and live evidence remains authoritative; final acceptance was a product review, not a repeat of every recorded scenario. Production deployment, organization data, statutory decisions and the documented limitations below remain separate. Evidence: [Revision 6](STAFF-MOVEMENT-REVISION-6.md), [revision plan](STAFF-MOVEMENT-REVISION-PLAN.md) and [handover](STAFF-MOVEMENT-CODEX-HANDOVER.md).
+
+Canonical backlog for both repositories. Evidence is a source-code/documentation review, not proof of end-to-end operation. Update status, tasks, dependencies, blockers, decisions and verification as work proceeds. Do not mark a feature complete without appropriate verification. Read the relevant feature specification before planning; where none exists, identify the missing specification and obtain decisions before implementing.
+
+Statuses: **Completed**, **Partially implemented**, **Pending**, **Blocked**, **Requires product decision**, **Requires verification**. Priorities below are proposed sequencing, not approved scope. Product decisions and permissions remain unchanged.
+
+Full regression is tracked in [FULL-REGRESSION-TEST-PLAN.md](FULL-REGRESSION-TEST-PLAN.md); execution is incomplete. The confirmed Leave cancellation IDOR and related Leave read scoping gap were remediated and focused-live-verified on 4 Dec 2026; see the [security record](LEAVE-MANAGEMENT-SECURITY-REMEDIATION.md).
+
+## Coordinated active roadmap
+
+The three workstreams below run in coordination. Sequence indicates current priority, not permission to bypass ownership, product decisions, security gates or verification.
+
+### A. Engineering Governance
+
+- [x] **G0 — Preserve shared authorization and restore baseline:** preserve the incomplete review checkpoints, return both repositories to `amelia/phase-2`, restore local database compatibility with backend checkpoint `53c8f70`, and record revised ownership.
+- [x] **G1 — Engineering foundation and agent instructions:** establish [architecture](ARCHITECTURE.md), [engineering standards](ENGINEERING-STANDARDS.md), [integration strategy](INTEGRATION-STRATEGY.md) and [regression policy](REGRESSION-TEST-PLAN.md); align `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` in both repositories. Documentation only; no application or enforcement change.
+- [ ] **G2 — Automated architecture, security, migration and regression checks:** implement approved local enforcement and repeatable evidence tooling from the G1 automation candidates. Do not encode unresolved product or infrastructure decisions.
+- [ ] **G3 — GitHub Actions and CI:** run the approved G2 checks in paired-repository CI with explicit baselines and secret-safe configuration.
+- [ ] **G4 — Pull requests, CODEOWNERS and branch protection:** obtain repository-owner approval, establish ownership/review policy and protect the approved integration/release branches.
+- [ ] **G5 — Staging and release verification:** verify environment configuration, migrations, permissions/grants, database isolation, security regression, observability, backup/restore and release authority.
+
+### B. Product Design and UX
+
+`Orbit360-FE/DESIGN.md` remains the authoritative design-system reference. Design-system completion does not mean product UX work is complete.
+
+- [ ] **UX1 — HR Analytics product acceptance:** complete Amelia's review of the development-verified dashboard without adopting the paused shared-authorization review implementation.
+- [ ] **UX2 — Comprehensive application-wide UI/UX audit:** cover navigation, information architecture, visual hierarchy, forms, tables, dashboards, interaction patterns, feedback states, accessibility, responsiveness, microcopy and perceived performance.
+- [ ] **UX3 — Design-system refinement and component completeness:** address approved reusable gaps centrally while preserving `DESIGN.md` authority.
+- [ ] **UX4 — Workflow usability, forms, approvals and employee self-service improvements:** prioritize verified issues and approved improvements; do not silently change accepted workflows.
+- [ ] **UX5 — Responsive design and accessibility:** complete role-aware keyboard, focus, semantic, narrow-width and assistive-technology review.
+- [ ] **UX6 — Enterprise employee registration assessment:** assess bulk registration, progressive onboarding, secure account activation and payroll configuration; this does not authorize implementation.
+- [ ] **UX7 — Product and design review of other developers' modules:** coordinate with module owners; review does not transfer implementation ownership.
+- [ ] **UX8 — Final product-wide experience acceptance:** conclude after integration, staging and outstanding workflow evidence are complete.
+
+### C. Functional Verification and Integration
+
+- [ ] Retain and execute the outstanding cases in [FULL-REGRESSION-TEST-PLAN.md](FULL-REGRESSION-TEST-PLAN.md) under the evidence rules in [REGRESSION-TEST-PLAN.md](REGRESSION-TEST-PLAN.md).
+- [ ] Preserve the Performance/Appraisal authentication and record-level authorization blocker under Gbenga's ownership.
+- [ ] Complete owned live state-changing verification for Employee Management, Onboarding, Document Management and Payroll/Payslips.
+- [ ] Verify non-local migrations, role grants, permissions, organizational assignments and environment configuration.
+- [ ] Resume shared HR organizational-authorization adoption only after lead-developer coordination, D2/isolation decisions and an approved contract; do not adopt the preserved review branch.
+- [ ] Integrate Recruitment, User Management and Gbenga-owned modules only from published, owner-verified checkpoints with approved security/workflow contracts.
+- [ ] Preserve completed feature statuses and product acceptance; do not reopen them without an identified defect, dependency or approved improvement.
+
+### Flexible execution sequence
+
+Current sequence: **G1 -> UX1 -> G2 -> UX2 -> G3 -> prioritized UX3-UX5 -> G4 -> UX6**. Coordinate UX7 and functional regression with developer availability and architectural dependencies. Conclude with G5, UX8 and full system acceptance. This is a flexible priority order, not a rigid dependency chain or authorization to start the next item automatically.
+
+## Phase 2 integration closeout and next workstreams
+
+### Shared HR organizational authorization — paused for lead-developer coordination
+
+**Status:** Paused. Specification decisions D1 and D3-D10 remain approved; D2 and dedicated database isolation remain unresolved. **Implementation ownership:** the lead developer intends to implement the shared mechanism and user/employee organizational scope fields; Amelia's preserved review work must not continue until coordination is complete. Each feature owner adopts the eventual approved contract in their module. See [the shared authorization specification](SHARED-HR-ORGANIZATIONAL-AUTHORIZATION.md).
+
+- [x] Approve D1-B: HR Officers may access all and only explicitly assigned SBUs.
+- [x] Approve `sm_hr_scopes` as the initial authoritative physical store behind a neutral shared model/service; preserve the separately applied `hr_organizational_scopes` history until forward reconciliation is approved.
+- [x] Verify the integrated identity mechanism: nullable unique `users.employee_id` FK, exact linked identity in authentication/current-user handling, provisioning linkage, and Staff Movement relationship preservation.
+- [ ] D2: confirm whether one deployment/database is one tenant/group or introduce an explicit tenant/group boundary. All-SBU interpretation must fail closed until bounded.
+- [ ] Reconcile both applied assignment stores and non-local grants through an approved forward-only process; do not silently broaden access.
+- [ ] Implement Staff Movement and HR Analytics adoption, then publish the developer integration contract.
+- [ ] Integrate assignment administration with the assigned User Management work; do not create a third assignment store.
+- [ ] Define production all-SBU grant safeguards, permanent unlinked-account policy, environment reconciliation reports and system-wide organizational-security adoption/audit.
+
+The local closeout audit found no rows in either assignment table after fixture cleanup and therefore no local conflict or all-SBU grant to reconcile. Non-local state remains unknown. The loan-specific integration gap is corrected at the current D1-A checkpoint: review/authorization recipients and Authorization Center queues now compose feature permission, account/employment eligibility, workflow stage, maker/checker and exact existing `hr_organizational_scopes` coverage. This does not implement D1-B, reconcile the two stores or authorize the planned shared service.
+
+### Engineering and architecture governance — G1 complete; G2-G5 planned
+
+**Status:** G1 documentation foundation completed on 15 Dec 2026; no enforcement, CI or repository governance was implemented. G2 is the next engineering-governance stage after UX1. Proposed central integration branch: `famous-orbit360`; Amelia's personal branch is not the permanent integration branch and the permanent policy remains unapproved.
+
+- [x] Establish permanent architecture/engineering documentation and align `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` in both repositories while preserving frontend `DESIGN.md` authority.
+- [ ] Publish the lead-developer-approved shared authorization/infrastructure contracts and add architecture validation scripts in G2; G1 does not publish the paused review implementation.
+- [ ] Add automated security/regression coverage in G2, GitHub Actions in G3, and branch protection/CODEOWNERS/pull-request standards in G4 with repository-owner authorization.
+- [ ] Enforce changed-source backend lint against a verified baseline and paired frontend/backend compatibility checks.
+- [ ] Establish shared regression coverage, staging configuration/deployment verification and developer synchronization/adoption.
+
+Current proposed CI baseline: backend automated tests, TypeScript check and build; frontend lint with zero errors and production build; changed-source backend lint with no new violations; migration-integrity verification; security regression; paired API/UI compatibility; and architecture validation once the shared foundation exists. Repository-wide backend lint debt remains visible: `npm run lint` reported 967 findings and `npx eslint "src/**/*.ts"` reported 92 inherited source errors at the integration baseline.
+
+### Enterprise employee registration and account provisioning — assessment
+
+- [ ] Assess bulk basic employee registration, account provisioning and secure activation for organizations with hundreds of employees.
+- [ ] Separate employment, account, profile and payroll-readiness states; support progressive profile completion and employee self-service personal data.
+- [ ] Assess restricted compensation/financial configuration, compensation templates/imports, bank verification, benefits/deductions/tax readiness and audit controls.
+- [ ] Include permanent user-to-employee identity, organizational assignment at registration, batch authorization and maker/checker controls.
+
+This is an assessment item only. It does not authorize bulk registration or Employee Management redesign.
+
+### Legacy phase mapping
+
+- **Phase A — integration stabilization:** G0 and the recorded integration closeout establish the preserved baseline; outstanding functional verification remains active.
+- **Phase B — shared architecture:** paused under lead-developer coordination; D2 and dedicated database isolation remain unresolved, and the review branch is not an approved baseline.
+- **Phase C — engineering governance:** represented by G1-G5 above.
+- **Phase D — team integration:** owner-verified checkpoints integrate through the future approved branch/review process.
+- **Phase E — product/production readiness:** represented by UX8, G5 and final system acceptance.
+
+This mapping preserves earlier references; the coordinated three-workstream roadmap is the current sequencing authority.
+
+## Stabilization ownership and workstreams
+
+Both repositories remain on `amelia/phase-2`; this ownership reconciliation does not rename or create branches. There is no separate Phase 2 feature-development assignment for Amelia.
+
+**Amelia:** Staff Movement (completed and product-owner accepted), Notification Center (completed for approved scope), Design System foundation (completed), Employee Dashboard (development-complete and product-owner accepted), HR Analytics Dashboard (development-complete; awaiting product-owner acceptance), existing functional bug fixes, cross-module UI/UX consistency, navigation and responsive improvements, and product acceptance/integration oversight.
+
+**Gbenga:** Disciplinary Action, KPI Management, Performance Management and Appraisals. Gbenga reports that his latest local merge reconciliation is complete, but it has not been pushed and its commit state is not independently confirmed. Disciplinary Action has substantial reported local implementation; KPI, Performance and Appraisals remain under development. None is centrally integrated or accepted. The urgent Performance authentication and record-level authorization findings remain assigned to Gbenga and must not be remediated through Amelia's implementation scope.
+
+**Other developers:** the Recruitment developer reports assigned work complete, but integration, regression and product acceptance are unverified. User Management remains under development with its assigned developer and depends on the shared organizational-assignment administration contract.
+
+### Security remediation
+
+- [x] Close Leave cancellation cross-record deletion and related Leave read IDORs without adding permissions or migrations; 12 focused tests, TypeScript, lint and isolated Edge/MySQL verification passed. See the [security record](LEAVE-MANAGEMENT-SECURITY-REMEDIATION.md).
+- [ ] Gbenga: secure Performance Management routes and enforce record-level ownership/permissions before exposure.
+
+### Functional stabilization
+
+- [ ] Amelia: investigate and fix verified existing functional bugs, with focused regression and ownership checks.
+- [ ] Verify the outstanding loan, training and approval-transition follow-ups listed below; do not reopen completed Staff Movement or Notification Center scope without a confirmed dependency.
+
+### UI/UX improvements
+
+- [ ] Amelia: complete cross-module consistency, navigation and responsive improvements using the approved Design System.
+- [x] Complete Employee Dashboard development and product-owner acceptance; Amelia's visual/product review relies on the recorded technical evidence and did not independently repeat every automated or live scenario.
+- [x] Amelia: assess the HR Analytics Dashboard, current calculations, available data and access risks without implementing the enhancement.
+- [x] Approve D1–D5 and implement the HR Analytics scope, metric and security decisions.
+- [ ] Amelia: complete product-owner acceptance of the development-verified HR Analytics Dashboard.
+
+### Parallel developer completion
+
+- [ ] Gbenga: complete Disciplinary Action, KPI Management, Performance Management and Appraisals after their approved requirements and security controls are established.
+- [ ] Other developers: complete Recruitment requisitions and the partial User Management implementation.
+
+### Integration and product acceptance
+
+- [x] Complete the controlled local integration of the latest `famous-orbit360` changes, including conflict reconciliation, auto-merge review, migration audit, automated regression and real Edge/MySQL acceptance. Developer merge commits, pushes and product acceptance remain separate.
+- [ ] Amelia: coordinate integration and product acceptance of completed existing modules, preserving module-owner boundaries and reporting blockers or unverified behavior.
+
+Outstanding live acceptance remains owned by each assigned feature developer, with Amelia coordinating integration verification:
+
+- [ ] **Employee Management:** add a narrowly owned disposable harness for creation, record view, maker/checker authorization, organization/supervisor selection and notification completion. Prerequisite: safe synthetic employee/account cleanup and the module owner's approved authorization expectations.
+- [ ] **Onboarding:** verify disposable initiation through persisted review/authorization, including negative transitions and notifications. Prerequisite: owned onboarding/employee fixtures and environment permission setup.
+- [ ] **Document Management:** verify owned upload/create/delete flows and the confidential-access matrix without touching existing documents. Prerequisite: isolated storage fixtures and exact cleanup rules.
+- [ ] **Payroll/Payslips:** verify disposable payroll generation/authorization and salary/report boundaries without altering existing payroll rows. Prerequisite: a safe synthetic pay-period/SBU fixture and module-owner-approved cleanup.
+
+### Production readiness
+
+- [ ] Verify deployment migrations, role grants, HR scopes, onboarding permissions and environment configuration.
+- [ ] Resolve the Staff Movement authoritative-organization-data, statutory and confidential-document prerequisites without reopening its accepted workflow.
+
+## Notification Center and workflow recipients
+
+**Status:** Completed for the approved in-app scope; external environments still require migration/configuration verification. **Owner:** Amelia. **Priority:** High. **Documentation:** [NOTIFICATIONS.md](NOTIFICATIONS.md), [workflow map](NOTIFICATION-WORKFLOW-MAP.md), [role-based notifications plan](ROLE-BASED-NOTIFICATIONS-PLAN.md), [Revision 5 result](STAFF-MOVEMENT-REVISION-5.md).
+
+Product has approved the role-notification D1–D5. Training HR-stage enforcement, reviewer event delivery, new categories, workflow occurrence dedupe and focused tests are implemented. Revision 5 A–H records representative cross-role browser verification against the actual frontend, backend and MySQL. Performance/appraisal notifications remain deferred behind their separate authorization work.
+
+Regression follow-up: the loan form reads the newly selected loan type's tenure; the authorization view exposes pending decisions from the scope- and maker/checker-filtered queue and selects an available initial tab. Exact-SBU installed-Edge/MySQL verification on 12 December 2026 proved eligible-only `LOAN_REVIEW`/`LOAN_AUTHORIZATION` delivery, unrelated-recipient exclusion, list/detail/decision denial, Authorization Center alignment, final approval and requester outcome. Both notification migrations were applied to local `orbit360_dev` on 25 November 2026; other environments have not been verified.
+
+Historical verification includes the 162-test checkpoint and the later Revision 5 full result of 213/213 backend tests plus live scenarios A–H. Authenticated local loan return cycles confirmed `PENDING_REVIEW` and occurrence-specific reviewer notifications; the misleading final-rejection response was corrected and retested. The remaining notification work is deployment/configuration verification outside local development and separately approved reliability or new-event scope, not completion of the approved in-app Notification Center.
+
+Implemented: central registry, service and recipient resolution; owner-facing leave, loan, training, complaint and exit events; reliever on approved leave; channel preferences, polling and acknowledgement. Frontend has notification history, preferences and central self-toast suppression. These are implementation observations, not a new acceptance test.
+
+- [x] Deliver supervisor, HR Officer/Manager and eligible reviewer/approver workflow events through the central Notification Center.
+- [x] Resolve recipients from a persisted supervisor or active existing-permission queue, with maker/checker and account eligibility exclusions.
+- [x] Align loan reviewer/approver delivery and Authorization Center counts/queues with exact existing organizational coverage; fail closed when the subject employee or effective scope is unavailable.
+- [x] Preserve after-commit dispatch, preferences, polling acknowledgement, self-toast suppression, and complaint confidentiality.
+- [x] Apply `20261126120000-extend-workflow-notification-categories.cjs` and `20261126120100-onboarding-decision-version.cjs` to local development with explicit approval.
+- [x] Complete representative browser delivery checks with supervisor, HR Officer, HR Manager and requester accounts.
+
+**Product decisions:** no durable notification outbox is documented. Background/offline reliability work and any future category or recipient changes need separate approval.
+
+## Employee dashboard
+
+**Status:** Completed for the approved scope on 5 Dec 2026; development-complete and product-owner accepted. **Owner:** Amelia. **Priority:** Closeout. **Dependencies:** deployed owner-scoped APIs and notification feed. **Documentation:** frontend `src/pages/employee-portal/dashboard/PersonalDashboard.jsx`, `tests/employee-dashboard.live.mjs`, `DESIGN.md`; [employee dashboard specification](EMPLOYEE-DASHBOARD-UX.md); [NOTIFICATIONS.md](NOTIFICATIONS.md).
+
+Implemented: personal dashboard summary endpoint, owner-scoped request counts and recent requests, annual leave balance, active loans, latest approved payslip, personal profile, designation, department, SBU, reporting manager, quick actions and existing notification feed. Final verification passed the real UI/API/MySQL role and isolation matrix, live status refresh, all quick actions, 1440/1024/768/390/320 layouts, keyboard focus and separately identified error/retry fault injection. Backend passed 221/221 tests and TypeScript; frontend build and targeted dashboard/live-script lint passed. Desktop and mobile evidence and retained manual accounts are recorded in the [employee dashboard specification](EMPLOYEE-DASHBOARD-UX.md).
+
+- [x] Define and implement owner-only activity summaries and consolidated My Requests using the authenticated personal-dashboard endpoint.
+- [x] Add approved quick actions, recent notifications and relevant personal employment information.
+- [x] Verify loading, empty, error/retry, access control, account switching and responsive states; company-wide HR analytics and other employees' private information remain excluded.
+
+**Product-owner acceptance:** Amelia accepted the existing implementation after completing her visual and product-owner review on 5 Dec 2026. The acceptance relies on the recorded technical evidence and does not represent an independent repetition of all automated or live scenarios. No outstanding Employee Dashboard product decision was inferred or introduced during development acceptance.
+
+## HR Analytics dashboard
+
+**Status:** Development-complete and verified; awaiting product-owner acceptance. **Owner:** Amelia. **Priority:** Acceptance/deployment. **Dependencies:** migration, approved role grants and explicit organizational assignments in each environment. **Documentation:** [specification](HR-ANALYTICS-DASHBOARD.md), frontend `src/pages/hr-portal/dashboard/Dashboard.jsx`, backend `src/dashboard`, frontend `tests/hr-analytics.live.mjs`, frontend `DESIGN.md`.
+
+Implemented: explicit `VIEW_HR_ANALYTICS` plus effective-dated group/SBU assignments; current-SBU-locked HR Officer analytics; group-wide and cross-SBU HR Manager filtering; current total/active/suspended/on-leave snapshots; scoped/group hiring and zero-filled trend; gender, manager-only SBU, employee-backed department and tenure distributions; tenure bars; four-card wrapping; actionable leave, loan, training, onboarding and Staff Movement cards; department/date/reset filters; responsive/error/access states; corrected Authorization Center placement; and the directly related department, loan, training and onboarding security remediation. Exit, attrition, historical headcount, assignment-at-hire history, employment type and compensation remain deferred.
+
+- [x] Review the existing UI, API, metric calculations, data models, filters, permissions and organizational access behavior; record per-metric feasibility and definitions.
+- [x] Approve and implement D1–D5: analytics audience, explicit SBU/group scope, workforce status semantics, reliable history boundary, actionable backlog rules and security remediation.
+- [x] Secure the organization dashboard and department filter dependencies, remove salary aggregates and enforce server-side filter scope.
+- [x] Implement reliable current-assignment metrics and clearly bounded scoped/group hiring while preserving the accepted Employee Dashboard and Staff Movement workflow.
+- [x] Pass six focused analytics tests, the complete 227-test backend regression suite, TypeScript, targeted frontend lint/build and real Edge/MySQL role/scope acceptance at 1440/1024/768/390/320.
+- [ ] Amelia: product-owner review and acceptance of wording, hierarchy and retained desktop/mobile evidence.
+- [ ] Other environments: apply the migration, grant the permission to approved job roles and provision explicit assignments through the admin API.
+
+**Schema/permission impact:** migration `20261205120000-hr-organizational-scopes.cjs` and permission `VIEW_HR_ANALYTICS` are implemented. Fresh seed definitions grant the capability to HR Operations and HR Manager roles but create no implicit data scope. Administrators provision effective-dated assignments separately.
+
+**Deferred data gates:** exit workflow and employee exit fields are not synchronized; pre-30-Nov-2026 assignment history is incomplete; employee employment type is not stored. These gaps block exit/attrition/historical/scoped-hiring metrics and must not be filled with inferred records.
+
+## KPI management
+
+**Status:** Pending. **Owner:** Gbenga. **Priority:** Medium. **Dependencies:** approved KPI specification, ownership/permissions and performance model. **Documentation:** `src/features/performance`, frontend `src/components/performance`.
+
+Implemented: no dedicated KPI library or assignment workflow was identified in the inspected feature inventory; goals exist, but are not evidence of a KPI product.
+
+- [ ] Define KPI library, creation, management, assignment, tracking and reporting.
+- [ ] Establish the data model and integration with goals/appraisals; verify any existing reusable capability.
+- [ ] Implement and verify only after an approved specification and plan.
+
+**Product decisions:** ownership, measures, targets, scoring, review periods, access and approval rules.
+
+## Performance management
+
+**Status:** Partially implemented. **Owner:** Gbenga. **Priority:** Urgent security remediation, then Medium feature completion. **Dependencies:** security review and KPI/appraisal decisions. **Documentation:** `src/features/performance/performance.routes.ts`, frontend `src/components/performance`, [workflow map](NOTIFICATION-WORKFLOW-MAP.md).
+
+Implemented: backend goal CRUD/progress and dashboard routes; frontend goal and feedback components exist. Check-in, recognition, analytics and development-planning components include coming-soon placeholders. Dedicated performance routing and functional integration require verification.
+
+- [ ] Verify goals/OKRs and feedback persistence, routes and permissions end to end.
+- [ ] Specify and implement check-ins, recognition and performance reports; do not count placeholders as functionality.
+- [ ] Audit access and ownership enforcement for performance endpoints before exposure; workflow map notes routes lack local authentication middleware, and app-level protection must be checked.
+- [ ] High priority: secure performance routes and enforce record-level ownership/permissions. Local code inspection found no global or route authentication; an unauthenticated HTTP request reached a mocked goal lookup and returned 200. The probe hit a Windows libuv shutdown assertion after its assertion passed, so repeat it in a stable test environment and verify deployment controls. Do not expose performance/appraisal notifications before remediation.
+- [ ] Remediation proposal: authenticate the performance router, define explicit permissions for cycle administration and reporting, and enforce owner or assigned-manager checks on each goal and appraisal read and mutation. Confirm manager identity and approval policy before implementation; add unauthenticated, cross-employee, unauthorized-manager and permitted-role regression tests. Current controllers look up records by ID and mutate them without a requester ownership check, so authentication alone is insufficient.
+
+**Product decisions:** goal/OKR ownership, visibility, feedback privacy, review and reporting audiences.
+
+## Appraisal management
+
+**Status:** Partially implemented. **Owner:** Gbenga. **Priority:** Medium. **Dependencies:** performance security, manager identity mapping and approved cycle policy. **Documentation:** `src/features/performance/performance.routes.ts`, `appraisal.model.ts`, [workflow map](NOTIFICATION-WORKFLOW-MAP.md).
+
+Implemented: backend cycle and appraisal create/update/submit/review routes. Employee UI, quarterly rules and reporting are not established by route existence.
+
+- [ ] Verify cycle lifecycle and appraisal permissions/end-to-end behavior, including employee and manager identity mapping.
+- [ ] Specify quarterly cycles, employee/manager goal agreements, employee appraisal screens, review and reporting.
+- [ ] Assess approval, return and notification requirements against real transitions.
+
+**Product decisions:** cycle cadence, agreement and review sequence, scoring, manager identity, confidentiality and reporting access.
+
+## Staff movement
+
+**Status:** Completed for the approved development scope and accepted by the product owner on 4 Dec 2026. **Owner:** Amelia. **Final approved workflow:** current supervisor selects an existing direct report and initiates → HR Officer authorizes → HR Manager authorizes → receiving supervisor accepts → receiving supervisor confirms actual resumption → the system atomically completes reassignment and notifications. Production readiness remains separate. **Priority:** Closeout. See the [revision plan](STAFF-MOVEMENT-REVISION-PLAN.md), [Revision 6](STAFF-MOVEMENT-REVISION-6.md), [requirements](STAFF-MOVEMENT-REQUIREMENTS.md) and [technical specification](STAFF-MOVEMENT-SPEC.md).
+
+- [x] Record approved D1?D9 and implement organizational configuration, effective-dated assignments and Staff Movement notification category.
+- [x] Register company-scoped configuration APIs, implement principal and delegate checks for all six authority roles, append transactional audit, enforce persisted state guards and protect historical workflow versions and stages.
+- [x] Verify the four backend controls with 13 focused tests, 179 full-suite tests, TypeScript and both repository diff checks.
+- [x] Recover `20261126161000-staff-movement-active-request-constraint.cjs` on local `orbit360_dev`. The generated slot and unique employee/slot index passed real competing-transaction, rollback, status and recovery tests. All four Staff Movement migrations are recorded. Final verification passed 27 focused tests, 193 backend tests, six frontend notification tests, TypeScript and both repository diff checks. See the specification for deployment compatibility and the separate path for an already-applied trigger migration.
+- [x] Implement Phase 2 request intake, review queues, independent approvals, corrections, audit and notification dispatch. See the [Phase 2 implementation and verification record](STAFF-MOVEMENT-PHASE-2.md).
+- [x] Build HR and employee Staff Movement intake, personal and assigned queues, request details, revisioned decisions and configuration. See the [Phase 3 implementation and acceptance record](STAFF-MOVEMENT-PHASE-3.md).
+- [x] Product-owner acceptance of the restored Revision 6 workflow and user experience recorded on 4 Dec 2026. This acceptance reused existing verification evidence and did not independently repeat every automated or manual scenario.
+- [ ] Before production, replace synthetic organization data with authoritative organization data and publish the approved approval matrices. Confidential supporting files require movement-scoped storage and access checks before enablement.
+- [ ] Other developers: specify and implement Request New Staff and replacement requisitions under Recruitment, linked to approved positions and headcount when available.
+- [x] Integrate review, correction and outcome notifications for submission and approval.
+- [ ] Implement downstream events and scheduled reminders with their respective workflow phases.
+
+**Approved:** D1–D9, including explicit scoped assignments, protected letters, separate consent, effective-date processing and Recruitment ownership of new-staff requisitions. Remaining external inputs include authoritative organization data, approver assignments, approved letter templates and consent policy. KPI, Performance and Appraisal integrations remain deferred; existing regression and security release blockers remain unchanged.
+
+### Staff Movement requirements revision (completed and accepted)
+
+**Status:** Revisions 1–6 are implemented, development-verified and accepted by the product owner. Final canonical workflow: current supervisor initiates for an existing direct report -> HR Officer authorizes -> HR Manager authorizes -> receiving supervisor accepts -> Awaiting Resumption -> receiving supervisor confirms -> atomic reassignment and completion notifications.
+
+- [x] Revision 1: audit existing implementation, reuse and remediation matrix, permission matrix, state machine, database and cross-module impact, phased plan (29 Nov 2026). No code, migration or data changes.
+- [x] Product approval of the plan and the 20 decisions D1–D20 (29 Nov 2026; revision plan §12). Cross-SBU movement is approved (D10).
+- [x] Rev 2: backend supervisor-only initiation, same- and cross-SBU destination validation, HR Officer and HR Manager authorization with explicit `sm_hr_scopes` scope (D20), return/resubmit, cancellation (D4), legacy freeze and read-only legacy drafts with audited HR withdrawal (D13, D14), amendment conflict guard (D19). Migrations `20261129100000` and `20261129101000` applied locally. 203/203 backend tests, 37/37 live API checks. See [STAFF-MOVEMENT-REVISION-2.md](STAFF-MOVEMENT-REVISION-2.md). Backend only; no browser acceptance.
+- [x] Approved D21–D26 (30 Nov 2026): supervisory eligibility, payroll-safe cross-SBU completion, SBU structure, HR Manager payroll readiness, independent SBU payroll, automatic payroll eligibility.
+- [x] Rev 3: receiving supervisor acceptance and decline, Awaiting Resumption, early-date authorization and late reasons, transactional completion (employee, user, assignment history, resumption evidence), D18/D19 checks, cross-SBU payroll guard and readiness, independent payroll generation, Employee Management payroll guard and history, event and recipient contracts, fixture script. Migrations `20261130100000` and `20261130101000` applied locally. See [STAFF-MOVEMENT-REVISION-3.md](STAFF-MOVEMENT-REVISION-3.md) and the [Codex handover](STAFF-MOVEMENT-CODEX-HANDOVER.md).
+- [x] Revision 3 closeout (30 Nov 2026): payroll generation, cross-SBU completion and Employee Management SBU changes serialize on the SBU rows (`lockPayrollCompanies`); verified in both operation orders on MySQL. Local test-role grants applied with `npm run seed:staff-movement:test-access` (approved); synthetic fixtures via `npm run seed:staff-movement:fixtures`.
+- [ ] Other environments: apply the seed grants (`REVIEW_STAFF_MOVEMENT`, `APPROVE_STAFF_MOVEMENT`, `SUPERVISE_EMPLOYEES`) and explicit HR scope grants through the configuration API after approval.
+- [x] Revision 4 frontend ownership — Codex. Implemented and live-verified 1 Dec 2026 with isolated Playwright/Edge against the real frontend, backend and `orbit360_dev`; A–G passed and desktop/mobile screenshots were inspected.
+- [x] Revisions 5 and 6 implemented and development-verified; product-owner acceptance recorded 4 Dec 2026. The developer retains all staging, commit and push ownership.
+- [ ] Confirm SBU legal-employer and statutory reporting requirements (PAYE remittance, pension employer codes, registration) before production cross-SBU payroll transfers (D23); not modelled.
+- [x] Revised frontend replaces the legacy form, paths and actions and is compatible with the revised API. `/staff-movement` passed supervisor, HR, receiver and negative-access live acceptance.
+- [ ] Staff Movement code complexity: refactor `staff-movement.requests.ts` (`applyCommand`, `access`), `completion.ts`, `intake.ts` and `events.ts` into smaller handlers; several functions exceed the lint complexity threshold.
+- [x] Rev 4: supervisor and HR views, fixed movement wizard, action dialogs, HR scope configuration, Authorization Center inline list, role navigation, isolated Playwright automation and live A–G verification. Full frontend lint was run but remains red on the unrelated repository baseline (123 errors, 22 warnings); focused changed-file lint, build, focused tests and mocked browser pass.
+- [x] Rev 5: notification events (resumption due, completion), approved recipient matrix and employee-final-only delivery. See [Revision 5](STAFF-MOVEMENT-REVISION-5.md).
+- [x] Rev 6 development: navigation, actor audit/timeline, action-specific confirmations, resumption validation, targeted regression and manual fixture preparation. See [Revision 6](STAFF-MOVEMENT-REVISION-6.md).
+- [x] Final product-owner acceptance completed 4 Dec 2026. Existing evidence was reviewed; this closeout does not claim every prior scenario was rerun. Preserve or remove the local manual fixture only through an explicitly authorized, exact-ownership cleanup.
+- [ ] Dispose of the two local legacy `EMPLOYEE_VOLUNTARY` drafts (ids 874 and 875) through the audited HR withdrawal when explicitly authorized (D14). They are read-only and still hold their employees' active slots.
+
+### Employee maintenance enhancement (separate from Staff Movement)
+
+- [ ] Payroll regeneration for rejected or cancelled batches: `payroll_batches` is unique per (`pay_period`, `company_id`), so a rejected or cancelled period cannot be regenerated for that SBU (pre-existing; found in the Revision 3 audit).
+- [ ] Replace full-record amendment snapshots with field-level amendments (changed fields plus prior values) so unrelated edits need not be blocked while a Staff Movement request is in progress. Revision 2 uses a conservative whole-record guard (D19).
+
+- [x] Navigation: Staff Movement removed from ordinary employee navigation and placed under HR resources › Workforce management (29 Nov 2026, frontend `docs/NAVIGATION-RESTRUCTURE.md`).
+- [x] Supervisor entry under Team management is enabled only when authoritative capabilities allow initiation; ordinary employees have no entry and direct-route access is denied.
+- [x] Legacy `EMPLOYEE_VOLUNTARY` initiation is frozen outside the revised flow; revised routes enforce server-side capability, participant and scope checks.
+- [x] Role-specific Outgoing, Incoming, Drafts/History, authorization, resumption and closed/completed views are contained inside the module without extra sidebar links.
+- [x] Revised specification was approved and Revisions 2–4 were implemented.
+
+## Navigation and information architecture
+
+**Status:** Partially implemented (implemented on `amelia/phase-2`; awaiting product review). **Owner:** Amelia. **Priority:** High. **Documentation:** frontend [`docs/NAVIGATION-RESTRUCTURE.md`](../../orbit360-FE/docs/NAVIGATION-RESTRUCTURE.md), `DESIGN.md` §10.
+
+- [x] Audit existing navigation, routes and visibility rules for employee, supervisor, HR Officer, HR Manager and admin.
+- [x] Restructure `Layout.jsx`: Dashboard first, section headings, Staff Movement relocated, HR Manager title detection fixed, nested-route active state.
+- [ ] Product review of the hierarchy and of the kept existing labels (Leave Management, My Payslips, Document Hub, Exit Management, Exit Review, Leave Approvals, Payrolls, Training Requests Review).
+- [ ] Decide whether Install App keeps its link: `/installapp` has no route (pre-existing).
+- [x] HR Managers manage onboarding (product decision, 29 Nov 2026). Every onboarding endpoint requires `MANAGE_ONBOARDING`, which only the HR Officer job role held, so HR Managers received 403 errors. `MANAGE_ONBOARDING` was added to the Chief Human Resource Manager job role in local `orbit360_dev` (`INSERT IGNORE`, 31 → 32 rows) and in both seed scripts for fresh databases. Other environments need the same row added. The sidebar shows Onboarding only with this permission; without it the page shows "Access denied" (admins still lack it).
+- [ ] Add KPI Management, Performance, Appraisals and Disciplinary Action entries only when their modules ship.
+
+## Disciplinary action
+
+**Status:** Substantial implementation reported on Gbenga's local reconciled work; not pushed, independently verified, integrated or accepted. **Owner:** Gbenga. **Priority:** Medium. **Dependencies:** published checkpoint, approved policy, confidentiality and access-control design. **Documentation:** [workflow map](NOTIFICATION-WORKFLOW-MAP.md) (historical inventory only).
+
+The historical inventory found no dedicated feature in Amelia's inspected branch. That finding predates Gbenga's reported local implementation and must not be read as “no implementation.” Outstanding: confirm local commit state, publish verified checkpoints to `gbenga/phase-2`, synchronize with the future `famous-orbit360` foundation, adopt shared organizational authorization, complete feature work, run feature/integrated regression and obtain product acceptance.
+
+- [ ] Specify case creation, investigation, review, verdicts and case history.
+- [ ] Define retention, audit, access and notification requirements; implement and verify after approval.
+
+**Product decisions:** sensitive-case visibility, participant roles, process, appeals and retention.
+
+## User management
+
+**Status:** Under development; integrated code is partial and not accepted. **Owner:** assigned User Management developer. **Priority:** High. **Dependencies:** shared organizational-assignment administration contract, authorization/security review and approved account-lifecycle policy. **Documentation:** `src/features/users/user.router.ts`, frontend `src/pages/user-management/*`.
+
+Implemented: admin-gated backend list/create/update/get routes and frontend listing/create/update controls for access level, job role and status. Job-role permissions are represented in the interface. Existing status controls are not proof that every suspension requirement works end to end; no user-delete route appears in the inspected router.
+
+- [ ] Verify listing, role/job-role changes, permission enforcement, account suspension and self-protection end to end.
+- [ ] Define deletion/deactivation and permission administration; implement only approved missing capabilities.
+- [ ] Adopt the neutral shared HR organizational-assignment administration API; do not introduce a separate assignment store.
+
+**Product decisions:** deletion vs retention/deactivation, role assignment authority, permission editing and recovery.
+
+## Existing workflow improvements
+
+**Status:** Partially implemented. **Priority:** High. **Dependencies:** workflow owners and regression tests. **Documentation:** [workflow map](NOTIFICATION-WORKFLOW-MAP.md), `src/features/training/training-request.service.ts`.
+
+Training HR review now requires `PENDING_HR_REVIEW`, enforcing the approved supervisor-first policy. Training deletion checks initial `PENDING_SUPERVISOR_APPROVAL` rather than unreachable `PENDING`. Focused tests cover these gates. Loan approver rejection can return to `PENDING_REVIEW` and must not become a final employee rejection. The workflow map documents document-deletion decision/side-effect separation.
+
+- [x] Enforce the approved supervisor-first training review policy in the service and HR review form; focused tests passed.
+- [ ] Review other approval transitions, assignment, permissions and notification timing against actual code; assess document-deletion consistency separately.
+- [ ] Verify training deletion and other current workflows with focused regression tests.
+
+**Product decisions:** HR bypass and any exceptions; intended approval, cancellation and reviewer assignment policies wherever unspecified.
+
+## Technical debt and QA
+
+**Status:** Requires verification. **Priority:** High. **Dependencies:** test environments and scope-specific owners. **Documentation:** frontend `package.json`, `DESIGN.md`, [workflow map](NOTIFICATION-WORKFLOW-MAP.md).
+
+Known prior results: frontend focused lint reported existing unused imports/variables, hook warnings and an undefined `error` reference in Document Management; production build reported stale Browserslist data and large chunks. These were not re-run for this documentation task. Frontend has a notification presentation test file but no `test` script in `package.json`; this does not establish broader test coverage.
+
+- [ ] Reproduce and triage existing lint issues and the Document Management error reference; distinguish existing from new failures.
+- [ ] Establish automated frontend test commands and meaningful component/workflow coverage; preserve notification tests.
+- [ ] Run responsive, keyboard, accessibility and interaction regression checks across roles and workflows.
+- [ ] Assess build warnings, dependencies and bundle size without changing them as part of unrelated work.
+- [ ] Verify backend test/type-check and integration coverage in a suitable environment; record results and blockers.
+
+**Product decisions:** prioritize any scope-changing security, reliability or workflow fixes separately.
+
+## Design system compliance
+
+**Status:** Completed for product designer's visual sign-off on Steps 1–4; **Requires verification** for automated and comprehensive browser testing. **Owner:** Amelia. **Priority:** Ongoing. **Dependencies:** frontend `DESIGN.md` and shared components. **Documentation:** frontend `DESIGN.md`, `AGENTS.md`.
+
+Implemented: tokens, shared patterns and documented designer sign-off. Sign-off is not evidence that every interaction has been automated or browser-tested.
+
+- [ ] Follow `DESIGN.md` for every future frontend feature; reuse tokens, components and formatting.
+- [ ] Create a Markdown implementation plan only for genuinely new or unresolved feature/UX scope; reuse approved specifications and include design-system compliance in verification.
+- [ ] Document reusable pattern additions centrally and verify responsive and role-specific behavior.
+
+**Product decisions:** approve new patterns or departures where requirements are unclear.
+
+## Proposed sequence
+
+1. Gbenga: remediate the Performance route authentication and record-authorization exposure before release. Leave authorization remediation is complete.
+2. Verify required migrations, role grants, HR scopes and onboarding permission deployment in each non-local environment.
+3. Amelia: complete product-owner acceptance of the development-verified HR Analytics Dashboard; deploy its migration, role grants and explicit assignments separately in each environment.
+4. Resolve Staff Movement production data, legal/statutory and confidential-document prerequisites without reopening the accepted workflow.
+5. Other developers: continue Recruitment and User Management completion as their policy decisions are resolved.
+6. Gbenga: continue KPI, Performance/Appraisal and Disciplinary Action only after their specifications and security dependencies are approved.
+
+**Dependency on Gbenga's implementation:** Performance security is a release dependency for Performance/Appraisal exposure and related notification expansion. KPI and Appraisal also depend on the approved Performance model. Amelia's stabilization work must report these dependencies and must not modify Gbenga's Performance, KPI, Appraisal or Disciplinary Action implementations on `amelia/phase-2`.
+
+### Staff Movement production readiness
+
+- HR and Finance must supply and validate the official branches, office locations, grades, approved positions and department mappings, cost centres, legal entities and subsidiaries, reporting hierarchy and approved headcount allocations. The local Test records are solely for development.
+- Obtain business approval for the scoped reviewer appointments and workflow matrix, then publish and test by category. Record product-owner portal acceptance separately.
+- Keep confidential attachments and protected movement letters disabled until storage, retrieval and issuance enforce request-level access. Public HR document references cannot provide that protection.

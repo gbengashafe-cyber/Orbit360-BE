@@ -119,6 +119,13 @@ export class StaffMovementService {
     }
     return { companyId: this.companyId };
   }
+  private requireGlobalManager() {
+    const isUserAdministrator =
+      String(this.actor.user.profileType) === 'ADMIN' && String(this.actor.user.permissionSet) === 'USER_ADMIN';
+    if (!isUserAdministrator) {
+      throw ApiError.forbidden('Global configuration requires a platform administrator');
+    }
+  }
   async list(resource: string) {
     return configurationModels[resource].findAll({
       where: await this.filter(resource),
@@ -426,7 +433,7 @@ export class StaffMovementService {
     if (!dept || !employee || !['ACTIVE', 'ON_LEAVE'].includes(employee.status) || employee.departmentId !== input.departmentId) {
       throw ApiError.badRequest('Eligible employee in department required');
     }
-    const users = await User.findAll({ where: { email: employee.email }, limit: 2, ...this.options });
+    const users = await User.findAll({ where: { employeeId: employee.id }, limit: 2, ...this.options });
     const account = users.length === 1 && (await identity(users[0].id, transaction, permissionFor('CURRENT_HOD')));
     if (!account || account.employee.companyId !== this.companyId || users[0].id === this.actor.user.id) {
       throw ApiError.forbidden('Independent eligible HOD required');
@@ -523,7 +530,10 @@ export class StaffMovementService {
   /** D20 grants. Managers see grants for their own SBU; platform administrators also see other SBUs and group-wide grants. */
   async listHrScopes() {
     return MovementHrScope.findAll({
-      where: {},
+      where:
+        String(this.actor.user.profileType) === 'ADMIN' && String(this.actor.user.permissionSet) === 'USER_ADMIN'
+          ? {}
+          : { companyId: this.companyId },
       order: [['id', 'ASC']],
       transaction: this.transaction,
     });
@@ -543,6 +553,9 @@ export class StaffMovementService {
     checkDates(input.startsOn, input.endsOn);
     if (input.userId === this.actor.user.id) {
       throw ApiError.forbidden('You cannot grant Staff Movement scope to yourself');
+    }
+    if (input.companyId == null || input.companyId !== this.companyId) {
+      this.requireGlobalManager();
     }
     if (input.companyId != null && !(await Company.findByPk(input.companyId, this.options))) {
       throw ApiError.badRequest('SBU not found');
@@ -576,6 +589,9 @@ export class StaffMovementService {
     const grant = await MovementHrScope.findByPk(id, this.options);
     if (!grant) {
       throw ApiError.notFound('HR scope grant not found');
+    }
+    if (grant.get('companyId') == null || grant.get('companyId') !== this.companyId) {
+      this.requireGlobalManager();
     }
     if (!grant.get('active')) {
       throw ApiError.badRequest('HR scope grant already revoked');

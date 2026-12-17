@@ -24,12 +24,11 @@ export const overlap = (start: string, end?: string | null) => ({
 export async function identity(userId: number, transaction: Transaction, permission?: string) {
   const options = { transaction, lock: transaction.LOCK.SHARE };
   const user = await User.findByPk(userId, options);
-  if (user?.status !== 'ACTIVE') {
+  if (String(user?.status) !== 'ACTIVE' || !user?.employeeId) {
     return null;
   }
-  const mapped = await Employee.findAll({ where: { email: user.email }, limit: 2, ...options });
-  const employee = mapped[0];
-  if (mapped.length !== 1 || !['ACTIVE', 'ON_LEAVE'].includes(employee.status) || !employee.companyId) {
+  const employee = await Employee.findByPk(user.employeeId, options);
+  if (!employee || !['ACTIVE', 'ON_LEAVE'].includes(employee.status) || !employee.companyId) {
     return null;
   }
   if (permission && !(await JobRolePermissions.findOne({ where: { jobRoleId: employee.jobRoleId, permission }, ...options }))) {
@@ -64,7 +63,7 @@ export async function principalFor(
     if (employee?.departmentId !== department.id) {
       return null;
     }
-    const users = await User.findAll({ where: { email: employee.email }, limit: 2, ...options });
+    const users = await User.findAll({ where: { employeeId: employee.id }, limit: 2, ...options });
     if (users.length !== 1) {
       return null;
     }

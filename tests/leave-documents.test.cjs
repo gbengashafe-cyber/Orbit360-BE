@@ -19,7 +19,7 @@ test('leave documents are stored privately, identified safely, and removed after
     assert.equal(document.name, 'medical.txt');
     const stored = await service.find({ id: document.id, documents: result.supporting });
     assert.equal(await fs.readFile(stored.filePath, 'utf8'), 'private');
-    assert.equal((await fs.stat(stored.filePath)).mode & 0o777, 0o600);
+    if (process.platform !== 'win32') assert.equal((await fs.stat(stored.filePath)).mode & 0o777, 0o600);
     assert.deepEqual(service.parse('[{"name":"old metadata.txt"}]'), []);
     assert.deepEqual(service.parse('[{"id":"../private","name":"x"}]'), []);
     await assert.rejects(service.find({ id: '../private', documents: result.supporting }), { code: 404 });

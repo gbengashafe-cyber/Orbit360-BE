@@ -1,6 +1,5 @@
-import { Attributes } from 'sequelize';
+import { Attributes, WhereOptions } from 'sequelize';
 import { ApiError } from '../../utils/api-error';
-import { logger } from '../../utils/logger';
 import { Employee } from '../employee/employee.model';
 import { DEFAULT_EMPLOYEE_INCLUDE_FIELDS, EmployeeRepository } from '../employee/employee.repository';
 import { NotificationService } from '../notifications/notification.service';
@@ -22,12 +21,20 @@ export class TrainingRequestService {
     return request;
   }
 
-  static async getRequests({ rows, page }) {
+  static async getRequests({ rows, page, employeeWhere = {} }) {
     const requests = await TrainingRequest.findAll({
       order: [['createdAt', 'DESC']],
       limit: rows,
       offset: (page - 1) * rows,
-      include: [{ model: Employee, as: 'employee', attributes: DEFAULT_EMPLOYEE_INCLUDE_FIELDS }],
+      include: [
+        {
+          model: Employee,
+          as: 'employee',
+          attributes: DEFAULT_EMPLOYEE_INCLUDE_FIELDS,
+          required: true,
+          where: employeeWhere as WhereOptions,
+        },
+      ],
     });
 
     return requests;
@@ -102,7 +109,6 @@ export class TrainingRequestService {
       });
 
       await NotificationService.notify('TRAINING_REJECTED', this.notificationPayload(request, supervisorId));
-      void this.sendRejectionNotifications(request, 'supervisor_rejected', supervisorNote);
     }
 
     return request;
@@ -140,7 +146,6 @@ export class TrainingRequestService {
       });
 
       await NotificationService.notify('TRAINING_REJECTED', this.notificationPayload(request, hrOfficerId));
-      void this.sendRejectionNotifications(request, 'hr_rejected', rejectionReason);
     }
 
     return request;
@@ -172,7 +177,6 @@ export class TrainingRequestService {
       });
 
       await NotificationService.notify('TRAINING_APPROVED', this.notificationPayload(request, hrManagerId));
-      await this.sendFinalApprovalNotification(request);
     } else {
       if (!rejectionReason || rejectionReason.trim() === '') {
         throw ApiError.badRequest('Rejection reason is required');
@@ -185,7 +189,6 @@ export class TrainingRequestService {
       });
 
       await NotificationService.notify('TRAINING_REJECTED', this.notificationPayload(request, hrManagerId));
-      void this.sendFinalRejectionNotification(request, rejectionReason);
     }
 
     return request;
@@ -223,31 +226,4 @@ export class TrainingRequestService {
     submittedAt: request.createdAt,
     ...(actorUserId ? { actorUserId } : {}),
   });
-
-  private static async sendRejectionNotifications(request: TrainingRequest, stage: string, reason: string) {
-    try {
-      // TODO: Implement email service calls
-      logger.info(`[sendRejectionNotifications] Rejection notifications queued for request ${request.id} at stage ${stage}`);
-    } catch (error) {
-      logger.error(`Error sending rejection notifications: ${error}`);
-    }
-  }
-
-  private static async sendFinalApprovalNotification(request: TrainingRequest) {
-    try {
-      // TODO: Send email to requester and team members
-      logger.info(`[sendFinalApprovalNotification] Final approval notification queued for request ${request.id}`);
-    } catch (error) {
-      logger.error(`Error sending final approval notification: ${error}`);
-    }
-  }
-
-  private static async sendFinalRejectionNotification(request: TrainingRequest, reason: string) {
-    try {
-      // TODO: Send email to requester
-      logger.info(`[sendFinalRejectionNotification] Final rejection notification queued for request ${request.id}`);
-    } catch (error) {
-      logger.error(`Error sending final rejection notification: ${error}`);
-    }
-  }
 }

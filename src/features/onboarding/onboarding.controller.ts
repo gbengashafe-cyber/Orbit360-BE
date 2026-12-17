@@ -5,11 +5,48 @@ import { logger } from '../../utils/logger';
 import { Employee } from '../employee/employee.model';
 import { NotificationService } from '../notifications/notification.service';
 import { Onboarding } from './onboarding.model';
+import { assertEmployeeInHrScope, hrEmployeeWhere } from '../../dashboard/hr-dashboard/hr-workflow-scope';
+
+const canManage = (req: Request) =>
+  (req.user?.permissions ?? []).some((permission) => permission.toUpperCase() === 'MANAGE_ONBOARDING');
+
+const buildUpdateData = (status: string, documentUrl: string | undefined, notes: string | undefined, reviewerId: number) => {
+  const updateData: any = { status, notes };
+  if (documentUrl) {
+    updateData.documentUrl = documentUrl;
+  }
+  if (status === 'submitted') {
+    updateData.submittedAt = new Date();
+  }
+  if (status === 'approved' || status === 'rejected') {
+    updateData.reviewedBy = reviewerId;
+    updateData.reviewedAt = new Date();
+  }
+  return updateData;
+};
+
+const notifyStatusChange = async (
+  status: string,
+  payload: { recordId: number; employeeId: number; occurrence: number },
+  userId: number,
+) => {
+  if (status === 'submitted') {
+    await NotificationService.notify('ONBOARDING_REVIEW', { ...payload, userId });
+  }
+  if (status === 'approved') {
+    await NotificationService.notify('ONBOARDING_APPROVED', payload);
+  }
+  if (status === 'rejected') {
+    await NotificationService.notify('ONBOARDING_REJECTED', payload);
+  }
+};
 
 export class OnboardingController {
   static async create(req: Request, res: Response, next: NextFunction) {
     try {
       const { employeeId, documentType, documentName, documentUrl, notes } = req.body;
+
+      await assertEmployeeInHrScope(req.user!.id, Number(employeeId));
 
       const onboarding = await Onboarding.create({
         employeeId,
@@ -46,7 +83,15 @@ export class OnboardingController {
       const { count, rows: onboardings } = await Onboarding.findAndCountAll({
         limit: rows,
         offset,
-        include: [{ model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName', 'email'] }],
+        include: [
+          {
+            model: Employee,
+            as: 'employee',
+            attributes: ['id', 'firstName', 'lastName', 'email'],
+            required: true,
+            where: await hrEmployeeWhere(req.user!.id),
+          },
+        ],
         order: [['createdAt', 'DESC']],
       });
 
@@ -71,8 +116,12 @@ export class OnboardingController {
   static async getByEmployee(req: Request, res: Response, next: NextFunction) {
     try {
       const { employeeId } = req.params;
-      if (!req.user?.permissions?.includes('MANAGE_ONBOARDING') && String(req.user?.employeeRecord?.id) !== employeeId) {
-        throw ApiError.forbidden('You do not have permission to access this onboarding record');
+      const isOwner = req.user?.employeeRecord?.id === Number(employeeId);
+      if (!isOwner) {
+        if (!canManage(req)) {
+          throw ApiError.notFound('Onboarding not found');
+        }
+        await assertEmployeeInHrScope(req.user!.id, Number(employeeId));
       }
       const { page, rows } = req.pagination;
       const offset = (page - 1) * rows;
@@ -116,6 +165,14 @@ export class OnboardingController {
         throw ApiError.forbidden('You do not have permission to access this onboarding record');
       }
 
+      const isOwner = req.user?.employeeRecord?.id === onboarding.employeeId;
+      if (!isOwner) {
+        if (!canManage(req)) {
+          throw ApiError.notFound('Onboarding not found');
+        }
+        await assertEmployeeInHrScope(req.user!.id, onboarding.employeeId);
+      }
+
       res.json(apiResponse({ data: onboarding, message: '' }));
     } catch (error) {
       logger.error(`Error fetching onboarding: ${error}`);
@@ -132,19 +189,9 @@ export class OnboardingController {
       if (!onboarding) {
         throw ApiError.notFound('Document not found');
       }
+      await assertEmployeeInHrScope(req.user!.id, onboarding.employeeId);
 
-      const updateData: any = { status, notes };
-
-      if (documentUrl) {
-        updateData.documentUrl = documentUrl;
-      }
-      if (status === 'submitted') {
-        updateData.submittedAt = new Date();
-      }
-      if (status === 'approved' || status === 'rejected') {
-        updateData.reviewedBy = req.user?.id;
-        updateData.reviewedAt = new Date();
-      }
+      const updateData = buildUpdateData(status, documentUrl, notes, req.user!.id);
 
       if (status && status !== onboarding.status) {
         const occurrence = onboarding.decisionVersion + 1;
@@ -158,15 +205,7 @@ export class OnboardingController {
           throw ApiError.conflict('Document review already changed.');
         }
         const payload = { recordId: onboarding.id, employeeId: onboarding.employeeId, occurrence };
-        if (status === 'submitted') {
-          await NotificationService.notify('ONBOARDING_REVIEW', { ...payload, userId: req.user?.id });
-        }
-        if (status === 'approved') {
-          await NotificationService.notify('ONBOARDING_APPROVED', payload);
-        }
-        if (status === 'rejected') {
-          await NotificationService.notify('ONBOARDING_REJECTED', payload);
-        }
+        await notifyStatusChange(status, payload, req.user!.id);
       } else {
         // Editing notes or the file must not overwrite a concurrent decision.
         delete updateData.status;
@@ -192,6 +231,7 @@ export class OnboardingController {
       if (!onboarding) {
         throw ApiError.notFound('Document not found');
       }
+      await assertEmployeeInHrScope(req.user!.id, onboarding.employeeId);
 
       // Change status to pending instead of deleting
       await onboarding.update({

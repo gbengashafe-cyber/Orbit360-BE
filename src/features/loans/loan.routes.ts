@@ -9,7 +9,7 @@ const router = Router();
 router.use([validateAuthToken]);
 
 router.get('/', hasRequiredPermission('LIST_LOANS'), LoanController.get);
-router.get('/dashboard', LoanController.getDashboard);
+router.get('/dashboard', hasRequiredPermission('LIST_LOANS'), LoanController.getDashboard);
 router.get('/:id', hasRequiredPermission('LIST_LOANS'), LoanController.getById);
 router.put('/:id', hasRequiredPermission('MANAGE_LOANS'), validateLoan, LoanController.update);
 router.post('/:loanId/events', hasRequiredPermission('MANAGE_LOANS'), LoanController.requestEvent);

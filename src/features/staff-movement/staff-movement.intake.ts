@@ -84,7 +84,7 @@ export async function supervisoryEligibility(employee: Employee, transaction: Tr
     return { eligible: false, reason: 'not active' } as const;
   }
   const users = await User.findAll({
-    where: { email: employee.email, status: 'ACTIVE' },
+    where: { employeeId: employee.id, status: 'ACTIVE' },
     attributes: ['id'],
     limit: 2,
     transaction,

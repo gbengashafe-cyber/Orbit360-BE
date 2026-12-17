@@ -3,6 +3,7 @@ import { userAdminModules } from '../features/users/user-change-request.service'
 import { BaseRepositoryParams } from '../types/repository-params.type';
 import { ApiError } from '../utils/api-error';
 import { AuthorizationRepository } from './pending-authorization.repository';
+import { hrEmployeeWhere, optionalHrEmployeeWhere } from '../dashboard/hr-dashboard/hr-workflow-scope';
 
 export interface PendingModuleItemsProps {
   moduleName: string;
@@ -28,9 +29,17 @@ export class AuthorizationService {
     employeeId?: number;
   }) => {
     const canApproveLoans = permissions.includes('APPROVE_LOANS');
+    const loanEmployeeWhere = canApproveLoans && userId ? await optionalHrEmployeeWhere(userId) : null;
     const canApproveEmployees = permissions.includes('APPROVE_EMPLOYEES') && permissions.includes('MANAGE_EMPLOYEES');
     const [loans, leaves, employees] = await Promise.all([
-      canApproveLoans ? AuthorizationRepository.getPendingLoans(rows, userId, employeeId) : [],
+      canApproveLoans && userId && loanEmployeeWhere
+        ? AuthorizationRepository.getPendingLoans({
+            limit: rows,
+            userId,
+            userEmployeeId: employeeId,
+            employeeWhere: loanEmployeeWhere,
+          })
+        : [],
       employeeId ? AuthorizationRepository.getPendingLeaves({ limit: rows, supervisorId: employeeId }) : [],
       canApproveEmployees ? AuthorizationRepository.getPendingEmployees(rows) : [],
     ]);
@@ -74,12 +83,17 @@ export class AuthorizationService {
     userEmployeeId: number,
     isUserAdmin = false,
   ) => {
-    const authorizedModules = userPermissions
+    let authorizedModules = userPermissions
       .filter((perm) => perm.startsWith('APPROVE_'))
       .map((perm) => perm.replace('APPROVE_', ''))
       .filter((module) => !userAdminModules.includes(module));
     if (isUserAdmin) {
       authorizedModules.push(...userAdminModules);
+    }
+
+    const loanEmployeeWhere = authorizedModules.includes('LOANS') ? await optionalHrEmployeeWhere(userId) : null;
+    if (authorizedModules.includes('LOANS') && !loanEmployeeWhere) {
+      authorizedModules = authorizedModules.filter((module) => module !== 'LOANS');
     }
 
     // If the user is a supervisor, add leaves module
@@ -105,7 +119,13 @@ export class AuthorizationService {
       includeHrApprovals: userPermissions.includes('APPROVE_TRAINING_REQUESTS'),
     };
 
-    const results = await AuthorizationRepository.getCountsByModules(authorizedModules, userId, userEmployeeId, trainingScope);
+    const results = await AuthorizationRepository.getCountsByModules(
+      authorizedModules,
+      userId,
+      userEmployeeId,
+      trainingScope,
+      loanEmployeeWhere ? { employeeWhere: loanEmployeeWhere, userId, userEmployeeId } : undefined,
+    );
 
     const breakdown: Record<string, number> = {};
     let total = 0;
@@ -176,6 +196,7 @@ export class AuthorizationService {
       throw ApiError.forbidden(`You do not have permission to approve ${moduleName}.`);
     }
 
+    const employeeWhere = moduleName === 'LOANS' ? await hrEmployeeWhere(userId) : undefined;
     const result = await AuthorizationRepository.getPendingByModule({
       moduleName,
       page,
@@ -183,6 +204,7 @@ export class AuthorizationService {
       userEmployeeId,
       userId,
       trainingScope,
+      employeeWhere,
     });
 
     if (!result) {

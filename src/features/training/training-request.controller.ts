@@ -4,6 +4,7 @@ import { apiResponse } from '../../utils/api-response';
 import { ApprovalUtil } from '../../utils/approval.util';
 import { Employee } from '../employee/employee.model';
 import { TrainingRequestService } from './training-request.service';
+import { assertEmployeeInHrScope, hrEmployeeWhere } from '../../dashboard/hr-dashboard/hr-workflow-scope';
 
 export class TrainingRequestController {
   static async submitRequest(req: Request, res: Response) {
@@ -26,7 +27,11 @@ export class TrainingRequestController {
   static async getRequests(req: Request, res: Response) {
     const { page, rows } = req.pagination;
 
-    const requests = await TrainingRequestService.getRequests({ page, rows });
+    const requests = await TrainingRequestService.getRequests({
+      page,
+      rows,
+      employeeWhere: await hrEmployeeWhere(req.user!.id),
+    });
 
     return res.json(
       apiResponse({
@@ -50,6 +55,9 @@ export class TrainingRequestController {
       permissions.includes('APPROVE_TRAINING_REQUESTS');
     if (!canRead) {
       throw ApiError.notFound('Training request not found');
+    }
+    if (permissions.includes('MANAGE_TRAINING_REQUESTS') || permissions.includes('APPROVE_TRAINING_REQUESTS')) {
+      await assertEmployeeInHrScope(req.user!.id, request.employeeId);
     }
 
     return res.json(
@@ -121,6 +129,9 @@ export class TrainingRequestController {
       throw new Error('HR Officer ID is required');
     }
 
+    const pending = await TrainingRequestService.getRequestById(id);
+    await assertEmployeeInHrScope(hrOfficerId, pending.employeeId);
+
     const request = await TrainingRequestService.hrReview(id, hrOfficerId, reviewerDecision, hrReviewerNote ?? undefined);
 
     return res.json(
@@ -146,6 +157,9 @@ export class TrainingRequestController {
     if (!hrManagerId) {
       throw new Error('HR Manager ID is required');
     }
+
+    const pending = await TrainingRequestService.getRequestById(id);
+    await assertEmployeeInHrScope(hrManagerId, pending.employeeId);
 
     const request = await TrainingRequestService.finalApproval(
       id,

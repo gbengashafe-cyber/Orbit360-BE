@@ -1,6 +1,7 @@
 import { AuditLog } from '../../audit-log/audit-log.model';
 import Decimal from 'decimal.js';
 import { db } from '../../db';
+import { WhereOptions } from 'sequelize';
 import { ApiError } from '../../utils/api-error';
 import { NotificationService } from '../notifications/notification.service';
 import { ApprovalUtil } from '../../utils/approval.util';
@@ -376,7 +377,7 @@ export class LoanService {
     });
   };
 
-  static readonly getLoans = async ({ page, rows, status, employeeId }) => {
+  static readonly getLoans = async ({ page, rows, status, employeeId, employeeWhere = {} }) => {
     const filters: any = {};
 
     if (status) {
@@ -386,6 +387,6 @@ export class LoanService {
       filters.employeeId = employeeId;
     }
 
-    return await LoanRepository.read({ page, rows, filters });
+    return await LoanRepository.read({ page, rows, filters, employeeWhere: employeeWhere as WhereOptions });
   };
 }

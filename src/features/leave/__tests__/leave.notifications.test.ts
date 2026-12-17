@@ -10,6 +10,8 @@ import { LeaveController } from '../leave.controller';
 import { LeaveBalanceService } from '../leave-balance.service';
 
 const SUBMITTED_AT = new Date('2026-12-02T10:00:00.000Z');
+const FUTURE_START = '2026-12-10';
+const FUTURE_END = '2026-12-12';
 const TX = { id: 'leave-test-transaction' } as any;
 const afterCommitCalls: { transaction: unknown; eventType: string; payload: unknown }[] = [];
 
@@ -31,8 +33,8 @@ const leaveRecord = (overrides: Record<string, unknown> = {}) =>
     id: 501,
     employeeId: 21,
     status: 'PENDING_APPROVAL',
-    startDate: new Date('2026-12-10T00:00:00.000Z'),
-    endDate: new Date('2026-12-12T00:00:00.000Z'),
+    startDate: new Date(`${FUTURE_START}T00:00:00.000Z`),
+    endDate: new Date(`${FUTURE_END}T00:00:00.000Z`),
     createdAt: SUBMITTED_AT,
     covering_employee_id: 33,
     ...overrides,
@@ -72,8 +74,8 @@ describe('leave notification integration', () => {
 
     const req = {
       body: {
-        startDate: '2026-12-10',
-        endDate: '2026-12-12',
+        startDate: FUTURE_START,
+        endDate: FUTURE_END,
         type: 'annual',
         covering_employee_id: 33,
       },
@@ -136,8 +138,8 @@ describe('leave notification integration', () => {
             leaveId: 501,
             relieverEmployeeId: 33,
             onLeaveEmployeeName: 'Ada Obi',
-            startDate: new Date('2026-12-10T00:00:00.000Z'),
-            endDate: new Date('2026-12-12T00:00:00.000Z'),
+            startDate: leave.startDate,
+            endDate: leave.endDate,
             actorUserId: 91,
           },
         },
