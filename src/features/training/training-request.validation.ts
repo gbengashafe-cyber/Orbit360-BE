@@ -1,16 +1,16 @@
 import z from 'zod';
-import { DeliveryMethod, RequestScope, TRAINING_TYPES, TrainingPriority } from './training-request.model';
+import { DELIVERY_METHOD, REQUEST_SCOPE, TRAINING_PRIORITY, TRAINING_TYPES } from './training-request.model';
 
-export const TrainingRequestSchema = z
+export const trainingRequestSchema = z
   .object({
     trainingType: z.enum(TRAINING_TYPES, `Unknown training type. Allowed training types are ${TRAINING_TYPES.join(', ')}.`),
-    priority: z.enum(TrainingPriority, `Unknown training priority. Allowed priorities are ${TrainingPriority.join(',')} `),
-    requestScope: z.enum(RequestScope, `Allowed request scopes are ${RequestScope.join(', ')}`),
+    priority: z.enum(TRAINING_PRIORITY, `Unknown training priority. Allowed priorities are ${TRAINING_PRIORITY.join(',')} `),
+    requestScope: z.enum(REQUEST_SCOPE, `Allowed request scopes are ${REQUEST_SCOPE.join(', ')}`),
     trainingTitle: z.string('Invalid training title').min(1, 'Training title is required'),
     trainingDescription: z.string('Invalid training description').min(1, 'Training description is required'),
     businessJustification: z.string('Invalid business justification'),
     skillsToGain: z.string('The skill to gain is required'),
-    deliveryMethod: z.enum(DeliveryMethod, `Unknown training priority. Allowed priorities are ${DeliveryMethod.join(',')} `),
+    deliveryMethod: z.enum(DELIVERY_METHOD, `Unknown training priority. Allowed priorities are ${DELIVERY_METHOD.join(',')} `),
     preferredTimeframe: z.string('Preferred timeframe is required'),
     estimatedDuration: z.string('Invalid estimated time'),
     estimatedCost: z.coerce.number('Invalid estimated cost').positive('Invalid estimated cost'),

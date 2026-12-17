@@ -3,7 +3,7 @@ import { db } from '../../db';
 import { Employee } from '../employee/employee.model';
 import { User } from '../users/user.model';
 
-export const TrainingRequestStatus = [
+export const TRAINING_REQUEST_STATUS = [
   'PENDING_SUPERVISOR_APPROVAL',
   'SUPERVISOR_REJECTED',
   'PENDING_HR_REVIEW',
@@ -11,13 +11,13 @@ export const TrainingRequestStatus = [
   'PENDING_HR_APPROVAL',
   'APPROVED',
   'REJECTED',
-];
+] as const;
 
-export const DeliveryMethod = ['ONLINE', 'IN_PERSON', 'HYBRID'];
+export const DELIVERY_METHOD = ['ONLINE', 'IN_PERSON', 'HYBRID'] as const;
 
-export const TrainingPriority = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
+export const TRAINING_PRIORITY = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
 
-export const RequestScope = ['SELF', 'TEAM'] as const;
+export const REQUEST_SCOPE = ['SELF', 'TEAM'] as const;
 
 export const TRAINING_TYPES = [
   'TECHNICAL SKILLS',
@@ -35,18 +35,18 @@ export class TrainingRequest extends Model<InferAttributes<TrainingRequest>, Inf
   declare trainingType: (typeof TRAINING_TYPES)[number];
   declare trainingTitle: string;
   declare trainingDescription: string;
-  declare priority: (typeof TrainingPriority)[number];
+  declare priority: (typeof TRAINING_PRIORITY)[number];
   declare businessJustification: string;
   declare skillsToGain: string;
-  declare deliveryMethod: (typeof DeliveryMethod)[number];
+  declare deliveryMethod: (typeof DELIVERY_METHOD)[number];
   declare preferredTimeframe: string;
   declare estimatedDuration: string;
   declare estimatedCost: number;
   declare trainingProvider: string;
-  declare requestScope: (typeof RequestScope)[number];
+  declare requestScope: (typeof REQUEST_SCOPE)[number];
   declare numberOfTeamMembers: CreationOptional<number>;
   declare teamMemberIds: CreationOptional<number[]>;
-  declare status: CreationOptional<(typeof TrainingRequestStatus)[number]>;
+  declare status: CreationOptional<(typeof TRAINING_REQUEST_STATUS)[number]>;
   declare supervisorApprovedAt: CreationOptional<Date>;
   declare supervisorApprovedBy: CreationOptional<ForeignKey<User['id']>>;
   declare supervisorNote: CreationOptional<string>;
@@ -85,7 +85,7 @@ TrainingRequest.init(
       allowNull: false,
     },
     priority: {
-      type: DataTypes.ENUM(...TrainingPriority),
+      type: DataTypes.ENUM(...TRAINING_PRIORITY),
     },
     businessJustification: {
       type: DataTypes.TEXT,
@@ -96,7 +96,7 @@ TrainingRequest.init(
       allowNull: false,
     },
     deliveryMethod: {
-      type: DataTypes.ENUM(...Object.values(DeliveryMethod)),
+      type: DataTypes.ENUM(...Object.values(DELIVERY_METHOD)),
       allowNull: false,
     },
     preferredTimeframe: {
@@ -116,7 +116,7 @@ TrainingRequest.init(
       allowNull: false,
     },
     requestScope: {
-      type: DataTypes.ENUM(...RequestScope),
+      type: DataTypes.ENUM(...REQUEST_SCOPE),
       defaultValue: 'SELF',
     },
     numberOfTeamMembers: {
@@ -128,7 +128,7 @@ TrainingRequest.init(
       allowNull: true,
     },
     status: {
-      type: DataTypes.ENUM(...TrainingRequestStatus),
+      type: DataTypes.ENUM(...TRAINING_REQUEST_STATUS),
       defaultValue: 'PENDING_SUPERVISOR_APPROVAL',
     },
     supervisorApprovedAt: {

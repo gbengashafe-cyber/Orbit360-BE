@@ -1,4 +1,4 @@
-export const HttpStatus = {
+export const httpStatus = {
   MaskedError: 200,
   BadRequest: 400,
   NotFound: 404,
@@ -28,41 +28,41 @@ class ApiError extends Error {
   }
 
   static maskedError(message: string): ApiError {
-    return new ApiError(HttpStatus.MaskedError, message);
+    return new ApiError(httpStatus.MaskedError, message);
   }
 
   static badRequest(message: string): ApiError {
-    return new ApiError(HttpStatus.BadRequest, message);
+    return new ApiError(httpStatus.BadRequest, message);
   }
 
   static notFound(message: string): ApiError {
-    return new ApiError(HttpStatus.NotFound, message);
+    return new ApiError(httpStatus.NotFound, message);
   }
 
   static unauthenticated(message: string): ApiError {
-    return new ApiError(HttpStatus.Unauthenticated, message);
+    return new ApiError(httpStatus.Unauthenticated, message);
   }
 
   static forbidden(message: string): ApiError {
-    return new ApiError(HttpStatus.Forbidden, message);
+    return new ApiError(httpStatus.Forbidden, message);
   }
 
   static tooManyRequests(message: string): ApiError {
-    return new ApiError(HttpStatus.TooManyRequests, message);
+    return new ApiError(httpStatus.TooManyRequests, message);
   }
   static conflict(message: string): ApiError {
-    return new ApiError(HttpStatus.Conflict, message);
+    return new ApiError(httpStatus.Conflict, message);
   }
   static validationError(message: string): ApiError {
-    return new ApiError(HttpStatus.ValidationError, message);
+    return new ApiError(httpStatus.ValidationError, message);
   }
 
   static internalServerError(message: string): ApiError {
-    return new ApiError(HttpStatus.InternalServerError, message);
+    return new ApiError(httpStatus.InternalServerError, message);
   }
 
   static notImplemented(message: string): ApiError {
-    return new ApiError(HttpStatus.NotImplemented, message);
+    return new ApiError(httpStatus.NotImplemented, message);
   }
 }
 

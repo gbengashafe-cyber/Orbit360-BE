@@ -1,15 +1,15 @@
+import { Attributes } from 'sequelize';
 import { ApiError } from '../../utils/api-error';
 import { logger } from '../../utils/logger';
 import { Employee } from '../employee/employee.model';
 import { DEFAULT_EMPLOYEE_INCLUDE_FIELDS, EmployeeRepository } from '../employee/employee.repository';
 import { NotificationService } from '../notifications/notification.service';
 import { TrainingRequest } from './training-request.model';
-import { TrainingRequestSchema } from './training-request.validation';
-import { Attributes } from 'sequelize';
+import { trainingRequestSchema } from './training-request.validation';
 
 export class TrainingRequestService {
   static async createRequest(data: any, employeeId: number) {
-    const validatedPayload = TrainingRequestSchema.parse(data);
+    const validatedPayload = trainingRequestSchema.parse(data);
 
     const request = await TrainingRequest.create({
       ...validatedPayload,
@@ -102,7 +102,7 @@ export class TrainingRequestService {
       });
 
       await NotificationService.notify('TRAINING_REJECTED', this.notificationPayload(request, supervisorId));
-      this.sendRejectionNotifications(request, 'supervisor_rejected', supervisorNote);
+      void this.sendRejectionNotifications(request, 'supervisor_rejected', supervisorNote);
     }
 
     return request;
@@ -140,7 +140,7 @@ export class TrainingRequestService {
       });
 
       await NotificationService.notify('TRAINING_REJECTED', this.notificationPayload(request, hrOfficerId));
-      this.sendRejectionNotifications(request, 'hr_rejected', rejectionReason);
+      void this.sendRejectionNotifications(request, 'hr_rejected', rejectionReason);
     }
 
     return request;
@@ -185,7 +185,7 @@ export class TrainingRequestService {
       });
 
       await NotificationService.notify('TRAINING_REJECTED', this.notificationPayload(request, hrManagerId));
-      this.sendFinalRejectionNotification(request, rejectionReason);
+      void this.sendFinalRejectionNotification(request, rejectionReason);
     }
 
     return request;
