@@ -119,10 +119,7 @@ module.exports = {
         grantsColumn.CHARACTER_SET_NAME !== catalogColumn.CHARACTER_SET_NAME ||
         grantsColumn.COLLATION_NAME !== catalogColumn.COLLATION_NAME
       ) {
-        if (
-          !/^[A-Za-z0-9_]+$/.test(catalogColumn.CHARACTER_SET_NAME || '') ||
-          !/^[A-Za-z0-9_]+$/.test(catalogColumn.COLLATION_NAME || '')
-        ) {
+        if (!/^\w+$/.test(catalogColumn.CHARACTER_SET_NAME || '') || !/^\w+$/.test(catalogColumn.COLLATION_NAME || '')) {
           throw new Error('Unable to safely align the permission column character set and collation.');
         }
 

@@ -7,6 +7,8 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import standardResponsePlugin from './eslint-rules/enforce-standard-response.cjs';
 
+const sequelizeCliFiles = ['config/**/*.js', '**/migrations/**/*.js', '**/seeders/**/*.js'];
+
 export default defineConfig(
   globalIgnores(['dist/']),
   sonarjs.configs.recommended,
@@ -14,7 +16,7 @@ export default defineConfig(
   tseslint.configs.recommended,
   {
     files: ['**/*.ts', '**/*.tsx', '**/*.js'],
-    ignores: ['config/**', 'migrations/**', 'seeders/**'],
+    ignores: sequelizeCliFiles,
     plugins: {
       prettier: prettierPlugin,
       custom: standardResponsePlugin,
@@ -33,7 +35,7 @@ export default defineConfig(
     },
   },
   {
-    files: ['**/*.cjs', '.sequelizerc', 'config/**/*.js', 'migrations/**/*.js', 'seeders/**/*.js'],
+    files: ['**/*.cjs', '.sequelizerc', ...sequelizeCliFiles],
     extends: [tseslint.configs.disableTypeChecked],
     plugins: {
       prettier: prettierPlugin,
