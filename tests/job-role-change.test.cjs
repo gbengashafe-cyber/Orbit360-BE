@@ -3,6 +3,7 @@ require('ts-node/register/transpile-only');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { JobRoleChangeService } = require('../src/features/job-role/job-role-change.service');
+const { JobRoleChangeRepository } = require('../src/features/job-role/job-role-change.repository');
 const { JobRoleAssignmentService } = require('../src/features/job-role/job-role-assignment.service');
 
 function setup() {
@@ -69,7 +70,8 @@ function setup() {
       audits.push(entry);
     },
   };
-  const service = new JobRoleChangeService(db, roles, grants, catalog, departments, requests, users, auditLogs);
+  const repository = new JobRoleChangeRepository(roles, grants, catalog, departments, requests, users, auditLogs);
+  const service = new JobRoleChangeService(repository, db);
   const snapshot = () => ({
     title: role.title,
     description: role.description,

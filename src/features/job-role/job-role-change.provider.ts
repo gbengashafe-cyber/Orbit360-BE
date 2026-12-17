@@ -5,11 +5,11 @@ import { Permission, JobRolePermissions } from '../permissions/permission.model'
 import { User } from '../users/user.model';
 import { JobRoleChangeController } from './job-role-change.controller';
 import { JobRoleChangeRequest } from './job-role-change-request.model';
+import { JobRoleChangeRepository } from './job-role-change.repository';
 import { JobRoleChangeService } from './job-role-change.service';
 import { JobRole } from './job-role.model';
 
-const service = new JobRoleChangeService(
-  db,
+const repository = new JobRoleChangeRepository(
   JobRole,
   JobRolePermissions,
   Permission,
@@ -18,4 +18,5 @@ const service = new JobRoleChangeService(
   User,
   AuditLog,
 );
+const service = new JobRoleChangeService(repository, db);
 export const jobRoleChangeController = new JobRoleChangeController(service);

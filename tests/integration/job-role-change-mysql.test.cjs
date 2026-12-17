@@ -35,6 +35,7 @@ test('job role approval and migration operate transactionally on MySQL', { skip:
   const { Permission, JobRolePermissions } = require('../../src/features/permissions/permission.model');
   const { User } = require('../../src/features/users/user.model');
   const { JobRoleChangeRequest } = require('../../src/features/job-role/job-role-change-request.model');
+  const { JobRoleChangeRepository } = require('../../src/features/job-role/job-role-change.repository');
   const { AuditLog } = require('../../src/audit-log/audit-log.model');
   const { JobRoleChangeService } = require('../../src/features/job-role/job-role-change.service');
   const migration = require('../../migrations/20261203100000-add-job-role-approval');
@@ -74,8 +75,7 @@ test('job role approval and migration operate transactionally on MySQL', { skip:
       { code: 'LIST_EMPLOYEES', description: 'List' },
       { code: 'MANAGE_USERS', description: 'Users' },
     ]);
-    const service = new JobRoleChangeService(
-      db,
+    const repository = new JobRoleChangeRepository(
       JobRole,
       JobRolePermissions,
       Permission,
@@ -84,6 +84,7 @@ test('job role approval and migration operate transactionally on MySQL', { skip:
       User,
       AuditLog,
     );
+    const service = new JobRoleChangeService(repository, db);
     const input = {
       title: 'Analyst',
       description: null,
