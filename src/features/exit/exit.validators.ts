@@ -4,7 +4,7 @@ import { z } from 'zod';
 const createExitSchema = z.object({
   employeeId: z.union([z.string(), z.number()]).transform(String),
   employeeName: z.string().optional(),
-  employeeEmail: z.string().email().optional(),
+  employeeEmail: z.email().optional(),
   employeeDepartment: z.string().optional(),
   position: z.string().optional(),
   resignationDate: z.string().refine((val) => !isNaN(Date.parse(val)), { message: 'Invalid resignation date format' }),

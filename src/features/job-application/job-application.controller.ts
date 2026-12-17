@@ -128,10 +128,12 @@ export class JobApplicationController {
         status: 'applied',
       });
 
-      res.status(201).json({
-        data: application,
-        message: 'Job application submitted successfully',
-      });
+      res.status(201).json(
+        ApiResponse({
+          data: application,
+          message: 'Job application submitted successfully',
+        }),
+      );
     } catch (error) {
       logger.error(`Error creating job application: ${error}`);
       next(error);
@@ -155,10 +157,12 @@ export class JobApplicationController {
         rating,
       });
 
-      res.json({
-        data: application,
-        message: 'Job application updated successfully',
-      });
+      res.json(
+        ApiResponse({
+          data: application,
+          message: 'Job application updated successfully',
+        }),
+      );
     } catch (error) {
       logger.error(`Error updating job application: ${error}`);
       next(error);
@@ -181,10 +185,12 @@ export class JobApplicationController {
         interview_notes,
       });
 
-      res.json({
-        data: application,
-        message: 'Interview scheduled successfully',
-      });
+      res.json(
+        ApiResponse({
+          data: application,
+          message: 'Interview scheduled successfully',
+        }),
+      );
     } catch (error) {
       logger.error(`Error scheduling interview: ${error}`);
       next(error);
@@ -202,10 +208,12 @@ export class JobApplicationController {
 
       await application.update({ status: 'offered' });
 
-      res.json({
-        data: application,
-        message: 'Offer sent successfully',
-      });
+      res.json(
+        ApiResponse({
+          data: application,
+          message: 'Offer sent successfully',
+        }),
+      );
     } catch (error) {
       logger.error(`Error sending offer: ${error}`);
       next(error);
@@ -223,10 +231,12 @@ export class JobApplicationController {
 
       await application.update({ status: 'hired' });
 
-      res.json({
-        data: application,
-        message: 'Applicant hired successfully',
-      });
+      res.json(
+        ApiResponse({
+          data: application,
+          message: 'Applicant hired successfully',
+        }),
+      );
     } catch (error) {
       logger.error(`Error hiring applicant: ${error}`);
       next(error);
@@ -244,10 +254,12 @@ export class JobApplicationController {
 
       await application.update({ status: 'rejected' });
 
-      res.json({
-        data: application,
-        message: 'Applicant rejected',
-      });
+      res.json(
+        ApiResponse({
+          data: application,
+          message: 'Applicant rejected',
+        }),
+      );
     } catch (error) {
       logger.error(`Error rejecting applicant: ${error}`);
       next(error);
@@ -265,7 +277,7 @@ export class JobApplicationController {
 
       await application.destroy();
 
-      res.json({ message: 'Job application deleted successfully' });
+      res.json(ApiResponse({ message: 'Job application deleted successfully', data: {} }));
     } catch (error) {
       logger.error(`Error deleting job application: ${error}`);
       next(error);

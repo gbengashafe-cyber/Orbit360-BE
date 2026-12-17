@@ -29,8 +29,11 @@ export type UnresolvedRecipient = { ref: RecipientRef; reason: UnresolvedReason 
 export type ResolvedRecipients = { userIds: number[]; unresolved: UnresolvedRecipient[] };
 
 // Logs carry ids only, never names or email addresses.
-const describe = (ref: RecipientRef) =>
-  ref.kind === 'user' ? `user ${ref.userId}` : ref.kind === 'employee' ? `employee ${ref.employeeId}` : 'workflow reviewer';
+const describe = (ref: RecipientRef) => {
+  if (ref.kind === 'user') return `user ${ref.userId}`;
+  if (ref.kind === 'employee') return `employee ${ref.employeeId}`;
+  return 'workflow reviewer';
+};
 
 const normaliseEmail = (email: string | null | undefined) => email?.trim().toLowerCase() || null;
 

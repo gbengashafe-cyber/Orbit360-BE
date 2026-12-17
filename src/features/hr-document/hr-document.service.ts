@@ -1,9 +1,7 @@
-import { HRDocument } from './hr-document.model';
-import { HRFolder } from './hr-folder.model';
-import { HRDocumentDeletionRequest } from './hr-document-deletion-request.model';
-import { HRDocumentDeletionRequestRepository } from './hr-document-deletion-request.repository';
 import { ApiError } from '../../utils/api-error';
 import { logger } from '../../utils/logger';
+import { HRDocumentDeletionRequestRepository } from './hr-document-deletion-request.repository';
+import { HRDocument } from './hr-document.model';
 
 export class HRDocumentService {
   static readonly getFileAccessLevels = (fileUrl: string) =>

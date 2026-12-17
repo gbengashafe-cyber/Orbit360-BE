@@ -1,15 +1,14 @@
 import { NextFunction, Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error';
-import { ApprovalUtil } from '../../utils/approval.util';
 import { ApiResponse } from '../../utils/api-response';
+import { ApprovalUtil } from '../../utils/approval.util';
 import { emailService } from '../../utils/email.service';
 import { logger } from '../../utils/logger';
-import { Employee } from '../employee/employee.model';
 import { NotificationService } from '../notifications/notification.service';
 import { User } from '../users/user.model';
+import { exitDecisionService } from './exit-decision.provider';
 import { Exit } from './exit.model';
 import { exitIdParamSchema } from './exit.validators';
-import { exitDecisionService } from './exit-decision.provider';
 
 export class ExitController {
   private static readonly notifyTerminalTransition = async (

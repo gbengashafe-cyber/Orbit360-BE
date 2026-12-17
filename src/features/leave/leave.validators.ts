@@ -8,10 +8,10 @@ const createLeaveSchema = z.object({
     z.number().int('Employee ID must be an integer').min(1, 'Employee ID is required'),
   ),
   startDate: z
-    .union([z.string().date('Invalid start date format'), z.string().datetime()])
+    .union([z.iso.date('Invalid start date format'), z.iso.datetime()])
     .transform((val) => new Date(val).toISOString().split('T')[0]),
   endDate: z
-    .union([z.string().date('Invalid end date format'), z.string().datetime()])
+    .union([z.iso.date('Invalid end date format'), z.iso.datetime()])
     .transform((val) => new Date(val).toISOString().split('T')[0]),
   type: z.enum(LEAVE_TYPES as [string, ...string[]], {
     message: 'Invalid leave type',
@@ -28,7 +28,7 @@ const createLeaveSchema = z.object({
   ),
   handover_notes: z.string().optional().nullable(),
   emergency_contact: z.string().optional().nullable(),
-  alternative_email: z.string().email().optional().nullable(),
+  alternative_email: z.email().optional().nullable(),
   supporting_documents: z
     .array(
       z.object({

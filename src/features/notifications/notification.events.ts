@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Permission } from '../permissions';
 import { formatNotificationDate } from './notification.dates';
 import {
   NOTIFICATION_ENTITY_TYPES,
@@ -6,7 +7,6 @@ import {
   NotificationCategory,
   NotificationEntityType,
 } from './notification.model';
-import type { Permission } from '../permissions';
 import { RecipientRef } from './notification.recipients';
 
 /**
@@ -414,17 +414,26 @@ export const NOTIFICATION_EVENTS = {
     'COMPLETED',
     false,
     (p) => (p.employeeRecipient ? 'Your assignment was updated' : 'Staff movement completed'),
-    (p) =>
-      p.employeeRecipient
-        ? `Your organizational assignment was updated${assignment(p)}${p.effectiveDate ? ` effective ${formatNotificationDate(p.effectiveDate)}` : ''}.`
-        : `${p.employeeName ?? 'An employee'} completed a staff movement${assignment(p)}${p.effectiveDate ? ` effective ${formatNotificationDate(p.effectiveDate)}` : ''}.`,
+    (p) => {
+      const effectiveDate = p.effectiveDate ? ` effective ${formatNotificationDate(p.effectiveDate)}` : '';
+
+      if (p.employeeRecipient) {
+        return `Your organizational assignment was updated${assignment(p)}${effectiveDate}.`;
+      }
+
+      return `${p.employeeName ?? 'An employee'} completed a staff movement${assignment(p)}${effectiveDate}.`;
+    },
   ),
   PAYROLL_ELIGIBILITY_REASSIGNED: revisedMovementEvent(
     'PAYROLL_ELIGIBILITY_REASSIGNED',
     false,
     () => 'Payroll eligibility reassigned',
-    (p) =>
-      `${p.employeeName ?? 'An employee'} moved${assignment(p)}${p.effectiveDate ? ` effective ${formatNotificationDate(p.effectiveDate)}` : ''}${p.payrollPeriod ? `; destination payroll eligibility begins ${p.payrollPeriod}` : ''}.`,
+    (p) => {
+      const employeeName = p.employeeName ?? 'An employee';
+      const effectiveDate = p.effectiveDate ? ` effective ${formatNotificationDate(p.effectiveDate)}` : '';
+      const payrollEligibility = p.payrollPeriod ? `; destination payroll eligibility begins ${p.payrollPeriod}` : '';
+      return `${employeeName} moved${assignment(p)}${effectiveDate}${payrollEligibility}.`;
+    },
   ),
   SUPERVISOR_APPROVALS_REASSIGNED: revisedMovementEvent(
     'SUPERVISOR_APPROVALS_REASSIGNED',
