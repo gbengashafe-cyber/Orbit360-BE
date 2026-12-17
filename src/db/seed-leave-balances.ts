@@ -37,4 +37,4 @@ async function seedLeaveBalances() {
   }
 }
 
-seedLeaveBalances();
+void seedLeaveBalances();

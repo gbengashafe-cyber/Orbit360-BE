@@ -17,5 +17,5 @@ const drop = async () => {
 
 if (env.NODE_ENV !== 'production') {
   loadModels();
-  drop();
+  void drop();
 }
