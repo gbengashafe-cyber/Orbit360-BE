@@ -8,19 +8,22 @@ const NO_LOGGING = { logging: false as const };
 export type NotificationReadStatus = 'all' | 'unread' | 'read';
 export type NotificationSort = 'asc' | 'desc';
 
-export type NotificationFeedFilters = {
+export interface NotificationFeedFilters {
   category?: NotificationCategory;
   search?: string;
   status: NotificationReadStatus;
   dateFrom?: string; // YYYY-MM-DD, inclusive, Africa/Lagos calendar day
   dateTo?: string; // YYYY-MM-DD, inclusive, Africa/Lagos calendar day
   sort: NotificationSort;
-};
+}
 
-export type NotificationFeedCursor = { createdAt: Date; id: number };
+export interface NotificationFeedCursor {
+  createdAt: Date;
+  id: number;
+}
 
 const buildFilterWhere = (recipientUserId: number, filters: Omit<NotificationFeedFilters, 'sort'>) => {
-  const conditions: WhereOptions<Notification>[] = [{ recipientUserId }, { inAppEnabled: true }];
+  const conditions: Array<WhereOptions<Notification>> = [{ recipientUserId }, { inAppEnabled: true }];
 
   if (filters.category) {
     conditions.push({ category: filters.category });
@@ -47,7 +50,10 @@ const buildFilterWhere = (recipientUserId: number, filters: Omit<NotificationFee
 };
 
 // Keyset condition equivalent to `(created_at, id) < (?, ?)` (desc) or `> (?, ?)` (asc).
-const buildCursorWhere = (cursor: NotificationFeedCursor, sort: NotificationSort): { [Op.or]: WhereOptions<Notification>[] } => {
+const buildCursorWhere = (
+  cursor: NotificationFeedCursor,
+  sort: NotificationSort,
+): { [Op.or]: Array<WhereOptions<Notification>> } => {
   const op: typeof Op.lt | typeof Op.gt = sort === 'desc' ? Op.lt : Op.gt;
   const beyondTime: WhereOptions<Notification> = { createdAt: { [op]: cursor.createdAt } };
   const sameTimeBeyondId: WhereOptions<Notification> = { createdAt: cursor.createdAt, id: { [op]: cursor.id } };
@@ -105,7 +111,7 @@ export class NotificationRepository {
       group: ['category'],
       raw: true,
       ...NO_LOGGING,
-    })) as unknown as { category: NotificationCategory; count: number | string }[];
+    })) as unknown as Array<{ category: NotificationCategory; count: number | string }>;
 
     return rows.map((row) => ({ category: row.category, count: Number(row.count) }));
   };

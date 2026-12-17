@@ -12,20 +12,20 @@ export const JOB_APPLICATION_STATUS = [
 ] as const;
 
 export class JobApplication extends Model<InferAttributes<JobApplication>, InferCreationAttributes<JobApplication>> {
-  public id!: number;
-  public job_posting_id!: number;
-  public applicant_id!: number;
-  public applied_date!: Date;
+  id!: number;
+  job_posting_id!: number;
+  applicant_id!: number;
+  applied_date!: Date;
   declare status: CreationOptional<(typeof JOB_APPLICATION_STATUS)[number]>;
-  public interview_date!: Date;
-  public interview_notes!: string;
-  public rating!: number;
-  public applicant_name!: string;
-  public applicant_email!: string;
-  public applicant_phone!: string;
-  public resume_url!: string;
-  public cover_letter!: string;
-  public salary_expectation!: number;
+  interview_date!: Date;
+  interview_notes!: string;
+  rating!: number;
+  applicant_name!: string;
+  applicant_email!: string;
+  applicant_phone!: string;
+  resume_url!: string;
+  cover_letter!: string;
+  salary_expectation!: number;
 }
 
 JobApplication.init(

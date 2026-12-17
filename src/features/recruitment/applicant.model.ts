@@ -17,17 +17,17 @@ export interface ApplicantAttributes {
 }
 
 export class Applicant extends Model<ApplicantAttributes> implements ApplicantAttributes {
-  public id!: number;
-  public name!: string;
-  public email!: string;
-  public phone!: string;
-  public resume_url!: string;
-  public cover_letter!: string;
-  public salary_expectation!: number;
-  public source!: string;
-  public notes!: string;
-  public readonly createdAt!: Date;
-  public readonly updatedAt!: Date;
+  id!: number;
+  name!: string;
+  email!: string;
+  phone!: string;
+  resume_url!: string;
+  cover_letter!: string;
+  salary_expectation!: number;
+  source!: string;
+  notes!: string;
+  readonly createdAt!: Date;
+  readonly updatedAt!: Date;
 }
 
 Applicant.init(

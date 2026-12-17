@@ -29,14 +29,14 @@ export const MOVEMENT_EVENT_AUDIENCE = {
 } as const;
 export type MovementEvent = keyof typeof MOVEMENT_EVENT_AUDIENCE;
 
-export type EventContext = {
+export interface EventContext {
   companies: number[]; // every SBU the request touches
   makerUserId: number;
   subjectEmployeeId: number;
   receiverEmployeeId: number | null;
   currentSupervisorEmployeeId: number | null;
   handedOff: boolean;
-};
+}
 
 const today = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit' }).format(

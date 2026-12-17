@@ -3,11 +3,11 @@ import { JobRole } from '../job-role/job-role.model';
 import { JobRolePermissions } from '../permissions/permission.model';
 import { User } from './user.model';
 
-type UserListQuery = {
+interface UserListQuery {
   page: number;
   rows: number;
   filters?: { search?: string };
-};
+}
 
 export interface IUserRepository {
   create(user: CreationAttributes<User>, transaction: Transaction): Promise<User>;

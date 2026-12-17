@@ -10,7 +10,7 @@ export type NotifiableMovementEvent = Exclude<MovementEvent, 'DISCARDED' | 'LEGA
 export const isNotifiableMovementEvent = (event: MovementEvent): event is NotifiableMovementEvent =>
   !['DISCARDED', 'LEGACY_WITHDRAWN', 'EDITED'].includes(event);
 
-export type MovementNotificationInput = {
+export interface MovementNotificationInput {
   recordId: number;
   occurrence: number;
   context: EventContext;
@@ -18,7 +18,7 @@ export type MovementNotificationInput = {
   payrollPeriod?: string | null;
   previousDepartmentId?: number | null;
   newDepartmentId?: number | null;
-};
+}
 
 /**
  * Resolves the approved Revision 5 audience inside the business transaction, then registers best-effort delivery.

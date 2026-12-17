@@ -11,12 +11,12 @@ export interface LeaveTypeAttributes {
 }
 
 export class LeaveType extends Model<LeaveTypeAttributes> implements LeaveTypeAttributes {
-  public id!: number;
-  public name!: string;
-  public description!: string;
-  public defaultDays!: number;
-  public requiresApproval!: boolean;
-  public isActive!: boolean;
+  id!: number;
+  name!: string;
+  description!: string;
+  defaultDays!: number;
+  requiresApproval!: boolean;
+  isActive!: boolean;
 }
 
 LeaveType.init(

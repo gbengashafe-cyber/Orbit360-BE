@@ -31,6 +31,38 @@ export default defineConfig(
       'prettier/prettier': ['error', { endOfLine: 'lf' }],
       'custom/enforce-standard-response': 'error',
       '@typescript-eslint/no-explicit-any': 'off',
+
+      // --- Google TypeScript style (non-formatting rules) ---
+      eqeqeq: ['error', 'always', { null: 'ignore' }],
+      'guard-for-in': 'error',
+      'no-restricted-syntax': [
+        'error',
+        { selector: 'ExportDefaultDeclaration', message: 'Use named exports.' },
+        { selector: 'TSEnumDeclaration[const=true]', message: "Don't use const enum." },
+      ],
+
+      '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'as', objectLiteralTypeAssertions: 'never' }],
+      '@typescript-eslint/explicit-member-accessibility': ['error', { accessibility: 'no-public' }],
+      '@typescript-eslint/only-throw-error': 'error', // needs type info
+      '@typescript-eslint/no-floating-promises': 'error', // needs type info; not strictly Google
+
+      // Start as warnings, then promote to 'error' once the noise is under control.
+      '@typescript-eslint/array-type': ['warn', { default: 'array-simple' }],
+      '@typescript-eslint/consistent-type-definitions': ['warn', 'interface'],
+      '@typescript-eslint/naming-convention': [
+        'error',
+        { selector: 'typeLike', format: ['PascalCase'] },
+        { selector: 'variable', format: ['camelCase', 'UPPER_CASE'] },
+        { selector: 'function', format: ['camelCase'] },
+        { selector: 'enumMember', format: ['UPPER_CASE'] },
+      ],
+    },
+  },
+  {
+    // Tool config files require default exports.
+    files: ['*.config.{js,ts,mjs,cjs}'],
+    rules: {
+      'no-restricted-syntax': ['error', { selector: 'TSEnumDeclaration[const=true]', message: "Don't use const enum." }],
     },
   },
   {
@@ -52,8 +84,8 @@ export default defineConfig(
   // Must stay after all other configs so it can turn off conflicting rules.
   eslintConfigPrettier,
 
-  // eslint-config-prettier disables these rules, so re-enable them last.
-  // Safe with Prettier: 'curly: all' and '1tbs' match its output.
+  // eslint-config-prettier disables curly, so re-enable it last.
+  // Safe with Prettier: only 'multi-line' and 'multi-or-nest' conflict.
   {
     files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.cjs'],
     rules: {

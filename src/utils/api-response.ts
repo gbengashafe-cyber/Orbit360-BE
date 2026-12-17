@@ -3,9 +3,9 @@ interface ApiResponseDataType {
     | {
         [key: string]: any;
       }
-    | {
+    | Array<{
         [key: string]: any;
-      }[]
+      }>
     | null;
   message?: string;
   [key: string]: any;

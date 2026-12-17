@@ -4,13 +4,13 @@ import { env } from '../../config/env';
 import { ApiError } from '../../utils/api-error';
 import { logger } from '../../utils/logger';
 
-type TokenPayload = {
+interface TokenPayload {
   sub: string;
   ctx: string;
   ver: number;
   iat: number;
   exp: number;
-};
+}
 
 export type RefreshTokenPayload = TokenPayload & {
   rid: string;

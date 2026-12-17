@@ -16,17 +16,17 @@ export interface GoalAttributes {
 }
 
 export class Goal extends Model<GoalAttributes> implements GoalAttributes {
-  public id!: number;
-  public employee_id!: number;
-  public title!: string;
-  public description!: string;
-  public target_value!: number;
-  public current_progress!: number;
-  public status!: 'not_started' | 'in_progress' | 'completed' | 'failed' | 'on_hold';
-  public start_date!: Date;
-  public end_date!: Date;
-  public assigned_by!: string;
-  public completion_percentage!: number;
+  id!: number;
+  employee_id!: number;
+  title!: string;
+  description!: string;
+  target_value!: number;
+  current_progress!: number;
+  status!: 'not_started' | 'in_progress' | 'completed' | 'failed' | 'on_hold';
+  start_date!: Date;
+  end_date!: Date;
+  assigned_by!: string;
+  completion_percentage!: number;
 }
 
 Goal.init(

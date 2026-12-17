@@ -21,12 +21,12 @@ import { JobRolePermissions } from '../features/permissions/permission.model';
 import { User } from '../features/users/user.model';
 import { MovementAudit, MovementHrScope } from '../features/staff-movement/staff-movement.models';
 
-const ROLE_GRANTS: [string, string][] = [
+const ROLE_GRANTS: Array<[string, string]> = [
   ['Compensation and Benefits Officer', 'REVIEW_STAFF_MOVEMENT'],
   ['Chief Human Resource Manager', 'APPROVE_STAFF_MOVEMENT'],
   ['Head - Customer Care', 'SUPERVISE_EMPLOYEES'],
 ];
-const SCOPED_ACCOUNTS: [string, 'HR_OFFICER' | 'HR_MANAGER'][] = [
+const SCOPED_ACCOUNTS: Array<[string, 'HR_OFFICER' | 'HR_MANAGER']> = [
   ['test-hr@gmail.com', 'HR_OFFICER'],
   ['test-hr-manager@gmail.com', 'HR_MANAGER'],
 ];

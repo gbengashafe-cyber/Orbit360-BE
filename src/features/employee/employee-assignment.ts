@@ -34,7 +34,11 @@ EmployeeAssignmentHistory.beforeBulkUpdate(appendOnly);
 EmployeeAssignmentHistory.beforeDestroy(appendOnly);
 EmployeeAssignmentHistory.beforeBulkDestroy(appendOnly);
 
-export type Assignment = { companyId: number | null; departmentId: number | null; supervisorId: number | null };
+export interface Assignment {
+  companyId: number | null;
+  departmentId: number | null;
+  supervisorId: number | null;
+}
 export const sameAssignment = (a: Assignment, b: Assignment) =>
   a.companyId === b.companyId && a.departmentId === b.departmentId && (a.supervisorId ?? null) === (b.supervisorId ?? null);
 

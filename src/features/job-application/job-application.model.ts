@@ -3,14 +3,14 @@ import { db } from '../../db';
 
 export class JobApplication extends Model<InferAttributes<JobApplication>, InferCreationAttributes<JobApplication>> {
   declare id: CreationOptional<number>;
-  public job_posting_id!: number;
-  public applicant_name!: string;
-  public applicant_email!: string;
-  public applicant_phone!: string;
-  public resume_url!: string;
-  public cover_letter!: string;
-  public applied_date!: Date;
-  public status!: 'applied' | 'under_review' | 'interview_scheduled' | 'interviewed' | 'offered' | 'hired' | 'rejected';
+  job_posting_id!: number;
+  applicant_name!: string;
+  applicant_email!: string;
+  applicant_phone!: string;
+  resume_url!: string;
+  cover_letter!: string;
+  applied_date!: Date;
+  status!: 'applied' | 'under_review' | 'interview_scheduled' | 'interviewed' | 'offered' | 'hired' | 'rejected';
   declare interview_date: CreationOptional<Date>;
   declare interview_notes: CreationOptional<string>;
   declare rating: CreationOptional<number>;

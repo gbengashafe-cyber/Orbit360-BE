@@ -16,7 +16,7 @@ import { NotificationPreference } from './notification-preference.model';
 export type DeliveryStatus = 'created' | 'duplicate' | 'failed' | 'skipped';
 export type NotifyStatus = 'delivered' | 'duplicate' | 'partial' | 'skipped' | 'failed';
 
-export type NotifyOutcome = {
+export interface NotifyOutcome {
   eventType: string;
   /**
    * delivered: every recipient now has the notification (some may have had it already).
@@ -27,8 +27,8 @@ export type NotifyOutcome = {
    */
   status: NotifyStatus;
   reason?: string;
-  deliveries: { recipientUserId: number; status: DeliveryStatus; notificationId?: number }[];
-};
+  deliveries: Array<{ recipientUserId: number; status: DeliveryStatus; notificationId?: number }>;
+}
 
 const MAX_METADATA_BYTES = 4096;
 

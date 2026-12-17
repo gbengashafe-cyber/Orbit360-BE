@@ -12,7 +12,7 @@ export const HttpStatus = {
 } as const;
 
 class ApiError extends Error {
-  public readonly code: number;
+  readonly code: number;
 
   constructor(code: number, message: string) {
     super(message);

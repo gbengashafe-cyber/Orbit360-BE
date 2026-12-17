@@ -37,13 +37,13 @@ import {
 import { Company } from '../company/company.model';
 import { HrAuthority, hrPermission } from './staff-movement.scope';
 
-export type Stage = {
+export interface Stage {
   stageCode: string;
   authority: string;
   scope: string;
   mandatory: boolean;
   settings: Record<string, unknown>;
-};
+}
 export const configurationModels: Record<string, ModelStatic<Model>> = {
   categories: MovementCategory,
   workflows: MovementWorkflow,

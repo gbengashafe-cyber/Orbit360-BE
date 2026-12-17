@@ -21,13 +21,17 @@ import { PayrollRepository } from './payroll.repository';
 import { PayrollPeriodService } from './payroll-period.service';
 import { calculatePayroll, PayPeriod } from './payroll.utils';
 
-type GenerateBatchProp = {
+interface GenerateBatchProp {
   payPeriod: PayPeriod;
   makerId: number;
   overwrite: boolean;
   companyId: number;
-};
-type ReviewBatchProp = { id: number; checkerId: number; approverNote: string };
+}
+interface ReviewBatchProp {
+  id: number;
+  checkerId: number;
+  approverNote: string;
+}
 
 export class PayrollService {
   static readonly requestOverride = async ({ id, requesterId }: { id: number; requesterId: number }) => {
@@ -159,8 +163,8 @@ export class PayrollService {
     transaction: Transaction;
     companyId: number;
   }): Promise<{
-    payrollData: CreationAttributes<Payroll>[];
-    loanPaymentsData: CreationAttributes<LoanPayment>[];
+    payrollData: Array<CreationAttributes<Payroll>>;
+    loanPaymentsData: Array<CreationAttributes<LoanPayment>>;
     totalGross: number;
     totalNet: number;
   }> => {
@@ -195,8 +199,8 @@ export class PayrollService {
     const requestsByEmployee = new Map(pendingRequests.map((request) => [request.employeeId, request]));
     const draftsByRequest = new Map(pendingDrafts.map((draft) => [draft.requestId, draft]));
 
-    const payrollData = [] as CreationAttributes<Payroll>[];
-    const loanPaymentsData = [] as CreationAttributes<LoanPayment>[];
+    const payrollData = [] as Array<CreationAttributes<Payroll>>;
+    const loanPaymentsData = [] as Array<CreationAttributes<LoanPayment>>;
     let totalGross = 0;
     let totalNet = 0;
 

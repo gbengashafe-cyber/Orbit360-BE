@@ -3,8 +3,20 @@ import { access, mkdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ApiError } from '../../utils/api-error';
 
-type UploadedDocument = { fieldname: string; originalname: string; size: number; mimetype: string; buffer: Buffer };
-type StoredDocument = { id: string; name: string; size: number; type: string; uploaded_at: string };
+interface UploadedDocument {
+  fieldname: string;
+  originalname: string;
+  size: number;
+  mimetype: string;
+  buffer: Buffer;
+}
+interface StoredDocument {
+  id: string;
+  name: string;
+  size: number;
+  type: string;
+  uploaded_at: string;
+}
 const documentIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export class LeaveDocumentService {

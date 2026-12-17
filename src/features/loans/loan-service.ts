@@ -10,19 +10,19 @@ import { lockPayrollCompanies } from '../payroll/payroll-transfer.guard';
 import { Loan } from './loan.model';
 import { LoanRepository } from './loan.repository';
 
-type ApprovalProps = {
+interface ApprovalProps {
   loanId: number;
   approverId: number;
   userEmployeeId: number;
   approverNote: string;
-};
+}
 
-type ReviewProps = {
+interface ReviewProps {
   loanId: number;
   employeeId: number;
   payload: { reviewerDecision: string; reviewerNote: string };
   reviewerId: number;
-};
+}
 
 export class LoanService {
   static readonly requestEvent = async ({

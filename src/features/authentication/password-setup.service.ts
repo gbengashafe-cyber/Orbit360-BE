@@ -7,7 +7,11 @@ import type { PasswordSetupToken } from './password-setup-token.model';
 const TOKEN_LIFETIME_MS = 24 * 60 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;
 
-type PasswordSetupMail = { to: string; subject: string; body: string };
+interface PasswordSetupMail {
+  to: string;
+  subject: string;
+  body: string;
+}
 
 export class PasswordSetupService {
   constructor(

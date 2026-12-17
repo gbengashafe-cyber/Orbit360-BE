@@ -74,7 +74,11 @@ const idParamSchema = z.object({
   id: z.coerce.number().int('Notification ID must be a positive number').positive('Notification ID must be a positive number'),
 });
 
-export type FeedQuery = { filters: NotificationFeedFilters; cursor: NotificationFeedCursor | null; rows: number };
+export interface FeedQuery {
+  filters: NotificationFeedFilters;
+  cursor: NotificationFeedCursor | null;
+  rows: number;
+}
 
 // Empty strings are treated as "not provided", like the complaint list validators.
 const pick = (query: Record<string, unknown>, keys: string[]) =>

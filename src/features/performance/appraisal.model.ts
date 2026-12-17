@@ -29,30 +29,30 @@ export interface AppraisalAttributes {
 }
 
 export class AppraisalCycle extends Model<AppraisalCycleAttributes> implements AppraisalCycleAttributes {
-  public id!: number;
-  public cycle_name!: string;
-  public description!: string;
-  public start_date!: Date;
-  public end_date!: Date;
-  public review_deadline!: Date;
-  public status!: 'planning' | 'active' | 'review' | 'completed' | 'closed';
-  public created_by!: string;
-  public department!: string;
+  id!: number;
+  cycle_name!: string;
+  description!: string;
+  start_date!: Date;
+  end_date!: Date;
+  review_deadline!: Date;
+  status!: 'planning' | 'active' | 'review' | 'completed' | 'closed';
+  created_by!: string;
+  department!: string;
 }
 
 export class Appraisal extends Model<AppraisalAttributes> implements AppraisalAttributes {
-  public id!: number;
-  public appraisal_cycle_id!: number;
-  public employee_id!: number;
-  public manager_id!: number;
-  public overall_rating!: number;
-  public performance_summary!: string;
-  public strengths!: string;
-  public areas_for_improvement!: string;
-  public goals_achievement!: number;
-  public status!: 'pending' | 'in_progress' | 'submitted' | 'completed' | 'reviewed';
-  public submitted_date!: Date;
-  public reviewed_date!: Date;
+  id!: number;
+  appraisal_cycle_id!: number;
+  employee_id!: number;
+  manager_id!: number;
+  overall_rating!: number;
+  performance_summary!: string;
+  strengths!: string;
+  areas_for_improvement!: string;
+  goals_achievement!: number;
+  status!: 'pending' | 'in_progress' | 'submitted' | 'completed' | 'reviewed';
+  submitted_date!: Date;
+  reviewed_date!: Date;
 }
 
 AppraisalCycle.init(

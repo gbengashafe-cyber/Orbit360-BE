@@ -8,20 +8,27 @@ import { Complaint, ComplaintStatus } from './complaint.model';
 import { ComplaintRepository } from './complaint.repository';
 import { toOwnerView, toReviewerView } from './complaint.serializer';
 
-type SessionUser = { id: number; email: string; permissions?: string[] };
-type Pagination = { page: number; rows: number };
-export type ReviewerFilters = {
+interface SessionUser {
+  id: number;
+  email: string;
+  permissions?: string[];
+}
+interface Pagination {
+  page: number;
+  rows: number;
+}
+export interface ReviewerFilters {
   status?: ComplaintStatus;
   severity?: string;
   search?: string;
   dateFrom?: string; // YYYY-MM-DD, inclusive (submission date)
   dateTo?: string; // YYYY-MM-DD, inclusive (submission date)
-};
+}
 
 const escapeLike = (value: string) => value.replace(/[\\%_]/g, (match) => `\\${match}`);
 
 const buildReviewerWhere = ({ status, severity, search, dateFrom, dateTo }: ReviewerFilters) => {
-  const conditions: WhereOptions<Complaint>[] = [];
+  const conditions: Array<WhereOptions<Complaint>> = [];
 
   if (status) {
     conditions.push({ status });

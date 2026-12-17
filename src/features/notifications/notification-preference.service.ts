@@ -28,7 +28,11 @@ const CATEGORY_PERMISSIONS: Partial<Record<NotificationCategory, readonly string
   EXIT: ['MANAGE_EXITS', 'APPROVE_EXITS'],
 };
 
-export type NotificationPreferenceUser = { id: number; email: string; permissions?: string[] };
+export interface NotificationPreferenceUser {
+  id: number;
+  email: string;
+  permissions?: string[];
+}
 
 const preferencesFor = (preference?: NotificationPreference) => ({
   inAppEnabled: preference?.inAppEnabled ?? true,

@@ -10,7 +10,10 @@ import { User } from '../features/users/user.model';
 import { ApiError } from '../utils/api-error';
 import { logger } from '../utils/logger';
 
-type SBU = { name: string; departments: { name: string; jobRoles: string[] }[] };
+interface SBU {
+  name: string;
+  departments: Array<{ name: string; jobRoles: string[] }>;
+}
 
 const seedOrganizationalStructure = async () => {
   const SBUs: SBU[] = [

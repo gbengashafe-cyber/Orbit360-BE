@@ -9,13 +9,13 @@ import type { ExitAccountDeactivationService } from './exit-account-deactivation
 import { ExitUtil } from './exit.util';
 import { lockPayrollCompanies } from '../payroll/payroll-transfer.guard';
 
-type ExitDecision = {
+interface ExitDecision {
   id: string;
   action: 'approved' | 'rejected';
   comment: string | null | undefined;
   checkerId: number | undefined;
   checkerEmployeeId?: number;
-};
+}
 
 export class ExitDecisionService {
   constructor(

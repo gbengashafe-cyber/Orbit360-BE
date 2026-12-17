@@ -21,21 +21,21 @@ export interface JobPostingAttributes {
 }
 
 export class JobPosting extends Model<JobPostingAttributes> implements JobPostingAttributes {
-  public id!: number;
-  public title!: string;
-  public description!: string;
-  public department!: string;
-  public location!: string;
-  public employment_type!: 'full_time' | 'part_time' | 'contract' | 'temporary';
-  public salary_range_min!: number;
-  public salary_range_max!: number;
-  public requirements!: string;
-  public posted_date!: Date;
-  public status!: 'DRAFT' | 'PENDING_APPROVAL' | 'ACTIVE' | 'CLOSED' | 'ON_HOLD' | 'REJECTED';
-  public created_by!: string;
-  public approved_by!: string;
-  public approved_date!: Date;
-  public closedDate!: Date;
+  id!: number;
+  title!: string;
+  description!: string;
+  department!: string;
+  location!: string;
+  employment_type!: 'full_time' | 'part_time' | 'contract' | 'temporary';
+  salary_range_min!: number;
+  salary_range_max!: number;
+  requirements!: string;
+  posted_date!: Date;
+  status!: 'DRAFT' | 'PENDING_APPROVAL' | 'ACTIVE' | 'CLOSED' | 'ON_HOLD' | 'REJECTED';
+  created_by!: string;
+  approved_by!: string;
+  approved_date!: Date;
+  closedDate!: Date;
 }
 
 JobPosting.init(

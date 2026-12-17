@@ -69,7 +69,11 @@ export const commandSchema = z.strictObject({
   actualResumptionDate: z.iso.date().optional(),
 });
 type Command = z.infer<typeof commandSchema>;
-type Routing = { cycle: number; savedStep?: number; handedOffTo?: number[] };
+interface Routing {
+  cycle: number;
+  savedStep?: number;
+  handedOffTo?: number[];
+}
 
 async function transaction<T>(userId: number, fn: (ctx: ActorContext, tx: Transaction) => Promise<T>) {
   try {
@@ -565,7 +569,11 @@ export async function applyCommand(userId: number, requestId: number, body: unkn
   });
 }
 
-type Names = { company: Map<number, string>; department: Map<number, string>; employee: Map<number, Employee> };
+interface Names {
+  company: Map<number, string>;
+  department: Map<number, string>;
+  employee: Map<number, Employee>;
+}
 const names = (): Names => ({ company: new Map(), department: new Map(), employee: new Map() });
 async function nameOf(kind: 'company' | 'department', key: unknown, cache: Names, tx: Transaction) {
   const k = Number(key);
@@ -764,7 +772,7 @@ export function listRequests(userId: number, query: unknown) {
     }
     const where = candidates(input.view, ctx, userId, input.status);
     const cache = names();
-    const rows: Awaited<ReturnType<typeof summarize>>[] = [];
+    const rows: Array<Awaited<ReturnType<typeof summarize>>> = [];
     let total = 0,
       last = 0;
     for (;;) {

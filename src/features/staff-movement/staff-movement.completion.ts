@@ -11,7 +11,7 @@ import { MovementAssignmentSnapshot, MovementAudit, MovementResumption } from '.
 import { assertNoPendingAmendment } from './staff-movement.scope';
 import type { MovementEvent } from './staff-movement.events';
 
-export type CompletionCase = {
+export interface CompletionCase {
   id: number;
   tx: Transaction;
   subject: number;
@@ -23,11 +23,11 @@ export type CompletionCase = {
   detail: Model;
   decisions: Model[];
   actor: { userId: number; employeeId: number };
-};
-type Snapshot = {
+}
+interface Snapshot {
   current: { companyId: number; departmentId: number; supervisorId: number | null };
   proposed: { companyId: number; departmentId: number; supervisorId: number; crossSbu: boolean };
-};
+}
 
 const lagosDate = (value: unknown) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit' }).format(
@@ -38,7 +38,12 @@ const inCycle = (c: CompletionCase, stage: string, decision: string) =>
     (d) => d.get('stageCode') === stage && d.get('decision') === decision && Number(d.get('approvalCycle')) === c.cycle,
   );
 
-type Readiness = { confirmed?: boolean; payrollPeriod?: string; originCompanyId?: number; destinationCompanyId?: number };
+interface Readiness {
+  confirmed?: boolean;
+  payrollPeriod?: string;
+  originCompanyId?: number;
+  destinationCompanyId?: number;
+}
 
 /** Current-cycle HR Manager payroll readiness for a cross-SBU request (D24), or null. */
 export function payrollReadiness(c: CompletionCase) {

@@ -1,7 +1,7 @@
 import type { Request } from 'express';
 import { ApiError } from '../../utils/api-error';
 
-export type AuthenticatedUser = {
+export interface AuthenticatedUser {
   id: number;
   email: string;
   profileType: string;
@@ -16,7 +16,7 @@ export type AuthenticatedUser = {
   };
   isSupervisor: boolean;
   isUserAdmin: boolean;
-};
+}
 
 export const requireUser = (req: Request): AuthenticatedUser => {
   if (!req.user) {

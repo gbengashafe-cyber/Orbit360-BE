@@ -11,13 +11,13 @@ export class PayrollRepository {
       [db.col('PayrollBatch.pay_period'), 'payPeriod'],
       [db.col('PayrollBatch.status'), 'status'],
       [db.literal('NULL'), 'paymentDate'],
-    ] as [ReturnType<typeof db.col>, string][],
+    ] as Array<[ReturnType<typeof db.col>, string]>,
   };
   static readonly create = (payroll: CreationAttributes<Payroll>, transaction: Transaction) => {
     return Payroll.create(payroll, { transaction });
   };
 
-  static readonly bulkCreate = (payrollData: CreationAttributes<Payroll>[], transaction: Transaction) => {
+  static readonly bulkCreate = (payrollData: Array<CreationAttributes<Payroll>>, transaction: Transaction) => {
     return Payroll.bulkCreate(payrollData, { transaction });
   };
 

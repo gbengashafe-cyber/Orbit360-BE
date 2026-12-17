@@ -10,11 +10,11 @@ export interface HRFolderAttributes {
 }
 
 export class HRFolder extends Model<HRFolderAttributes> implements HRFolderAttributes {
-  public id!: string;
-  public name!: string;
-  public parent_folder_id!: string;
-  public readonly created_at!: Date;
-  public readonly updated_at!: Date;
+  id!: string;
+  name!: string;
+  parent_folder_id!: string;
+  readonly created_at!: Date;
+  readonly updated_at!: Date;
 }
 
 HRFolder.init(

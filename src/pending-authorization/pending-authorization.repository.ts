@@ -29,10 +29,10 @@ import { User } from '../features/users/user.model';
 import { PendingModuleItemsProps } from './pending-authorization.service';
 import { BaseRepositoryParams } from '../types/repository-params.type';
 
-type TrainingAuthorizationScope = {
+interface TrainingAuthorizationScope {
   supervisorEmployeeId?: number;
   includeHrApprovals: boolean;
-};
+}
 
 const authorizationScope = ({ supervisorEmployeeId, includeHrApprovals }: TrainingAuthorizationScope) => {
   const supervisorPendingItems = supervisorEmployeeId
@@ -164,7 +164,7 @@ export class AuthorizationRepository {
     userEmployeeId: number,
     trainingScope: TrainingAuthorizationScope = { includeHrApprovals: false },
   ) => {
-    const tasks: Promise<{ key: string; count: number }>[] = [];
+    const tasks: Array<Promise<{ key: string; count: number }>> = [];
 
     if (modules.includes('COMPANIES')) {
       tasks.push(

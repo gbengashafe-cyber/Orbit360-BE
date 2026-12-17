@@ -7,14 +7,14 @@ import { changeRequestStatus, EmployeeChangeRequest } from './employee-change-re
 import { employeeStatus } from './employee-schema';
 import { Employee } from './employee.model';
 
-export type ReadAllProps = {
+export interface ReadAllProps {
   rows: number;
   page: number;
   companyId: number;
   filters: { [key: string]: any };
   orderBy?: string;
   orderDirection?: 'ASC' | 'DESC';
-};
+}
 
 export const DEFAULT_EMPLOYEE_INCLUDE_FIELDS = ['id', 'firstName', 'lastName', 'staffId', 'email'];
 

@@ -6,15 +6,15 @@ export const JOB_POSTING_STATUS = ['DRAFT', 'PENDING_APPROVAL', 'ACTIVE', 'CLOSE
 
 export class JobPosting extends Model<InferAttributes<JobPosting>, InferCreationAttributes<JobPosting>> {
   declare id: CreationOptional<number>;
-  public title!: string;
-  public description!: string;
-  public department!: string;
-  public location!: string;
-  public employment_type!: 'full_time' | 'part_time' | 'contract' | 'temporary';
-  public salary_range_min!: number;
-  public salary_range_max!: number;
-  public requirements!: string;
-  public posted_date!: Date;
+  title!: string;
+  description!: string;
+  department!: string;
+  location!: string;
+  employment_type!: 'full_time' | 'part_time' | 'contract' | 'temporary';
+  salary_range_min!: number;
+  salary_range_max!: number;
+  requirements!: string;
+  posted_date!: Date;
   declare status: CreationOptional<(typeof JOB_POSTING_STATUS)[number]>;
   declare created_by: ForeignKey<User['id']>;
   declare approved_by: CreationOptional<ForeignKey<User['id']>>;

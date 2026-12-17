@@ -14,7 +14,10 @@ export const hrPermission: Record<HrAuthority, string> = {
   HR_OFFICER: 'REVIEW_STAFF_MOVEMENT',
   HR_MANAGER: 'APPROVE_STAFF_MOVEMENT',
 };
-export type Coverage = { group: boolean; companies: number[] };
+export interface Coverage {
+  group: boolean;
+  companies: number[];
+}
 
 const lagosToday = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit' }).format(
@@ -61,13 +64,13 @@ export async function coverage(
 export const covers = (scope: Coverage | null, companies: number[]) =>
   !!scope && (scope.group || companies.every((company) => scope.companies.includes(company)));
 
-export type ActorContext = {
+export interface ActorContext {
   actor: MovementIdentity;
   officer: Coverage | null;
   manager: Coverage | null;
   supervises: boolean;
   capable: boolean;
-};
+}
 
 /** Resolves the caller's Staff Movement capabilities once per transaction. */
 export async function actorContext(userId: number, transaction: Transaction): Promise<ActorContext | null> {

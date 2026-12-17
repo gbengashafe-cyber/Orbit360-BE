@@ -25,7 +25,13 @@ const models = {
   headcount: MovementHeadcount,
 };
 type Kind = keyof typeof models;
-type Entry = { kind: Kind; id: number; created: string; companyId: number; values: Record<string, string | number> };
+interface Entry {
+  kind: Kind;
+  id: number;
+  created: string;
+  companyId: number;
+  values: Record<string, string | number>;
+}
 const file = resolve('node_modules/.cache/orbit360/manual-movement-seed.json');
 async function main() {
   const env = process.env;
@@ -94,7 +100,7 @@ async function main() {
       throw Error('Expected existing local test account mappings');
     }
     for (const companyId of new Set(anchors.map((p) => p.companyId))) {
-      const sets: [Kind, string[][]][] = [
+      const sets: Array<[Kind, string[][]]> = [
         [
           'branches',
           [

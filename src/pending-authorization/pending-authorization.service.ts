@@ -4,14 +4,14 @@ import { BaseRepositoryParams } from '../types/repository-params.type';
 import { ApiError } from '../utils/api-error';
 import { AuthorizationRepository } from './pending-authorization.repository';
 
-export type PendingModuleItemsProps = {
+export interface PendingModuleItemsProps {
   moduleName: string;
   userId: number;
   userEmployeeId: number;
   isUserAdmin: boolean;
   userIsSupervisor: boolean;
   usersPermissions: string[];
-};
+}
 
 export class AuthorizationService {
   static readonly getGroupedPending = async ({

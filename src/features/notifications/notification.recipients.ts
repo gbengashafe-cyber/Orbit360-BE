@@ -12,7 +12,7 @@ import { User } from '../users/user.model';
  * Reviewer events use persisted assignment or action permissions, subject to employment and maker exclusions.
  */
 export type RecipientRef = WorkflowRecipient | { kind: 'user'; userId: number } | { kind: 'employee'; employeeId: number };
-export type WorkflowRecipient = {
+export interface WorkflowRecipient {
   kind: 'workflow';
   permission?: Permission;
   supervisorOf?: number;
@@ -20,13 +20,19 @@ export type WorkflowRecipient = {
   assignedUserId?: number;
   excludeEmployeeId?: number;
   excludeUserId?: number;
-};
+}
 type UserRef = Extract<RecipientRef, { kind: 'user' }>;
 type EmployeeRef = Extract<RecipientRef, { kind: 'employee' }>;
 
 export type UnresolvedReason = 'user_not_found' | 'employee_not_found' | 'employee_has_no_user';
-export type UnresolvedRecipient = { ref: RecipientRef; reason: UnresolvedReason };
-export type ResolvedRecipients = { userIds: number[]; unresolved: UnresolvedRecipient[] };
+export interface UnresolvedRecipient {
+  ref: RecipientRef;
+  reason: UnresolvedReason;
+}
+export interface ResolvedRecipients {
+  userIds: number[];
+  unresolved: UnresolvedRecipient[];
+}
 
 // Logs carry ids only, never names or email addresses.
 const describe = (ref: RecipientRef) => {

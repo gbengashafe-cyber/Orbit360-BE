@@ -6,19 +6,19 @@ import { Loan } from '../loans/loan.model';
 import { LoanService } from '../loans/loan-service';
 import { ApiError } from '../../utils/api-error';
 
-type TaxBreakDown = {
+type TaxBreakDown = Array<{
   band: string;
   taxablePortion: number;
   rate: string;
   tax: number;
-}[];
+}>;
 
-type PayeProps = {
+interface PayeProps {
   annualGross: number;
   annualPension: number;
   annualNhf: number;
   annualRentRelief: number;
-};
+}
 const calculatePAYE = ({ annualGross, annualPension, annualNhf, annualRentRelief }: PayeProps) => {
   const gross = new Decimal(annualGross);
   const pension = new Decimal(annualPension);
@@ -116,13 +116,13 @@ type Year = `20${number}${number}`;
 type Month = `0${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}` | `1${0 | 1 | 2}`;
 export type PayPeriod = `${Year}-${Month}`;
 
-type CalculatePayroll = {
+interface CalculatePayroll {
   employee: Employee;
   payrollLoans: Loan[];
   payPeriod: PayPeriod;
   pensionRate: number;
   payFactor?: number;
-};
+}
 
 const calculatePayroll = ({ employee, payrollLoans, payPeriod, pensionRate = 0.08, payFactor = 1 }: CalculatePayroll) => {
   const { annualBasicSalary, annualHousingAllowance, annualTransportAllowance, annualLeaveAllowance, annualOtherAllowances } =
@@ -157,7 +157,7 @@ const calculatePayroll = ({ employee, payrollLoans, payPeriod, pensionRate = 0.0
   });
   const monthlyTax = new Decimal(annualTax).div(12);
 
-  const applicableLoansForPeriod = [] as CreationAttributes<LoanPayment>[];
+  const applicableLoansForPeriod = [] as Array<CreationAttributes<LoanPayment>>;
 
   let loanDeduction = new Decimal(0);
   for (const loan of payrollLoans) {

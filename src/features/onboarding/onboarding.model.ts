@@ -17,17 +17,17 @@ export interface OnboardingAttributes {
 }
 
 export class Onboarding extends Model<OnboardingAttributes> implements OnboardingAttributes {
-  public id!: number;
+  id!: number;
   declare decisionVersion: number;
-  public employeeId!: number;
-  public documentType!: string;
-  public documentName!: string;
-  public documentUrl!: string;
-  public status!: 'pending' | 'submitted' | 'approved' | 'rejected';
-  public submittedAt!: Date;
-  public reviewedBy!: number;
-  public reviewedAt!: Date;
-  public notes!: string;
+  employeeId!: number;
+  documentType!: string;
+  documentName!: string;
+  documentUrl!: string;
+  status!: 'pending' | 'submitted' | 'approved' | 'rejected';
+  submittedAt!: Date;
+  reviewedBy!: number;
+  reviewedAt!: Date;
+  notes!: string;
 }
 
 Onboarding.init(

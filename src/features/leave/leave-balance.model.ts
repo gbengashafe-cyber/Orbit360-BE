@@ -13,13 +13,13 @@ export interface LeaveBalanceAttributes {
 }
 
 export class LeaveBalance extends Model<LeaveBalanceAttributes> implements LeaveBalanceAttributes {
-  public id!: number;
-  public employeeId!: number;
-  public leaveType!: string;
-  public totalDays!: number;
-  public usedDays!: number;
-  public remainingDays!: number;
-  public year!: number;
+  id!: number;
+  employeeId!: number;
+  leaveType!: string;
+  totalDays!: number;
+  usedDays!: number;
+  remainingDays!: number;
+  year!: number;
 }
 
 LeaveBalance.init(

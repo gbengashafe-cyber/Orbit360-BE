@@ -3,24 +3,24 @@ import { Employee } from '../features/employee/employee.model';
 import { Leave } from '../features/leave/leave.model';
 import { Loan } from '../features/loans/loan.model';
 
-type AggregatedMetrics = {
+interface AggregatedMetrics {
   totalHeadcount: number;
   totalExited: number;
   avgSalary: number;
   minSalary: number;
   maxSalary: number;
-};
+}
 
-type AggregatedLeave = {
+interface AggregatedLeave {
   pendingRequests: number;
   currentlyOnLeave: number;
-};
+}
 
-export type DashboardStatsParams = {
+export interface DashboardStatsParams {
   startDate: Date;
   endDate: Date;
   departmentId?: number;
-};
+}
 
 export class DashboardRepository {
   static readonly getGeneralMetrics = async (departmentId?: number) => {
@@ -98,7 +98,7 @@ export class DashboardRepository {
       group: [literal("DATE_FORMAT(exit_date, '%Y-%m')") as any as string],
       order: [[literal('month'), 'ASC']],
       raw: true,
-    }) as unknown as Promise<{ month: string; count: number }[]>;
+    }) as unknown as Promise<Array<{ month: string; count: number }>>;
   };
 
   static readonly getGenderDistribution = async (departmentId?: number) => {
@@ -115,7 +115,7 @@ export class DashboardRepository {
       where,
       group: ['gender'],
       raw: true,
-    }) as unknown as Promise<{ name: 'M' | 'F'; value: number }[]>;
+    }) as unknown as Promise<Array<{ name: 'M' | 'F'; value: number }>>;
   };
 
   static readonly getPendingLoanRequests = async () => {

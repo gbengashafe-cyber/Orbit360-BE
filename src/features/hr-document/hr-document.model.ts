@@ -14,15 +14,15 @@ export interface HRDocumentAttributes {
 }
 
 export class HRDocument extends Model<HRDocumentAttributes> implements HRDocumentAttributes {
-  public id!: string;
-  public name!: string;
-  public file_url!: string;
-  public document_type!: 'contract' | 'policy' | 'memo' | 'performance_review' | 'other';
-  public folder_id!: string | null;
-  public access_level!: 'private' | 'public';
-  public created_by!: string;
-  public readonly created_at!: Date;
-  public readonly updated_at!: Date;
+  id!: string;
+  name!: string;
+  file_url!: string;
+  document_type!: 'contract' | 'policy' | 'memo' | 'performance_review' | 'other';
+  folder_id!: string | null;
+  access_level!: 'private' | 'public';
+  created_by!: string;
+  readonly created_at!: Date;
+  readonly updated_at!: Date;
 }
 
 HRDocument.init(

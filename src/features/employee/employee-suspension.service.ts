@@ -13,7 +13,11 @@ import { EmployeeDraft } from './employee-draft.model';
 import { Employee } from './employee.model';
 import { EmployeeSuspension, EmployeeSuspensionRequest } from './employee-suspension.model';
 
-type Terms = { startDate: string; endDate: string | null; payPercentage: number };
+interface Terms {
+  startDate: string;
+  endDate: string | null;
+  payPercentage: number;
+}
 type SuspensionInput =
   | (Terms & { requestType: 'CREATE' })
   | (Terms & { requestType: 'AMEND'; suspensionId: number })

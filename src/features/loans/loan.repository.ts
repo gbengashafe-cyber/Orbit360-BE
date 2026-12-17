@@ -4,11 +4,11 @@ import { LoanPayment } from './loan-payment.model';
 import { LoanType } from './loan-types/loan-types.model';
 import { Loan } from './loan.model';
 
-type ActiveLoanAggregate = {
+interface ActiveLoanAggregate {
   activeLoanSum: string | null;
   paidOffLoans: string | null;
   activeLoans: string | null;
-};
+}
 
 export class LoanRepository {
   static readonly getDashboard = async () => {
@@ -50,11 +50,11 @@ export class LoanRepository {
     });
   };
 
-  static readonly readEmployeesPayrollLoans = (employeeId: (number | string)[], transaction?: Transaction) => {
+  static readonly readEmployeesPayrollLoans = (employeeId: Array<number | string>, transaction?: Transaction) => {
     return Loan.findAll({ where: { employeeId, status: ['ACTIVE', 'PAID_OFF'] }, transaction });
   };
 
-  static readonly readEmployeesActiveLoans = (employeeId: (number | string)[], transaction?: Transaction) => {
+  static readonly readEmployeesActiveLoans = (employeeId: Array<number | string>, transaction?: Transaction) => {
     return Loan.findAll({ where: { employeeId, status: 'active' }, transaction });
   };
 
@@ -62,7 +62,7 @@ export class LoanRepository {
     return Loan.create(loan, { transaction });
   };
 
-  static readonly createLoanPayment = (loanPayment: CreationAttributes<LoanPayment>[], transaction: Transaction) => {
+  static readonly createLoanPayment = (loanPayment: Array<CreationAttributes<LoanPayment>>, transaction: Transaction) => {
     return LoanPayment.bulkCreate(loanPayment, { transaction });
   };
 

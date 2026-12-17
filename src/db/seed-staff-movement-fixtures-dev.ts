@@ -30,7 +30,7 @@ const ROLES: Record<string, string[]> = {
   'HR Manager': ['APPROVE_STAFF_MOVEMENT'],
 };
 // key, display name, SBU index, department key, role, supervisor key
-const PEOPLE: [string, string, number, string, string, string | null][] = [
+const PEOPLE: Array<[string, string, number, string, string, string | null]> = [
   ['initiator', 'Initiating Supervisor', 0, 'source', 'Supervisor', null],
   ['subject.same', 'Same SBU Subject', 0, 'source', 'Staff', 'initiator'],
   ['subject.cross', 'Cross SBU Subject', 0, 'source', 'Staff', 'initiator'],
@@ -43,7 +43,7 @@ const PEOPLE: [string, string, number, string, string, string | null][] = [
   ['hr.manager', 'HR Manager Both SBUs', 0, 'hr', 'HR Manager', null],
   ['hr.narrow', 'HR Officer SBU A Only', 0, 'hr', 'HR Officer', null],
 ];
-const DEPARTMENTS: [string, number, string][] = [
+const DEPARTMENTS: Array<[string, number, string]> = [
   ['source', 0, 'Fixture Source'],
   ['target', 0, 'Fixture Target'],
   ['hr', 0, 'Fixture HR'],
