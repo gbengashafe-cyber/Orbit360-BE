@@ -17,18 +17,18 @@ const createLeaveSchema = z.object({
     message: 'Invalid leave type',
   }),
   reason: z.string().optional().nullable(),
-  leave_period: z.enum(['full_day', 'half_day_morning', 'half_day_afternoon']).optional().nullable(),
-  selected_supervisor_id: z.preprocess(
+  leavePeriod: z.enum(['full_day', 'half_day_morning', 'half_day_afternoon']).optional().nullable(),
+  selectedSupervisorId: z.preprocess(
     (val) => (typeof val === 'string' && val ? parseInt(val, 10) : val),
     z.number().int().positive().optional().nullable(),
   ),
-  covering_employee_id: z.preprocess(
+  coveringEmployeeId: z.preprocess(
     (val) => (typeof val === 'string' && val ? parseInt(val, 10) : val),
     z.number().int().positive().optional().nullable(),
   ),
-  handover_notes: z.string().optional().nullable(),
-  emergency_contact: z.string().optional().nullable(),
-  alternative_email: z.email().optional().nullable(),
+  handoverNotes: z.string().optional().nullable(),
+  emergencyContact: z.string().optional().nullable(),
+  alternativeEmail: z.email().optional().nullable(),
   supporting_documents: z
     .array(
       z.object({

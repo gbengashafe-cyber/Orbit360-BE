@@ -95,11 +95,11 @@ export class HRDocumentController {
 
   static async createDocument(req: Request, res: Response, next: NextFunction) {
     try {
-      const { name, document_type, folder_id, access_level } = req.body;
+      const { name, documentType, folderId, accessLevel } = req.body;
       const files = (req as any).files || [];
 
       // Check if file was uploaded or file_url provided
-      let file_url = req.body.file_url;
+      let fileUrl = req.body.file_url;
 
       if (!name) {
         throw ApiError.badRequest('Document name is required');
@@ -124,14 +124,14 @@ export class HRDocumentController {
         fs.writeFileSync(filePath, file.buffer);
 
         // Store relative URL
-        file_url = `/documents/${fileName}`;
-      } else if (!file_url) {
+        fileUrl = `/documents/${fileName}`;
+      } else if (!fileUrl) {
         throw ApiError.badRequest('Either file upload or file_url is required');
       }
 
       // Validate that folder exists if folder_id is provided
-      if (folder_id) {
-        const folder = await HRFolderService.getFolderById(folder_id);
+      if (folderId) {
+        const folder = await HRFolderService.getFolderById(folderId);
         if (!folder) {
           throw ApiError.badRequest('Specified folder does not exist');
         }
@@ -139,10 +139,10 @@ export class HRDocumentController {
 
       const document = await HRDocumentService.createDocument(
         name,
-        file_url,
-        document_type,
-        folder_id,
-        access_level,
+        fileUrl,
+        documentType,
+        folderId,
+        accessLevel,
         String(req.user?.id),
       );
 
@@ -162,7 +162,7 @@ export class HRDocumentController {
     try {
       logger.info(`[getDocuments] Request received. User: ${req.user?.id}, Profile type: ${req.user?.profileType}`);
 
-      const { folder_id, search, document_type } = req.query;
+      const { folderId, search, documentType } = req.query;
       const userPermissions = req.user?.permissions || [];
       const hasManageDocsPermission = userPermissions.includes('MANAGE_DOCUMENTS');
 
@@ -171,10 +171,10 @@ export class HRDocumentController {
 
       if (search) {
         hrDocuments = await HRDocumentService.searchDocuments(String(search));
-      } else if (document_type) {
-        hrDocuments = await HRDocumentService.getDocumentsByType(String(document_type));
-      } else if (folder_id) {
-        hrDocuments = await HRDocumentService.getDocuments(String(folder_id));
+      } else if (documentType) {
+        hrDocuments = await HRDocumentService.getDocumentsByType(String(documentType));
+      } else if (folderId) {
+        hrDocuments = await HRDocumentService.getDocuments(String(folderId));
       } else {
         hrDocuments = await HRDocumentService.getDocuments();
       }
@@ -304,13 +304,13 @@ export class HRDocumentController {
 
   static async createFolder(req: Request, res: Response, next: NextFunction) {
     try {
-      const { name, parent_folder_id } = req.body;
+      const { name, parentFolderId } = req.body;
 
       if (!name) {
         throw ApiError.badRequest('Folder name is required');
       }
 
-      const folder = await HRFolderService.createFolder(name, parent_folder_id);
+      const folder = await HRFolderService.createFolder(name, parentFolderId);
 
       res.status(201).json(
         apiResponse({
@@ -331,16 +331,16 @@ export class HRDocumentController {
       const hasManageDocsPermission = userPermissions.includes('MANAGE_DOCUMENTS');
       logger.info(`[getFolders] User jobRoleId: ${userJobRole}, hasManageDocsPermission: ${hasManageDocsPermission}`);
 
-      const { hierarchy, parent_id } = req.query;
+      const { hierarchy, parentId } = req.query;
 
       let folders: any;
 
       if (hierarchy === 'true') {
         // Get full hierarchy
-        folders = await HRFolderService.getFolderHierarchy(parent_id ? String(parent_id) : undefined);
-      } else if (parent_id) {
+        folders = await HRFolderService.getFolderHierarchy(parentId ? String(parentId) : undefined);
+      } else if (parentId) {
         // Get subfolders of a specific folder
-        folders = await HRFolderService.getSubfolders(String(parent_id));
+        folders = await HRFolderService.getSubfolders(String(parentId));
       } else {
         // Get only root folders (no parent)
         folders = await HRFolderService.getRootFolders();

@@ -6,7 +6,7 @@ import { Employee } from './employee.model';
 
 export const employeeStatus = ['ACTIVE', 'SUSPENDED', 'EXITED', 'ON_LEAVE', 'PENDING_APPROVAL', 'CANCELLED'] as const;
 
-export const EmployeeFields: ModelAttributes<Model, any> = {
+export const employeeFields: ModelAttributes<Model, any> = {
   companyId: { type: DataTypes.INTEGER, allowNull: false, references: { model: Company, key: 'id' } },
   jobRoleId: { type: DataTypes.INTEGER, allowNull: false, references: { model: JobRole, key: 'id' } },
   departmentId: { type: DataTypes.INTEGER, allowNull: false, references: { model: Department, key: 'id' } },
@@ -120,4 +120,4 @@ export const EmployeeFields: ModelAttributes<Model, any> = {
   updatedAt: DataTypes.DATE,
 };
 
-export const EmployeeFieldKeys = Object.keys(EmployeeFields) as Array<keyof typeof EmployeeFields>;
+export const employeeFieldKeys = Object.keys(employeeFields) as Array<keyof typeof employeeFields>;

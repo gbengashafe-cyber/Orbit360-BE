@@ -13,7 +13,7 @@ import { Company } from '../company/company.model';
 import { Department } from '../department/department.model';
 import { JobRole } from '../job-role/job-role.model';
 import { User } from '../users/user.model';
-import { EmployeeFields, employeeStatus } from './employee-schema';
+import { employeeFields, employeeStatus } from './employee-schema';
 
 export class Employee extends Model<InferAttributes<Employee>, InferCreationAttributes<Employee>> {
   declare id: CreationOptional<number>;
@@ -76,7 +76,7 @@ Employee.init(
       autoIncrement: true,
       primaryKey: true,
     },
-    ...EmployeeFields,
+    ...employeeFields,
     createdAt: { type: DataTypes.DATE },
     updatedAt: { type: DataTypes.DATE },
     createdBy: {

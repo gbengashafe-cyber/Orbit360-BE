@@ -66,11 +66,11 @@ export class JobPostingController {
         description,
         department,
         location,
-        employment_type,
-        salary_range_min,
-        salary_range_max,
+        employment_type: employmentType,
+        salary_range_min: salaryRangeMin,
+        salary_range_max: salaryRangeMax,
         requirements,
-        created_by,
+        createdBy,
       } = req.body;
 
       const posting = await JobPosting.create({
@@ -78,13 +78,13 @@ export class JobPostingController {
         description,
         department,
         location,
-        employment_type,
-        salary_range_min,
-        salary_range_max,
+        employment_type: employmentType,
+        salary_range_min: salaryRangeMin,
+        salary_range_max: salaryRangeMax,
         requirements,
         posted_date: new Date(),
         status: 'PENDING_APPROVAL',
-        created_by,
+        created_by: createdBy,
       });
 
       res.status(201).json(
@@ -102,8 +102,16 @@ export class JobPostingController {
   static async update(req: Request, res: Response, next: NextFunction) {
     try {
       const { id } = req.params;
-      const { title, description, department, location, employment_type, salary_range_min, salary_range_max, requirements } =
-        req.body;
+      const {
+        title,
+        description,
+        department,
+        location,
+        employment_type: employmentType,
+        salary_range_min: salaryRangeMin,
+        salary_range_max: salaryRangeMax,
+        requirements,
+      } = req.body;
 
       const posting = await JobPosting.findByPk(id);
       if (!posting) {
@@ -115,9 +123,9 @@ export class JobPostingController {
         description,
         department,
         location,
-        employment_type,
-        salary_range_min,
-        salary_range_max,
+        employment_type: employmentType,
+        salary_range_min: salaryRangeMin,
+        salary_range_max: salaryRangeMax,
         requirements,
       });
 
@@ -136,7 +144,7 @@ export class JobPostingController {
   static async approve(req: Request, res: Response, next: NextFunction) {
     try {
       const { id } = req.params;
-      const { approved_by } = req.body;
+      const { approvedBy } = req.body;
 
       const posting = await JobPosting.findByPk(id);
       if (!posting) {
@@ -145,7 +153,7 @@ export class JobPostingController {
 
       await posting.update({
         status: 'ACTIVE',
-        approved_by,
+        approved_by: approvedBy,
         approved_date: new Date(),
       });
 

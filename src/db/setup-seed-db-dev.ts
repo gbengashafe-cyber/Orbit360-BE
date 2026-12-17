@@ -19,7 +19,7 @@ interface SBU {
 }
 
 const seedOrganizationalStructure = async () => {
-  const SBUs: SBU[] = [
+  const sbus: SBU[] = [
     {
       name: 'MFB',
       departments: [
@@ -128,15 +128,15 @@ const seedOrganizationalStructure = async () => {
   ];
 
   try {
-    for (const _sbu of SBUs) {
-      const [company] = await Company.findOrCreate({ where: { name: _sbu.name }, defaults: { name: _sbu.name } });
+    for (const sbu of sbus) {
+      const [company] = await Company.findOrCreate({ where: { name: sbu.name }, defaults: { name: sbu.name } });
 
-      for (const _department of _sbu.departments) {
-        const payload = { name: _department.name, companyId: company.id };
+      for (const departmentDefinition of sbu.departments) {
+        const payload = { name: departmentDefinition.name, companyId: company.id };
         const [department] = await Department.findOrCreate({ where: payload, defaults: payload });
 
-        for (const _jobRole of _department.jobRoles) {
-          const payload = { title: _jobRole, departmentId: department.id };
+        for (const jobRoleTitle of departmentDefinition.jobRoles) {
+          const payload = { title: jobRoleTitle, departmentId: department.id };
           await JobRole.findOrCreate({ where: payload, defaults: payload });
         }
       }
@@ -403,9 +403,9 @@ async function seed() {
       { type: 'casual', totalDays: 5, usedDays: 0 },
     ];
 
-    const employees_to_update = [employeeRecord, supervisorEmployee, hrSupervisorEmployee, hrEmployeeRecord];
+    const employeesToUpdate = [employeeRecord, supervisorEmployee, hrSupervisorEmployee, hrEmployeeRecord];
 
-    for (const emp of employees_to_update) {
+    for (const emp of employeesToUpdate) {
       if (emp) {
         const leaveBalances = leaveTypesDef.map(({ type, totalDays, usedDays }) => ({
           employeeId: emp.id,

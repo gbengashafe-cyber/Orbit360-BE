@@ -170,11 +170,11 @@ export class HRDocumentService {
    */
   static async searchDocuments(search_term: string) {
     try {
-      const { Op } = await import('sequelize');
+      const { Op: op } = await import('sequelize');
       const documents = await HRDocument.findAll({
         where: {
           name: {
-            [Op.like]: `%${search_term}%`,
+            [op.like]: `%${search_term}%`,
           },
         },
         order: [['created_at', 'DESC']],

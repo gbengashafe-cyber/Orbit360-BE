@@ -2,13 +2,13 @@ import { CreationOptional, DataTypes, ForeignKey, InferAttributes, InferCreation
 import { db } from '../db';
 import { User } from '../features/users/user.model';
 
-export const AuditAction = ['CREATE', 'UPDATE', 'DELETE', 'LOGIN', 'LOGOUT'] as const;
+export const auditAction = ['CREATE', 'UPDATE', 'DELETE', 'LOGIN', 'LOGOUT'] as const;
 const models = [...Object.keys(db.models)] as const;
 
 export class AuditLog extends Model<InferAttributes<AuditLog>, InferCreationAttributes<AuditLog>> {
   declare id: CreationOptional<number>;
   declare userId: ForeignKey<User['id']> | null;
-  declare action: (typeof AuditAction)[number];
+  declare action: (typeof auditAction)[number];
   declare entity: (typeof models)[number];
   declare entityId: string | null;
   declare description: string;
@@ -30,7 +30,7 @@ AuditLog.init(
     },
 
     action: {
-      type: DataTypes.ENUM(...Object.values(AuditAction)),
+      type: DataTypes.ENUM(...Object.values(auditAction)),
       allowNull: false,
     },
 

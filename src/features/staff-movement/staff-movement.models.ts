@@ -14,45 +14,45 @@ const active = () => ({ type: DataTypes.BOOLEAN, allowNull: false, defaultValue:
 const define = (tableName: string, fields: Record<string, unknown>): ModelStatic<Model> =>
   db.define(tableName, { id, ...fields } as never, { tableName, underscored: true, timestamps: true });
 
-export const MovementCategory = define('sm_categories', {
+export const movementCategory = define('sm_categories', {
   code: str(60),
   name: str(),
   active: active(),
   settings: DataTypes.JSON,
 });
 const organization = (table: string) => define(table, { companyId: required(), code: str(60), name: str(), active: active() });
-export const MovementLegalEntity = organization('sm_legal_entities');
-export const MovementBranch = organization('sm_branches');
-export const MovementLocation = organization('sm_locations');
-export const MovementGrade = organization('sm_grades');
-export const MovementCostCentre = organization('sm_cost_centres');
-export const MovementPosition = define('sm_positions', {
+export const movementLegalEntity = organization('sm_legal_entities');
+export const movementBranch = organization('sm_branches');
+export const movementLocation = organization('sm_locations');
+export const movementGrade = organization('sm_grades');
+export const movementCostCentre = organization('sm_cost_centres');
+export const movementPosition = define('sm_positions', {
   departmentId: required(),
   jobRoleId: required(),
   code: str(60),
   name: str(),
   active: active(),
 });
-export const MovementHeadcount = define('sm_headcounts', {
+export const movementHeadcount = define('sm_headcounts', {
   departmentId: required(),
   positionId: required(),
   approvedCount: required(),
   effectiveFrom: date(),
   effectiveTo: DataTypes.DATEONLY,
 });
-export const MovementWorkflow = define('sm_workflows', {
+export const movementWorkflow = define('sm_workflows', {
   companyId: DataTypes.INTEGER,
   categoryId: required(),
   name: str(),
   active: active(),
 });
-export const MovementWorkflowVersion = define('sm_workflow_versions', {
+export const movementWorkflowVersion = define('sm_workflow_versions', {
   workflowId: required(),
   version: required(),
   status: str(16),
   settings: DataTypes.JSON,
 });
-export const MovementApprovalStage = define('sm_approval_stages', {
+export const movementApprovalStage = define('sm_approval_stages', {
   versionId: required(),
   stageOrder: required(),
   stageCode: str(40),
@@ -61,7 +61,7 @@ export const MovementApprovalStage = define('sm_approval_stages', {
   mandatory: active(),
   settings: DataTypes.JSON,
 });
-export const MovementRequest = define('sm_requests', {
+export const movementRequest = define('sm_requests', {
   employeeId: required(),
   categoryId: DataTypes.INTEGER,
   workflowVersionId: DataTypes.INTEGER,
@@ -70,12 +70,12 @@ export const MovementRequest = define('sm_requests', {
   effectiveDate: DataTypes.DATEONLY,
   revision: required(),
 });
-export const MovementAssignmentSnapshot = define('sm_assignment_snapshots', {
+export const movementAssignmentSnapshot = define('sm_assignment_snapshots', {
   requestId: required(),
   kind: str(12),
   assignment: { type: DataTypes.JSON, allowNull: false },
 });
-export const MovementApprovalDecision = define('sm_approval_decisions', {
+export const movementApprovalDecision = define('sm_approval_decisions', {
   requestId: required(),
   // Legacy decisions reference a configurable stage; revised decisions use stageCode and approvalCycle.
   stageId: DataTypes.INTEGER,
@@ -87,7 +87,7 @@ export const MovementApprovalDecision = define('sm_approval_decisions', {
   requestRevision: DataTypes.INTEGER,
   evidence: DataTypes.JSON,
 });
-export const MovementRequestDetail = define('sm_request_details', {
+export const movementRequestDetail = define('sm_request_details', {
   companyId: required(),
   currentDepartmentId: required(),
   proposedDepartmentId: DataTypes.INTEGER,
@@ -100,8 +100,8 @@ export const MovementRequestDetail = define('sm_request_details', {
   form: DataTypes.JSON,
   routing: DataTypes.JSON,
 });
-MovementRequestDetail.belongsTo(MovementRequest, { foreignKey: 'id', as: 'request' });
-export const MovementHodAssignment = define('sm_hod_assignments', {
+movementRequestDetail.belongsTo(movementRequest, { foreignKey: 'id', as: 'request' });
+export const movementHodAssignment = define('sm_hod_assignments', {
   departmentId: required(),
   employeeId: required(),
   startsOn: date(),
@@ -109,7 +109,7 @@ export const MovementHodAssignment = define('sm_hod_assignments', {
   acting: { type: DataTypes.BOOLEAN, defaultValue: false },
   active: active(),
 });
-export const MovementDelegation = define('sm_delegations', {
+export const movementDelegation = define('sm_delegations', {
   hodAssignmentId: DataTypes.INTEGER,
   approverAssignmentId: DataTypes.INTEGER,
   principalUserId: required(),
@@ -121,35 +121,35 @@ export const MovementDelegation = define('sm_delegations', {
   active: active(),
 });
 
-for (const model of [MovementLegalEntity, MovementBranch, MovementLocation, MovementGrade, MovementCostCentre]) {
+for (const model of [movementLegalEntity, movementBranch, movementLocation, movementGrade, movementCostCentre]) {
   model.belongsTo(Company, { foreignKey: 'companyId' });
 }
-MovementPosition.belongsTo(Department, { foreignKey: 'departmentId' });
-MovementPosition.belongsTo(JobRole, { foreignKey: 'jobRoleId' });
-MovementHeadcount.belongsTo(Department, { foreignKey: 'departmentId' });
-MovementHeadcount.belongsTo(MovementPosition, { foreignKey: 'positionId' });
-MovementWorkflow.belongsTo(MovementCategory, { foreignKey: 'categoryId' });
-MovementWorkflow.hasMany(MovementWorkflowVersion, { foreignKey: 'workflowId', as: 'versions' });
-MovementWorkflowVersion.belongsTo(MovementWorkflow, { foreignKey: 'workflowId' });
-MovementWorkflowVersion.hasMany(MovementApprovalStage, { foreignKey: 'versionId', as: 'stages' });
-MovementApprovalStage.belongsTo(MovementWorkflowVersion, { foreignKey: 'versionId' });
-MovementRequest.belongsTo(Employee, { foreignKey: 'employeeId' });
-MovementRequest.belongsTo(User, { foreignKey: 'initiatedBy', as: 'initiator' });
-MovementRequest.belongsTo(MovementCategory, { foreignKey: 'categoryId' });
-MovementRequest.belongsTo(MovementWorkflowVersion, { foreignKey: 'workflowVersionId' });
-MovementRequest.hasMany(MovementAssignmentSnapshot, { foreignKey: 'requestId', as: 'snapshots' });
-MovementRequest.hasMany(MovementApprovalDecision, { foreignKey: 'requestId', as: 'decisions' });
-MovementAssignmentSnapshot.belongsTo(MovementRequest, { foreignKey: 'requestId' });
-MovementApprovalDecision.belongsTo(MovementRequest, { foreignKey: 'requestId' });
-MovementApprovalDecision.belongsTo(MovementApprovalStage, { foreignKey: 'stageId' });
-MovementApprovalDecision.belongsTo(User, { foreignKey: 'actorUserId', as: 'actor' });
-MovementHodAssignment.belongsTo(Department, { foreignKey: 'departmentId' });
-MovementHodAssignment.belongsTo(Employee, { foreignKey: 'employeeId' });
-MovementDelegation.belongsTo(Department, { foreignKey: 'departmentId' });
-MovementDelegation.belongsTo(User, { foreignKey: 'principalUserId', as: 'principal' });
-MovementDelegation.belongsTo(User, { foreignKey: 'delegateUserId', as: 'delegate' });
+movementPosition.belongsTo(Department, { foreignKey: 'departmentId' });
+movementPosition.belongsTo(JobRole, { foreignKey: 'jobRoleId' });
+movementHeadcount.belongsTo(Department, { foreignKey: 'departmentId' });
+movementHeadcount.belongsTo(movementPosition, { foreignKey: 'positionId' });
+movementWorkflow.belongsTo(movementCategory, { foreignKey: 'categoryId' });
+movementWorkflow.hasMany(movementWorkflowVersion, { foreignKey: 'workflowId', as: 'versions' });
+movementWorkflowVersion.belongsTo(movementWorkflow, { foreignKey: 'workflowId' });
+movementWorkflowVersion.hasMany(movementApprovalStage, { foreignKey: 'versionId', as: 'stages' });
+movementApprovalStage.belongsTo(movementWorkflowVersion, { foreignKey: 'versionId' });
+movementRequest.belongsTo(Employee, { foreignKey: 'employeeId' });
+movementRequest.belongsTo(User, { foreignKey: 'initiatedBy', as: 'initiator' });
+movementRequest.belongsTo(movementCategory, { foreignKey: 'categoryId' });
+movementRequest.belongsTo(movementWorkflowVersion, { foreignKey: 'workflowVersionId' });
+movementRequest.hasMany(movementAssignmentSnapshot, { foreignKey: 'requestId', as: 'snapshots' });
+movementRequest.hasMany(movementApprovalDecision, { foreignKey: 'requestId', as: 'decisions' });
+movementAssignmentSnapshot.belongsTo(movementRequest, { foreignKey: 'requestId' });
+movementApprovalDecision.belongsTo(movementRequest, { foreignKey: 'requestId' });
+movementApprovalDecision.belongsTo(movementApprovalStage, { foreignKey: 'stageId' });
+movementApprovalDecision.belongsTo(User, { foreignKey: 'actorUserId', as: 'actor' });
+movementHodAssignment.belongsTo(Department, { foreignKey: 'departmentId' });
+movementHodAssignment.belongsTo(Employee, { foreignKey: 'employeeId' });
+movementDelegation.belongsTo(Department, { foreignKey: 'departmentId' });
+movementDelegation.belongsTo(User, { foreignKey: 'principalUserId', as: 'principal' });
+movementDelegation.belongsTo(User, { foreignKey: 'delegateUserId', as: 'delegate' });
 
-export const MovementApproverAssignment = define('sm_approver_assignments', {
+export const movementApproverAssignment = define('sm_approver_assignments', {
   companyId: required(),
   departmentId: DataTypes.INTEGER,
   userId: required(),
@@ -159,7 +159,7 @@ export const MovementApproverAssignment = define('sm_approver_assignments', {
   active: active(),
 });
 /** D20: explicit HR organizational scope. companyId NULL is a deliberately granted group-wide scope. */
-export const MovementHrScope = define('sm_hr_scopes', {
+export const movementHrScope = define('sm_hr_scopes', {
   userId: required(),
   authority: str(16),
   companyId: DataTypes.INTEGER,
@@ -169,10 +169,10 @@ export const MovementHrScope = define('sm_hr_scopes', {
   grantedBy: required(),
   revokedBy: DataTypes.INTEGER,
 });
-MovementHrScope.belongsTo(User, { foreignKey: 'userId', as: 'user' });
-MovementHrScope.belongsTo(Company, { foreignKey: 'companyId' });
+movementHrScope.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+movementHrScope.belongsTo(Company, { foreignKey: 'companyId' });
 /** Revision 3 (D5, D6): resumption evidence; one row per completed movement (request_id is the key). */
-export const MovementResumption = db.define(
+export const movementResumption = db.define(
   'sm_resumptions',
   {
     requestId: { type: DataTypes.INTEGER, primaryKey: true },
@@ -187,7 +187,7 @@ export const MovementResumption = db.define(
   } as never,
   { tableName: 'sm_resumptions', underscored: true, timestamps: true },
 );
-export const MovementAudit = define('sm_audit_events', {
+export const movementAudit = define('sm_audit_events', {
   actorUserId: required(),
   resource: str(64),
   recordId: required(),
@@ -199,14 +199,14 @@ const protectedWrite = () => {
   throw new Error('Protected Staff Movement history');
 };
 for (const model of [
-  MovementAudit,
-  MovementWorkflowVersion,
-  MovementApprovalStage,
-  MovementRequest,
-  MovementAssignmentSnapshot,
-  MovementHrScope,
-  MovementResumption,
-  MovementApprovalDecision,
+  movementAudit,
+  movementWorkflowVersion,
+  movementApprovalStage,
+  movementRequest,
+  movementAssignmentSnapshot,
+  movementHrScope,
+  movementResumption,
+  movementApprovalDecision,
 ]) {
   model.beforeDestroy(protectedWrite);
   model.beforeBulkDestroy(protectedWrite);
@@ -219,11 +219,11 @@ for (const model of [
   });
 }
 for (const model of [
-  MovementAudit,
-  MovementApprovalStage,
-  MovementAssignmentSnapshot,
-  MovementApprovalDecision,
-  MovementResumption,
+  movementAudit,
+  movementApprovalStage,
+  movementAssignmentSnapshot,
+  movementApprovalDecision,
+  movementResumption,
 ]) {
   model.beforeUpdate(protectedWrite);
 }
@@ -233,19 +233,46 @@ async function requireDraftStages(stages: Model[], transaction?: Transaction | n
     throw new Error('Stage creation requires a transaction');
   }
   for (const versionId of new Set(stages.map((row) => Number(row.get('versionId'))))) {
-    const version = await MovementWorkflowVersion.findByPk(versionId, { transaction, lock: transaction.LOCK.UPDATE });
+    const version = await movementWorkflowVersion.findByPk(versionId, { transaction, lock: transaction.LOCK.UPDATE });
     if (
       version?.get('status') !== 'DRAFT' ||
-      (await MovementRequest.count({ where: { workflowVersionId: versionId }, transaction }))
+      (await movementRequest.count({ where: { workflowVersionId: versionId }, transaction }))
     ) {
       protectedWrite();
     }
   }
 }
-MovementApprovalStage.beforeCreate((row, { transaction }) => requireDraftStages([row], transaction));
-MovementApprovalStage.beforeBulkCreate((rows, { transaction }) => requireDraftStages(rows, transaction));
+movementApprovalStage.beforeCreate((row, { transaction }) => requireDraftStages([row], transaction));
+movementApprovalStage.beforeBulkCreate((rows, { transaction }) => requireDraftStages(rows, transaction));
 const lifecycleWrites = new WeakSet<Model>();
-MovementWorkflowVersion.beforeUpdate((row) => {
+
+// Preserve the existing module export names while model values use the backend's
+// required camelCase variable convention internally.
+export {
+  movementApprovalDecision as MovementApprovalDecision,
+  movementApprovalStage as MovementApprovalStage,
+  movementApproverAssignment as MovementApproverAssignment,
+  movementAssignmentSnapshot as MovementAssignmentSnapshot,
+  movementAudit as MovementAudit,
+  movementBranch as MovementBranch,
+  movementCategory as MovementCategory,
+  movementCostCentre as MovementCostCentre,
+  movementDelegation as MovementDelegation,
+  movementGrade as MovementGrade,
+  movementHeadcount as MovementHeadcount,
+  movementHodAssignment as MovementHodAssignment,
+  movementHrScope as MovementHrScope,
+  movementLegalEntity as MovementLegalEntity,
+  movementLocation as MovementLocation,
+  movementPosition as MovementPosition,
+  movementRequest as MovementRequest,
+  movementRequestDetail as MovementRequestDetail,
+  movementResumption as MovementResumption,
+  movementWorkflow as MovementWorkflow,
+  movementWorkflowVersion as MovementWorkflowVersion,
+};
+
+movementWorkflowVersion.beforeUpdate((row) => {
   if (!lifecycleWrites.has(row) || (row.changed() || []).some((key) => !['status', 'updatedAt'].includes(key))) {
     protectedWrite();
   }
@@ -262,26 +289,26 @@ export async function changeVersionStatus(row: Model, status: 'ACTIVE' | 'RETIRE
   }
 }
 
-MovementWorkflowVersion.beforeCreate((row) => {
+movementWorkflowVersion.beforeCreate((row) => {
   if (row.get('status') !== 'DRAFT') {
     protectedWrite();
   }
 });
-MovementWorkflowVersion.beforeBulkCreate(protectedWrite);
-MovementRequest.beforeUpdate(protectedWrite);
-MovementRequest.beforeBulkCreate(protectedWrite);
-MovementRequest.beforeCreate(async (row, { transaction }) => {
+movementWorkflowVersion.beforeBulkCreate(protectedWrite);
+movementRequest.beforeUpdate(protectedWrite);
+movementRequest.beforeBulkCreate(protectedWrite);
+movementRequest.beforeCreate(async (row, { transaction }) => {
   if (!transaction || row.get('status') !== 'DRAFT' || row.get('revision') !== 1) {
     protectedWrite();
   }
   if (row.get('workflowVersionId') == null) {
     return;
   }
-  const version = await MovementWorkflowVersion.findByPk(Number(row.get('workflowVersionId')), { transaction, lock: true });
+  const version = await movementWorkflowVersion.findByPk(Number(row.get('workflowVersionId')), { transaction, lock: true });
   if (version?.get('status') !== 'ACTIVE') {
     protectedWrite();
   }
-  const workflow = await MovementWorkflow.findByPk(Number(version?.get('workflowId')), { transaction });
+  const workflow = await movementWorkflow.findByPk(Number(version?.get('workflowId')), { transaction });
   const employee = await Employee.findByPk(Number(row.get('employeeId')), { transaction });
   if (!employee || (workflow?.get('companyId') != null && workflow.get('companyId') !== employee.companyId)) {
     protectedWrite();

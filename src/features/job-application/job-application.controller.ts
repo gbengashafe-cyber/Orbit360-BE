@@ -10,14 +10,14 @@ export class JobApplicationController {
     try {
       const { page, rows } = req.pagination!;
       const offset = (page - 1) * rows;
-      const { status, job_posting_id } = req.query;
+      const { status, jobPostingId } = req.query;
 
       const whereClause: any = {};
       if (status) {
         whereClause.status = status;
       }
-      if (job_posting_id) {
-        whereClause.job_posting_id = job_posting_id;
+      if (jobPostingId) {
+        whereClause.job_posting_id = jobPostingId;
       }
 
       const { count, rows: applications } = await JobApplication.findAndCountAll({
@@ -109,21 +109,21 @@ export class JobApplicationController {
 
   static async create(req: Request, res: Response, next: NextFunction) {
     try {
-      const { job_posting_id, applicant_name, applicant_email, applicant_phone, resume_url, cover_letter } = req.body;
+      const { jobPostingId, applicantName, applicantEmail, applicantPhone, resumeUrl, coverLetter } = req.body;
 
       // Verify job posting exists
-      const jobPosting = await JobPosting.findByPk(job_posting_id);
+      const jobPosting = await JobPosting.findByPk(jobPostingId);
       if (!jobPosting) {
         throw ApiError.notFound('Job posting not found');
       }
 
       const application = await JobApplication.create({
-        job_posting_id,
-        applicant_name,
-        applicant_email,
-        applicant_phone,
-        resume_url,
-        cover_letter,
+        job_posting_id: jobPostingId,
+        applicant_name: applicantName,
+        applicant_email: applicantEmail,
+        applicant_phone: applicantPhone,
+        resume_url: resumeUrl,
+        cover_letter: coverLetter,
         applied_date: new Date(),
         status: 'applied',
       });
@@ -143,7 +143,7 @@ export class JobApplicationController {
   static async updateStatus(req: Request, res: Response, next: NextFunction) {
     try {
       const { id } = req.params;
-      const { status, interview_date, interview_notes, rating } = req.body;
+      const { status, interviewDate, interviewNotes, rating } = req.body;
 
       const application = await JobApplication.findByPk(id);
       if (!application) {
@@ -152,8 +152,8 @@ export class JobApplicationController {
 
       await application.update({
         status,
-        interview_date,
-        interview_notes,
+        interview_date: interviewDate,
+        interview_notes: interviewNotes,
         rating,
       });
 
@@ -172,7 +172,7 @@ export class JobApplicationController {
   static async scheduleInterview(req: Request, res: Response, next: NextFunction) {
     try {
       const { id } = req.params;
-      const { interview_date, interview_notes } = req.body;
+      const { interviewDate, interviewNotes } = req.body;
 
       const application = await JobApplication.findByPk(id);
       if (!application) {
@@ -181,8 +181,8 @@ export class JobApplicationController {
 
       await application.update({
         status: 'interview_scheduled',
-        interview_date,
-        interview_notes,
+        interview_date: interviewDate,
+        interview_notes: interviewNotes,
       });
 
       res.json(

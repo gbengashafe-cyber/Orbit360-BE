@@ -10,7 +10,7 @@ import { Goal } from './goal.model';
 export class PerformanceDashboardController {
   static async getDashboard(req: Request, res: Response, next: NextFunction) {
     try {
-      const { employee_id } = req.query;
+      const { employeeId } = req.query;
 
       // Get active appraisal cycles
       const activeAppraisalCycles = await AppraisalCycle.count({
@@ -36,8 +36,8 @@ export class PerformanceDashboardController {
 
       // Get active goals
       const activeGoalsQuery: any = { status: ['in_progress', 'not_started'] };
-      if (employee_id) {
-        activeGoalsQuery.employee_id = employee_id;
+      if (employeeId) {
+        activeGoalsQuery.employee_id = employeeId;
       }
 
       const activeGoals = await Goal.count({
@@ -46,13 +46,13 @@ export class PerformanceDashboardController {
 
       // Get average goal completion percentage
       let goalStats;
-      if (employee_id && typeof employee_id === 'string' && !isNaN(Number(employee_id))) {
+      if (employeeId && typeof employeeId === 'string' && !isNaN(Number(employeeId))) {
         goalStats = await Goal.findAll({
           attributes: [['AVG(completion_percentage)', 'avg_completion']],
-          where: { employee_id: Number(employee_id) },
+          where: { employee_id: Number(employeeId) },
           raw: true,
         });
-      } else if (!employee_id) {
+      } else if (!employeeId) {
         goalStats = await Goal.findAll({
           attributes: [['AVG(completion_percentage)', 'avg_completion']],
           raw: true,
@@ -104,14 +104,14 @@ export class GoalController {
     try {
       const { page = 1, rows = 10 } = req.pagination || {};
       const offset = ((page as number) - 1) * (rows as number);
-      const { status, employee_id } = req.query;
+      const { status, employeeId } = req.query;
 
       const whereClause: any = {};
       if (status) {
         whereClause.status = status;
       }
-      if (employee_id) {
-        whereClause.employee_id = employee_id;
+      if (employeeId) {
+        whereClause.employee_id = employeeId;
       }
 
       const { count, rows: goals } = await Goal.findAndCountAll({
@@ -150,18 +150,18 @@ export class GoalController {
 
   static async create(req: Request, res: Response, next: NextFunction) {
     try {
-      const { employee_id, title, description, target_value, start_date, end_date, assigned_by } = req.body;
+      const { employeeId, title, description, targetValue, startDate, endDate, assignedBy } = req.body;
 
       const goal = await Goal.create({
-        employee_id,
+        employee_id: employeeId,
         title,
         description,
-        target_value,
+        target_value: targetValue,
         current_progress: 0,
         status: 'not_started',
-        start_date,
-        end_date,
-        assigned_by,
+        start_date: startDate,
+        end_date: endDate,
+        assigned_by: assignedBy,
         completion_percentage: 0,
       });
 
@@ -192,7 +192,7 @@ export class GoalController {
   static async updateProgress(req: Request, res: Response, next: NextFunction) {
     try {
       const { id } = req.params;
-      const { current_progress, completion_percentage, status } = req.body;
+      const { currentProgress, completionPercentage, status } = req.body;
       const goal = await Goal.findByPk(id);
 
       if (!goal) {
@@ -200,8 +200,8 @@ export class GoalController {
       }
 
       await goal.update({
-        current_progress: current_progress ?? goal.current_progress,
-        completion_percentage: completion_percentage ?? goal.completion_percentage,
+        current_progress: currentProgress ?? goal.current_progress,
+        completion_percentage: completionPercentage ?? goal.completion_percentage,
         status: status ?? goal.status,
       });
 
@@ -282,16 +282,16 @@ export class AppraisalController {
 
   static async createCycle(req: Request, res: Response, next: NextFunction) {
     try {
-      const { cycle_name, description, start_date, end_date, review_deadline, created_by, department } = req.body;
+      const { cycleName, description, startDate, endDate, reviewDeadline, createdBy, department } = req.body;
 
       const cycle = await AppraisalCycle.create({
-        cycle_name,
+        cycle_name: cycleName,
         description,
-        start_date,
-        end_date,
-        review_deadline,
+        start_date: startDate,
+        end_date: endDate,
+        review_deadline: reviewDeadline,
         status: 'planning',
-        created_by,
+        created_by: createdBy,
         department,
       });
 
@@ -357,17 +357,17 @@ export class AppraisalController {
     try {
       const { page = 1, rows = 10 } = req.pagination || {};
       const offset = ((page as number) - 1) * (rows as number);
-      const { status, appraisal_cycle_id, employee_id } = req.query;
+      const { status, appraisalCycleId, employeeId } = req.query;
 
       const whereClause: any = {};
       if (status) {
         whereClause.status = status;
       }
-      if (appraisal_cycle_id) {
-        whereClause.appraisal_cycle_id = appraisal_cycle_id;
+      if (appraisalCycleId) {
+        whereClause.appraisal_cycle_id = appraisalCycleId;
       }
-      if (employee_id) {
-        whereClause.employee_id = employee_id;
+      if (employeeId) {
+        whereClause.employee_id = employeeId;
       }
 
       const { count, rows: appraisals } = await Appraisal.findAndCountAll({
@@ -406,15 +406,15 @@ export class AppraisalController {
 
   static async submitAppraisal(req: Request, res: Response, next: NextFunction) {
     try {
-      const { appraisal_cycle_id, employee_id, manager_id, performance_summary, strengths, areas_for_improvement } = req.body;
+      const { appraisalCycleId, employeeId, managerId, performanceSummary, strengths, areasForImprovement } = req.body;
 
       const appraisal = await Appraisal.create({
-        appraisal_cycle_id,
-        employee_id,
-        manager_id,
-        performance_summary,
+        appraisal_cycle_id: appraisalCycleId,
+        employee_id: employeeId,
+        manager_id: managerId,
+        performance_summary: performanceSummary,
         strengths,
-        areas_for_improvement,
+        areas_for_improvement: areasForImprovement,
         status: 'in_progress',
         submitted_date: new Date(),
       });
@@ -463,7 +463,7 @@ export class AppraisalController {
   static async reviewAppraisal(req: Request, res: Response, next: NextFunction) {
     try {
       const { id } = req.params;
-      const { overall_rating, goals_achievement } = req.body;
+      const { overallRating, goalsAchievement } = req.body;
       const appraisal = await Appraisal.findByPk(id);
 
       if (!appraisal) {
@@ -471,8 +471,8 @@ export class AppraisalController {
       }
 
       await appraisal.update({
-        overall_rating,
-        goals_achievement,
+        overall_rating: overallRating,
+        goals_achievement: goalsAchievement,
         status: 'reviewed',
         reviewed_date: new Date(),
       });

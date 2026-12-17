@@ -6,11 +6,11 @@ export const createJobPostingSchema = z.object({
   description: z.string().min(10, 'Description must be at least 10 characters'),
   department: z.string().min(1, 'Department is required'),
   location: z.string().min(1, 'Location is required'),
-  employment_type: z.enum(['full_time', 'part_time', 'contract', 'temporary'], { message: 'Invalid employment type' }).optional(),
-  salary_range_min: z.number().positive('Salary range minimum must be positive').optional(),
-  salary_range_max: z.number().positive('Salary range maximum must be positive').optional(),
+  employmentType: z.enum(['full_time', 'part_time', 'contract', 'temporary'], { message: 'Invalid employment type' }).optional(),
+  salaryRangeMin: z.number().positive('Salary range minimum must be positive').optional(),
+  salaryRangeMax: z.number().positive('Salary range maximum must be positive').optional(),
   requirements: z.string().optional(),
-  created_by: z.string().min(1, 'Created by is required'),
+  createdBy: z.string().min(1, 'Created by is required'),
 });
 
 const updateJobPostingSchema = z.object({
@@ -18,20 +18,20 @@ const updateJobPostingSchema = z.object({
   description: z.string().min(10, 'Description must be at least 10 characters').optional(),
   department: z.string().min(1, 'Department is required').optional(),
   location: z.string().min(1, 'Location is required').optional(),
-  employment_type: z.enum(['full_time', 'part_time', 'contract', 'temporary'], { message: 'Invalid employment type' }).optional(),
-  salary_range_min: z.number().positive('Salary range minimum must be positive').optional(),
-  salary_range_max: z.number().positive('Salary range maximum must be positive').optional(),
+  employmentType: z.enum(['full_time', 'part_time', 'contract', 'temporary'], { message: 'Invalid employment type' }).optional(),
+  salaryRangeMin: z.number().positive('Salary range minimum must be positive').optional(),
+  salaryRangeMax: z.number().positive('Salary range maximum must be positive').optional(),
   requirements: z.string().optional(),
 });
 
 const createJobApplicationSchema = z.object({
-  job_posting_id: z.number().int('Job posting ID must be an integer').min(1, 'Job posting ID is required'),
-  applicant_name: z.string().min(2, 'Applicant name must be at least 2 characters'),
-  applicant_email: z.email('Invalid email format'),
-  applicant_phone: z.string().min(7, 'Phone number must be at least 7 characters'),
-  resume_url: z.url('Invalid URL format').optional().nullable(),
-  cover_letter: z.string().optional().nullable(),
-  salary_expectation: z.number().positive('Salary expectation must be positive').optional().nullable(),
+  jobPostingId: z.number().int('Job posting ID must be an integer').min(1, 'Job posting ID is required'),
+  applicantName: z.string().min(2, 'Applicant name must be at least 2 characters'),
+  applicantEmail: z.email('Invalid email format'),
+  applicantPhone: z.string().min(7, 'Phone number must be at least 7 characters'),
+  resumeUrl: z.url('Invalid URL format').optional().nullable(),
+  coverLetter: z.string().optional().nullable(),
+  salaryExpectation: z.number().positive('Salary expectation must be positive').optional().nullable(),
 });
 
 const updateApplicationStatusSchema = z.object({
@@ -44,8 +44,8 @@ const updateApplicationStatusSchema = z.object({
 });
 
 const scheduleInterviewSchema = z.object({
-  interview_date: z.iso.date('Invalid interview date format'),
-  interview_notes: z.string().optional(),
+  interviewDate: z.iso.date('Invalid interview date format'),
+  interviewNotes: z.string().optional(),
 });
 
 export const jobPostingIdParamSchema = z.object({

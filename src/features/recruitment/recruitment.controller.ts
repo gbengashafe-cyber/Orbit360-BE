@@ -70,10 +70,13 @@ export class JobPostingController {
     const payload = createJobPostingSchema.parse(req.body);
 
     const posting = await JobPosting.create({
-      ...payload,
-      employment_type: payload.employment_type || 'full_time',
-      salary_range_min: payload.salary_range_min || 0,
-      salary_range_max: payload.salary_range_max || 0,
+      title: payload.title,
+      description: payload.description,
+      department: payload.department,
+      location: payload.location,
+      employment_type: payload.employmentType || 'full_time',
+      salary_range_min: payload.salaryRangeMin || 0,
+      salary_range_max: payload.salaryRangeMax || 0,
       requirements: payload.requirements || '',
       posted_date: new Date(),
       status: 'PENDING_APPROVAL',
@@ -280,14 +283,14 @@ export class JobApplicationController {
     try {
       const { page = 1, rows = 10 } = req.pagination || {};
       const offset = ((page as number) - 1) * (rows as number);
-      const { status, job_posting_id } = req.query;
+      const { status, jobPostingId } = req.query;
 
       const whereClause: any = {};
       if (status) {
         whereClause.status = status;
       }
-      if (job_posting_id) {
-        whereClause.job_posting_id = job_posting_id;
+      if (jobPostingId) {
+        whereClause.job_posting_id = jobPostingId;
       }
 
       const { count, rows: applications } = await JobApplication.findAndCountAll({
@@ -354,70 +357,70 @@ export class JobApplicationController {
   static async create(req: Request, res: Response, next: NextFunction) {
     try {
       const {
-        job_posting_id,
-        applicant_id,
-        applicant_name,
-        applicant_email,
-        applicant_phone,
-        resume_url,
-        cover_letter,
-        salary_expectation,
+        jobPostingId,
+        applicantId,
+        applicantName,
+        applicantEmail,
+        applicantPhone,
+        resumeUrl,
+        coverLetter,
+        salaryExpectation,
       } = req.body;
 
-      if (!job_posting_id) {
+      if (!jobPostingId) {
         throw ApiError.badRequest('Job posting ID is required');
       }
 
-      const jobPosting = await JobPosting.findByPk(job_posting_id);
+      const jobPosting = await JobPosting.findByPk(jobPostingId);
       if (!jobPosting) {
-        throw ApiError.notFound(`Job posting with ID ${job_posting_id} not found`);
+        throw ApiError.notFound(`Job posting with ID ${jobPostingId} not found`);
       }
 
-      let finalApplicantId = applicant_id;
+      let finalApplicantId = applicantId;
 
       // If applicant_id is provided, use existing applicant
-      if (applicant_id) {
-        const existingApplicant = await Applicant.findByPk(applicant_id);
+      if (applicantId) {
+        const existingApplicant = await Applicant.findByPk(applicantId);
         if (!existingApplicant) {
-          throw ApiError.notFound(`Applicant with ID ${applicant_id} not found`);
+          throw ApiError.notFound(`Applicant with ID ${applicantId} not found`);
         }
       }
       // Otherwise, create new applicant or reuse by email
       else {
-        if (!applicant_name) {
+        if (!applicantName) {
           throw ApiError.badRequest('Applicant name is required');
         }
-        if (!applicant_email) {
+        if (!applicantEmail) {
           throw ApiError.badRequest('Applicant email is required');
         }
-        if (!applicant_phone) {
+        if (!applicantPhone) {
           throw ApiError.badRequest('Applicant phone is required');
         }
 
         // Check if applicant already exists by email
-        let applicant = await Applicant.findOne({ where: { email: applicant_email } });
+        let applicant = await Applicant.findOne({ where: { email: applicantEmail } });
 
         if (!applicant) {
           // Create new applicant
           applicant = await Applicant.create({
-            name: applicant_name,
-            email: applicant_email,
-            phone: applicant_phone,
-            resume_url,
-            cover_letter,
-            salary_expectation,
+            name: applicantName,
+            email: applicantEmail,
+            phone: applicantPhone,
+            resume_url: resumeUrl,
+            cover_letter: coverLetter,
+            salary_expectation: salaryExpectation,
             source: 'manual',
           });
         } else {
           // Update existing applicant with new info if provided
-          if (resume_url) {
-            applicant.resume_url = resume_url;
+          if (resumeUrl) {
+            applicant.resume_url = resumeUrl;
           }
-          if (cover_letter) {
-            applicant.cover_letter = cover_letter;
+          if (coverLetter) {
+            applicant.cover_letter = coverLetter;
           }
-          if (salary_expectation) {
-            applicant.salary_expectation = salary_expectation;
+          if (salaryExpectation) {
+            applicant.salary_expectation = salaryExpectation;
           }
           await applicant.save();
         }
@@ -427,7 +430,7 @@ export class JobApplicationController {
 
       // Check if this applicant has already applied for this job
       const existingApplication = await JobApplication.findOne({
-        where: { job_posting_id, applicant_id: finalApplicantId },
+        where: { job_posting_id: jobPostingId, applicant_id: finalApplicantId },
       });
       if (existingApplication) {
         throw ApiError.conflict(`This applicant has already applied for this job posting`);
@@ -441,7 +444,7 @@ export class JobApplicationController {
 
       // Create job application
       const application = await JobApplication.create({
-        job_posting_id,
+        job_posting_id: jobPostingId,
         applicant_id: finalApplicantId,
         applicant_name: applicant.name,
         applicant_email: applicant.email,
@@ -502,9 +505,9 @@ export class JobApplicationController {
   static async scheduleInterview(req: Request, res: Response, next: NextFunction) {
     try {
       const { id } = req.params;
-      const { interview_date, interview_notes } = req.body;
+      const { interviewDate, interviewNotes } = req.body;
 
-      if (!interview_date) {
+      if (!interviewDate) {
         throw ApiError.badRequest('Interview date is required');
       }
 
@@ -517,11 +520,11 @@ export class JobApplicationController {
         throw ApiError.badRequest(`Cannot schedule interview for applicant with status: ${application.status}`);
       }
 
-      await application.update({ status: 'interview_scheduled', interview_date, interview_notes });
+      await application.update({ status: 'interview_scheduled', interview_date: interviewDate, interview_notes: interviewNotes });
       res.json(
         apiResponse({
           data: application,
-          message: `Interview scheduled for ${new Date(interview_date).toLocaleDateString()} successfully`,
+          message: `Interview scheduled for ${new Date(interviewDate).toLocaleDateString()} successfully`,
         }),
       );
     } catch (error) {

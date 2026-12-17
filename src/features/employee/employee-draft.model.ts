@@ -12,7 +12,7 @@ import { Department } from '../department/department.model';
 import { JobRole } from '../job-role/job-role.model';
 import { User } from '../users/user.model';
 import { EmployeeChangeRequest } from './employee-change-request.model';
-import { EmployeeFields, employeeStatus } from './employee-schema';
+import { employeeFields, employeeStatus } from './employee-schema';
 import { Employee } from './employee.model';
 import { Company } from '../company/company.model';
 
@@ -78,7 +78,7 @@ EmployeeDraft.init(
       onDelete: 'CASCADE',
     },
     previousStatus: { type: DataTypes.STRING(20), allowNull: false },
-    ...EmployeeFields,
+    ...employeeFields,
   } as unknown as ModelAttributes<EmployeeDraft, InferAttributes<EmployeeDraft>>,
   {
     sequelize: db,

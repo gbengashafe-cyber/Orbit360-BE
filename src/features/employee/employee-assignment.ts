@@ -5,7 +5,7 @@ import { db } from '../../db';
  * Append-only organizational assignment history (Revision 3, D11, D26). The `employees` row stays the source of truth
  * for the current assignment; this table records each authorized change and its source.
  */
-export const EmployeeAssignmentHistory = db.define(
+export const employeeAssignmentHistory = db.define(
   'employee_assignment_history',
   {
     id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
@@ -29,10 +29,10 @@ export const EmployeeAssignmentHistory = db.define(
 const appendOnly = () => {
   throw new Error('Employee assignment history is append-only');
 };
-EmployeeAssignmentHistory.beforeUpdate(appendOnly);
-EmployeeAssignmentHistory.beforeBulkUpdate(appendOnly);
-EmployeeAssignmentHistory.beforeDestroy(appendOnly);
-EmployeeAssignmentHistory.beforeBulkDestroy(appendOnly);
+employeeAssignmentHistory.beforeUpdate(appendOnly);
+employeeAssignmentHistory.beforeBulkUpdate(appendOnly);
+employeeAssignmentHistory.beforeDestroy(appendOnly);
+employeeAssignmentHistory.beforeBulkDestroy(appendOnly);
 
 export interface Assignment {
   companyId: number | null;
@@ -60,7 +60,7 @@ export async function recordAssignmentChange(
   if (sameAssignment(input.previous, input.next)) {
     return null;
   }
-  return EmployeeAssignmentHistory.create(
+  return employeeAssignmentHistory.create(
     {
       employeeId: input.employeeId,
       previousCompanyId: input.previous.companyId,

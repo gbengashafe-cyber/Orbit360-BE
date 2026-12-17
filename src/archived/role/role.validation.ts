@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 
-const RoleSchema = z.object({
+const roleSchema = z.object({
   name: z
     .string({
       error: (issue) => {
@@ -17,7 +17,7 @@ const RoleSchema = z.object({
 });
 
 const validateRole = async (req: Request, res: Response, next: NextFunction) => {
-  const result = RoleSchema.parse(req.body);
+  const result = roleSchema.parse(req.body);
 
   req.body.role = result;
   next();

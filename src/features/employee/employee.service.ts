@@ -276,7 +276,15 @@ export class EmployeeService {
       employeeEmail = draft.email;
 
       // eslint-disable-next-line @typescript-eslint/no-unused-vars, sonarjs/no-unused-vars
-      const { id: _dId, requestId: _rId, previousStatus: _ps, ...fieldsToUpdate } = draft.get({ plain: true });
+      const {
+        id: draftId,
+        requestId: draftRequestId,
+        previousStatus: previousStatus,
+        ...fieldsToUpdate
+      } = draft.get({ plain: true });
+      void draftId;
+      void draftRequestId;
+      void previousStatus;
       const suspensionStatusWasNotChanged = draft.previousStatus === 'SUSPENDED' && fieldsToUpdate.status === 'SUSPENDED';
       if (suspensionStatusWasNotChanged) {
         fieldsToUpdate.status = employeeBefore.status;

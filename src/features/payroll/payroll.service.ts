@@ -3,7 +3,7 @@ import { CreationAttributes, Model, Op, Transaction } from 'sequelize';
 import { db } from '../../db';
 import { ApiError } from '../../utils/api-error';
 import { ApprovalUtil } from '../../utils/approval.util';
-import { EmployeeAssignmentHistory } from '../employee/employee-assignment';
+import { employeeAssignmentHistory } from '../employee/employee-assignment';
 import { EmployeeChangeRequest } from '../employee/employee-change-request.model';
 import { EmployeeDraft } from '../employee/employee-draft.model';
 import { EmployeeSuspension } from '../employee/employee-suspension.model';
@@ -170,7 +170,7 @@ export class PayrollService {
   }> => {
     const employeeIds = activeEmployees.map((e) => e.id);
     const allLoansForChunk = await LoanRepository.readEmployeesPayrollLoans(employeeIds, transaction);
-    const assignments = await EmployeeAssignmentHistory.findAll({
+    const assignments = await employeeAssignmentHistory.findAll({
       where: { employeeId: employeeIds },
       order: [
         ['appliedAt', 'ASC'],
@@ -204,9 +204,9 @@ export class PayrollService {
     let totalGross = 0;
     let totalNet = 0;
 
-    for (const _employee of activeEmployees) {
+    for (const employee of activeEmployees) {
       const payFactor = this.payrollPeriodFactor({
-        employee: _employee,
+        employee,
         payPeriod,
         companyId,
         assignments,
@@ -218,10 +218,10 @@ export class PayrollService {
       if (payFactor === null) {
         continue;
       }
-      const employeePayrollLoans = allLoansForChunk.filter((l) => l.employeeId === _employee.id);
+      const employeePayrollLoans = allLoansForChunk.filter((l) => l.employeeId === employee.id);
 
       const { payroll, applicableLoansForPeriod, netSalary } = calculatePayroll({
-        employee: _employee,
+        employee,
         payPeriod,
         pensionRate,
         payrollLoans: employeePayrollLoans,
@@ -231,7 +231,7 @@ export class PayrollService {
       payrollData.push({
         ...payroll,
         batchId,
-        employeeId: _employee.id,
+        employeeId: employee.id,
         companyId,
       });
 

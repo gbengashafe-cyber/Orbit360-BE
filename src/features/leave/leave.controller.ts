@@ -22,12 +22,12 @@ export class LeaveController {
       endDate,
       type,
       reason,
-      leave_period,
-      selected_supervisor_id,
-      covering_employee_id,
-      handover_notes,
-      emergency_contact,
-      alternative_email,
+      leavePeriod,
+      selectedSupervisorId,
+      coveringEmployeeId,
+      handoverNotes,
+      emergencyContact,
+      alternativeEmail,
     } = req.body;
 
     const user = req.user;
@@ -52,7 +52,7 @@ export class LeaveController {
     }
 
     // Calculate working days (excluding weekends)
-    const workingDays = calculateLeaveDays(startDate, endDate, leave_period);
+    const workingDays = calculateLeaveDays(startDate, endDate, leavePeriod);
     if (!workingDays) {
       throw ApiError.badRequest('Select working dates; half-day leave must be on one working date');
     }
@@ -76,12 +76,12 @@ export class LeaveController {
             endDate,
             type,
             reason,
-            leave_period,
-            selected_supervisor_id,
-            covering_employee_id,
-            handover_notes,
-            emergency_contact,
-            alternative_email,
+            leave_period: leavePeriod,
+            selected_supervisor_id: selectedSupervisorId,
+            covering_employee_id: coveringEmployeeId,
+            handover_notes: handoverNotes,
+            emergency_contact: emergencyContact,
+            alternative_email: alternativeEmail,
             supporting_documents: documents.supporting.length ? JSON.stringify(documents.supporting) : null,
             handover_documents: documents.handover.length ? JSON.stringify(documents.handover) : null,
             status: 'PENDING_APPROVAL',
@@ -130,7 +130,7 @@ export class LeaveController {
   }
 
   static async calculateLeaveDays(req: Request, res: Response) {
-    const { employeeId, startDate, endDate, type, leave_period } = req.body;
+    const { employeeId, startDate, endDate, type, leavePeriod } = req.body;
     await leaveAccessService.assertCanReadEmployee({ actor: req.user, employeeId });
 
     // Validate leave dates
@@ -140,7 +140,7 @@ export class LeaveController {
     }
 
     // Calculate working days (excluding weekends)
-    const workingDays = calculateLeaveDays(startDate, endDate, leave_period);
+    const workingDays = calculateLeaveDays(startDate, endDate, leavePeriod);
     if (!workingDays) {
       throw ApiError.badRequest('Select working dates; half-day leave must be on one working date');
     }
