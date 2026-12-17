@@ -89,10 +89,9 @@ test('job role approval and migration operate transactionally on MySQL', { skip:
       title: 'Analyst',
       description: null,
       departmentId: department.id,
-      isActive: true,
       permissions: ['LIST_EMPLOYEES'],
     };
-    const created = await service.submit({ makerId: maker.id, input });
+    const created = await service.create({ makerId: maker.id, input });
     assert.equal(await JobRole.count(), 0);
     await assert.rejects(service.review({ requestId: created.id, checkerId: maker.id, decision: 'APPROVED', comment: null }), {
       code: 403,
@@ -101,12 +100,17 @@ test('job role approval and migration operate transactionally on MySQL', { skip:
     const role = await JobRole.findOne({ where: { title: 'Analyst' } });
     assert.equal(await JobRolePermissions.count({ where: { jobRoleId: role.id } }), 1);
     await JobRolePermissions.create({ jobRoleId: role.id, permission: 'MANAGE_USERS' });
-    const inputWithLegacy = { ...input, description: 'Updated', permissions: ['LIST_EMPLOYEES', 'MANAGE_USERS'] };
-    const change = await service.submit({ roleId: role.id, makerId: maker.id, input: inputWithLegacy });
-    await assert.rejects(service.submit({ roleId: role.id, makerId: checker.id, input: inputWithLegacy }), { code: 409 });
+    const inputWithLegacy = {
+      ...input,
+      description: 'Updated',
+      isActive: true,
+      permissions: ['LIST_EMPLOYEES', 'MANAGE_USERS'],
+    };
+    const change = await service.update({ roleId: role.id, makerId: maker.id, input: inputWithLegacy });
+    await assert.rejects(service.update({ roleId: role.id, makerId: checker.id, input: inputWithLegacy }), { code: 409 });
     await service.review({ requestId: change.id, checkerId: checker.id, decision: 'APPROVED', comment: null });
     assert.equal(await JobRolePermissions.count({ where: { jobRoleId: role.id } }), 2);
-    const disable = await service.submit({ roleId: role.id, makerId: maker.id, input: { ...inputWithLegacy, isActive: false } });
+    const disable = await service.update({ roleId: role.id, makerId: maker.id, input: { ...inputWithLegacy, isActive: false } });
     await service.review({ requestId: disable.id, checkerId: checker.id, decision: 'APPROVED', comment: null });
     assert.equal((await role.reload()).isActive, false);
     assert.equal(await AuditLog.count(), 6);

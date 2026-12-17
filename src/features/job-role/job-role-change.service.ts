@@ -17,6 +17,7 @@ const roleSchema = z
     permissions: z.array(z.string().min(1).max(50)).max(200),
   })
   .strict();
+const newRoleSchema = roleSchema.omit({ isActive: true });
 type RoleState = z.infer<typeof roleSchema>;
 
 export class JobRoleChangeService {
@@ -58,10 +59,16 @@ export class JobRoleChangeService {
       )
       .digest('hex');
 
-  private readonly assertAdministrator = async (userId: number, transaction: Transaction) => {
+  private readonly assertUserAdministrator = async (userId: number, transaction: Transaction) => {
     const user = await this.repository.lockAdministrator(userId, transaction);
-    const notAdministrator = !user || user.status !== 'ACTIVE' || user.profileType !== 'ADMIN';
-    if (notAdministrator) {
+    const notUserAdministrator =
+      !user ||
+      user.status !== 'ACTIVE' ||
+      user.profileType !== 'ADMIN' ||
+      !user.permissionSet ||
+      user.permissionSet !== 'USER_ADMIN';
+
+    if (notUserAdministrator) {
       throw ApiError.forbidden('Only active user administrators can manage job roles');
     }
   };
@@ -101,11 +108,25 @@ export class JobRoleChangeService {
     await this.repository.applyApprovedRequest({ request, role, permissions, transaction });
   };
 
-  readonly submit = async ({ roleId, makerId, input }: { roleId?: number; makerId: number; input: unknown }) => {
-    const nextState = roleSchema.parse(input);
+  readonly create = async ({ makerId, input }: { makerId: number; input: unknown }) =>
+    this.submit({ makerId, nextState: { ...newRoleSchema.parse(input), isActive: true } });
+
+  readonly update = async ({ roleId, makerId, input }: { roleId: number; makerId: number; input: unknown }) =>
+    this.submit({ roleId, makerId, nextState: roleSchema.parse(input) });
+
+  private readonly submit = async ({
+    roleId,
+    makerId,
+    nextState,
+  }: {
+    roleId?: number;
+    makerId: number;
+    nextState: RoleState;
+  }) => {
     nextState.permissions.sort((a, b) => a.localeCompare(b));
+
     return this.transactionManager.transaction(async (transaction) => {
-      await this.assertAdministrator(makerId, transaction);
+      await this.assertUserAdministrator(makerId, transaction);
       const department = await this.repository.lockDepartment(nextState.departmentId, transaction);
       if (!department || !department.isActive) {
         throw ApiError.badRequest('Choose an active department');
@@ -123,8 +144,6 @@ export class JobRoleChangeService {
         if (this.hash(original) === this.hash(nextState)) {
           throw ApiError.badRequest('Choose a change to submit');
         }
-      } else if (!nextState.isActive) {
-        throw ApiError.badRequest('A new job role must be active');
       }
       await this.validatePermissions(nextState.permissions, original?.permissions || [], transaction);
       const duplicateRole = await this.repository.findDuplicateRole({
@@ -177,7 +196,7 @@ export class JobRoleChangeService {
     comment: string | null;
   }) => {
     return this.transactionManager.transaction(async (transaction) => {
-      await this.assertAdministrator(checkerId, transaction);
+      await this.assertUserAdministrator(checkerId, transaction);
       const request = await this.repository.lockRequest(requestId, transaction);
       if (!request) {
         throw ApiError.notFound('Job role change request not found');

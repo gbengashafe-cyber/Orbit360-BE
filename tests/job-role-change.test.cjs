@@ -85,17 +85,17 @@ function setup() {
 test('existing reserved grants remain until another administrator approves their removal', async () => {
   const { service, snapshot, getPermissions, getRequest, audits } = setup();
   const changed = { ...snapshot(), description: 'Updated' };
-  await service.submit({ roleId: 10, makerId: 1, input: changed });
+  await service.update({ roleId: 10, makerId: 1, input: changed });
   assert.deepEqual(getPermissions(), ['MANAGE_USERS', 'LIST_EMPLOYEES']);
-  await assert.rejects(service.submit({ roleId: 10, makerId: 2, input: changed }), { code: 409 });
+  await assert.rejects(service.update({ roleId: 10, makerId: 2, input: changed }), { code: 409 });
   await assert.rejects(service.review({ requestId: 20, checkerId: 1, decision: 'APPROVED', comment: null }), { code: 403 });
   await service.review({ requestId: 20, checkerId: 2, decision: 'APPROVED', comment: null });
   assert.deepEqual(getPermissions(), ['LIST_EMPLOYEES', 'MANAGE_USERS']);
   assert.equal(getRequest().requestStatus, 'APPROVED');
-  await service.submit({ roleId: 10, makerId: 1, input: { ...changed, permissions: ['LIST_EMPLOYEES'] } });
+  await service.update({ roleId: 10, makerId: 1, input: { ...changed, permissions: ['LIST_EMPLOYEES'] } });
   await service.review({ requestId: 20, checkerId: 2, decision: 'APPROVED', comment: null });
   assert.deepEqual(getPermissions(), ['LIST_EMPLOYEES']);
-  await assert.rejects(service.submit({ roleId: 10, makerId: 1, input: changed }), { code: 400 });
+  await assert.rejects(service.update({ roleId: 10, makerId: 1, input: changed }), { code: 400 });
   assert.equal(audits.length, 4);
 });
 
@@ -103,31 +103,45 @@ test('new reserved grants are rejected and declined changes leave the role untou
   const { service, snapshot, role } = setup();
   const changed = { ...snapshot(), description: 'Updated' };
   await assert.rejects(
-    service.submit({ roleId: 10, makerId: 1, input: { ...changed, permissions: [...changed.permissions, 'VIEW_AUDIT_LOGS'] } }),
+    service.update({ roleId: 10, makerId: 1, input: { ...changed, permissions: [...changed.permissions, 'VIEW_AUDIT_LOGS'] } }),
     { code: 400 },
   );
-  await service.submit({ roleId: 10, makerId: 1, input: changed });
+  await service.update({ roleId: 10, makerId: 1, input: changed });
   await assert.rejects(service.review({ requestId: 20, checkerId: 2, decision: 'REJECTED', comment: '   ' }), { code: 400 });
   await service.review({ requestId: 20, checkerId: 2, decision: 'REJECTED', comment: 'Please revise' });
   assert.equal(role.description, null);
 });
 
+test('new job roles are always submitted as active and do not accept an isActive value', async () => {
+  const { service, getRequest } = setup();
+  const newRole = {
+    title: 'Analyst',
+    description: null,
+    departmentId: 1,
+    permissions: ['LIST_EMPLOYEES'],
+  };
+
+  await service.create({ makerId: 1, input: newRole });
+  assert.equal(getRequest().isActive, true);
+  await assert.rejects(service.create({ makerId: 2, input: { ...newRole, title: 'Coordinator', isActive: true } }));
+});
+
 test('approved deactivation blocks assignments and reactivation restores them', async () => {
   const { service, snapshot, role, roles, tx } = setup();
   const assignment = new JobRoleAssignmentService(roles);
-  await service.submit({ roleId: 10, makerId: 1, input: { ...snapshot(), isActive: false } });
+  await service.update({ roleId: 10, makerId: 1, input: { ...snapshot(), isActive: false } });
   await assignment.assertAssignable({ roleId: 10, transaction: tx });
   await service.review({ requestId: 20, checkerId: 2, decision: 'APPROVED', comment: null });
   assert.equal(role.isActive, false);
   await assert.rejects(assignment.assertAssignable({ roleId: 10, transaction: tx }), { code: 400 });
-  await service.submit({ roleId: 10, makerId: 1, input: { ...snapshot(), isActive: true } });
+  await service.update({ roleId: 10, makerId: 1, input: { ...snapshot(), isActive: true } });
   await service.review({ requestId: 20, checkerId: 2, decision: 'APPROVED', comment: null });
   await assignment.assertAssignable({ roleId: 10, transaction: tx });
 });
 
 test('stale requests cannot overwrite changes made before approval', async () => {
   const { service, snapshot, role } = setup();
-  await service.submit({ roleId: 10, makerId: 1, input: { ...snapshot(), isActive: false } });
+  await service.update({ roleId: 10, makerId: 1, input: { ...snapshot(), isActive: false } });
   role.title = 'Changed elsewhere';
   await assert.rejects(service.review({ requestId: 20, checkerId: 2, decision: 'APPROVED', comment: null }), { code: 409 });
 });

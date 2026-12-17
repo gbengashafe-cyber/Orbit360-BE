@@ -10,12 +10,12 @@ export class JobRoleChangeController {
   constructor(private readonly service: JobRoleChangeService) {}
 
   readonly create = async (req: Request, res: Response) => {
-    const result = await this.service.submit({ makerId: idSchema.parse(req.user?.id), input: req.body });
+    const result = await this.service.create({ makerId: idSchema.parse(req.user?.id), input: req.body });
     return res.status(201).json(apiResponse({ data: result, message: 'Job role request submitted for approval' }));
   };
 
   readonly update = async (req: Request, res: Response) => {
-    const result = await this.service.submit({
+    const result = await this.service.update({
       roleId: idSchema.parse(req.params.id),
       makerId: idSchema.parse(req.user?.id),
       input: req.body,
