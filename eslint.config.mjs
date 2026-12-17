@@ -1,6 +1,5 @@
 import eslint from '@eslint/js';
 import eslintConfigPrettier from 'eslint-config-prettier/flat';
-import prettierPlugin from 'eslint-plugin-prettier';
 import sonarjs from 'eslint-plugin-sonarjs';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
@@ -10,7 +9,7 @@ import standardResponsePlugin from './eslint-rules/enforce-standard-response.cjs
 const sequelizeCliFiles = ['config/**/*.js', '**/migrations/**/*.js', '**/seeders/**/*.js'];
 
 export default defineConfig(
-  globalIgnores(['dist/']),
+  globalIgnores(['dist/', 'coverage/', '**/*.d.ts', 'tests/**', '**/__tests__/**', '**/*.test.*']),
   sonarjs.configs.recommended,
   eslint.configs.recommended,
   tseslint.configs.recommended,
@@ -18,19 +17,23 @@ export default defineConfig(
     files: ['**/*.ts', '**/*.tsx', '**/*.js'],
     ignores: sequelizeCliFiles,
     plugins: {
-      prettier: prettierPlugin,
       custom: standardResponsePlugin,
     },
     languageOptions: {
       parserOptions: {
-        project: './tsconfig.json',
+        projectService: true,
         tsconfigRootDir: import.meta.dirname,
       },
     },
     rules: {
-      'prettier/prettier': ['error', { endOfLine: 'lf' }],
       'custom/enforce-standard-response': 'error',
       '@typescript-eslint/no-explicit-any': 'off',
+
+      // --- Slow sonarjs rules ---
+      'sonarjs/deprecation': 'off', // replaced by @typescript-eslint/no-deprecated
+      'sonarjs/aws-restricted-ip-admin-access': 'off',
+      'sonarjs/no-redundant-assignments': 'off',
+      'sonarjs/no-dead-store': 'off',
 
       // --- Google TypeScript style (non-formatting rules) ---
       eqeqeq: ['error', 'always', { null: 'ignore' }],
@@ -43,8 +46,11 @@ export default defineConfig(
 
       '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'as', objectLiteralTypeAssertions: 'never' }],
       '@typescript-eslint/explicit-member-accessibility': ['error', { accessibility: 'no-public' }],
-      '@typescript-eslint/only-throw-error': 'error', // needs type info
-      '@typescript-eslint/no-floating-promises': 'error', // needs type info; not strictly Google
+
+      // Type-aware rules
+      '@typescript-eslint/only-throw-error': 'error',
+      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-deprecated': 'warn',
 
       // Start as warnings, then promote to 'error' once the noise is under control.
       '@typescript-eslint/array-type': ['warn', { default: 'array-simple' }],
@@ -59,7 +65,7 @@ export default defineConfig(
     },
   },
   {
-    // Tool config files require default exports.
+    // Tool config files (e.g. eslint.config.js) require default exports.
     files: ['*.config.{js,ts,mjs,cjs}'],
     rules: {
       'no-restricted-syntax': ['error', { selector: 'TSEnumDeclaration[const=true]', message: "Don't use const enum." }],
@@ -68,15 +74,11 @@ export default defineConfig(
   {
     files: ['**/*.cjs', '.sequelizerc', ...sequelizeCliFiles],
     extends: [tseslint.configs.disableTypeChecked],
-    plugins: {
-      prettier: prettierPlugin,
-    },
     languageOptions: {
       sourceType: 'commonjs',
       globals: globals.node,
     },
     rules: {
-      'prettier/prettier': ['error', { endOfLine: 'lf' }],
       '@typescript-eslint/no-require-imports': 'off',
     },
   },
