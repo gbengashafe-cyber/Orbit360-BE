@@ -14,4 +14,4 @@ router.post('/:id/hire', JobApplicationController.hire);
 router.post('/:id/reject', JobApplicationController.reject);
 router.delete('/:id', JobApplicationController.delete);
 
-export default router;
+export { router as jobApplicationRoutes };

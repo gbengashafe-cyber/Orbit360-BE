@@ -1,4 +1,4 @@
-import { NextFunction, Request, Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error';
 import { apiResponse } from '../../utils/api-response';
 import { logger } from '../../utils/logger';

@@ -3,7 +3,7 @@ import { ApiError } from '../../utils/api-error';
 import { apiResponse } from '../../utils/api-response';
 import { ApprovalUtil } from '../../utils/approval.util';
 import { logger } from '../../utils/logger';
-import { JobApplication } from '../job-application/job-application.model';
+import { JobApplication } from './job-application.model';
 import { NotificationService } from '../notifications/notification.service';
 import { Applicant } from './applicant.model';
 import { JobPosting } from './job-posting.model';

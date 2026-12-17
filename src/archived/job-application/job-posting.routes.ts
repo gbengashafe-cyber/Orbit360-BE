@@ -12,4 +12,4 @@ router.post('/:id/reject', JobPostingController.reject);
 router.post('/:id/close', JobPostingController.closeRole);
 router.delete('/:id', JobPostingController.delete);
 
-export default router;
+export { router as jobPostingRoutes };
