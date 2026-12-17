@@ -33,14 +33,19 @@ export class PayrollService {
   static readonly requestOverride = async ({ id, requesterId }: { id: number; requesterId: number }) => {
     return db.transaction(async (transaction) => {
       const payrollBatch = await PayrollBatch.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
-      if (!payrollBatch) throw ApiError.notFound('Payroll batch record not found');
-      if (payrollBatch.status !== 'APPROVED')
+      if (!payrollBatch) {
+        throw ApiError.notFound('Payroll batch record not found');
+      }
+      if (payrollBatch.status !== 'APPROVED') {
         throw ApiError.conflict('Only approved payroll batches can be submitted for override.');
+      }
       const active = await PayrollOverride.findOne({
         where: { batchId: id, status: { [Op.in]: ['PENDING_APPROVAL', 'APPROVED'] } },
         transaction,
       });
-      if (active) throw ApiError.conflict('A payroll override is already pending or approved.');
+      if (active) {
+        throw ApiError.conflict('A payroll override is already pending or approved.');
+      }
       const request = await PayrollOverride.create(
         { batchId: id, requestedBy: requesterId, status: 'PENDING_APPROVAL' },
         { transaction },
@@ -66,12 +71,20 @@ export class PayrollService {
     comment?: string | null;
   }) => {
     const note = approved ? (comment ?? null) : ApprovalUtil.requireRejectionNote(comment);
-    if (note && note.length > 1000) throw ApiError.badRequest('The approval note must be 1000 characters or fewer.');
+    if (note && note.length > 1000) {
+      throw ApiError.badRequest('The approval note must be 1000 characters or fewer.');
+    }
     return db.transaction(async (transaction) => {
       const request = await PayrollOverride.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
-      if (!request) throw ApiError.notFound('Payroll override request not found');
-      if (request.requestedBy === checkerId) throw ApiError.forbidden('The requester cannot decide their own override.');
-      if (request.status !== 'PENDING_APPROVAL') throw ApiError.conflict('Payroll override already processed.');
+      if (!request) {
+        throw ApiError.notFound('Payroll override request not found');
+      }
+      if (request.requestedBy === checkerId) {
+        throw ApiError.forbidden('The requester cannot decide their own override.');
+      }
+      if (request.status !== 'PENDING_APPROVAL') {
+        throw ApiError.conflict('Payroll override already processed.');
+      }
       await request.update(
         { status: approved ? 'APPROVED' : 'REJECTED', reviewedBy: checkerId, reviewedAt: new Date(), approverNote: note },
         { transaction },
@@ -110,13 +123,18 @@ export class PayrollService {
     pendingDrafts: Map<number, EmployeeDraft>;
   }): number | null {
     const pendingRequest = pendingRequests.get(employee.id);
-    if (pendingRequest?.actionType === 'CREATE') return null;
+    if (pendingRequest?.actionType === 'CREATE') {
+      return null;
+    }
     const draft = pendingRequest ? pendingDrafts.get(pendingRequest.id) : undefined;
-    if (pendingRequest && !draft) throw ApiError.conflict(`Approved employment status is missing for employee ${employee.id}.`);
+    if (pendingRequest && !draft) {
+      throw ApiError.conflict(`Approved employment status is missing for employee ${employee.id}.`);
+    }
     const approvedStatus = draft ? draft.previousStatus : employee.status;
     const employeeAssignments = assignments.filter((entry) => Number(entry.get('employeeId')) === employee.id);
-    if (PayrollPeriodService.companyForPeriod({ employee, payPeriod, assignments: employeeAssignments }) !== companyId)
+    if (PayrollPeriodService.companyForPeriod({ employee, payPeriod, assignments: employeeAssignments }) !== companyId) {
       return null;
+    }
     return PayrollPeriodService.payFactor({
       employee,
       payPeriod,
@@ -193,7 +211,9 @@ export class PayrollService {
         pendingRequests: requestsByEmployee,
         pendingDrafts: draftsByRequest,
       });
-      if (payFactor === null) continue;
+      if (payFactor === null) {
+        continue;
+      }
       const employeePayrollLoans = allLoansForChunk.filter((l) => l.employeeId === _employee.id);
 
       const { payroll, applicableLoansForPeriod, netSalary } = calculatePayroll({
@@ -236,7 +256,9 @@ export class PayrollService {
       }
     }
 
-    if (payrollData.length) await PayrollRepository.bulkCreate(payrollData, transaction);
+    if (payrollData.length) {
+      await PayrollRepository.bulkCreate(payrollData, transaction);
+    }
 
     if (loanPaymentsData.length > 0) {
       await LoanRepository.createLoanPayment(loanPaymentsData, transaction);
@@ -246,18 +268,24 @@ export class PayrollService {
   };
 
   static readonly generateBatch = async ({ payPeriod, makerId, overwrite, companyId }: GenerateBatchProp) => {
-    if (overwrite) throw ApiError.conflict('Payroll regeneration is not available until the replacement approval flow is ready.');
+    if (overwrite) {
+      throw ApiError.conflict('Payroll regeneration is not available until the replacement approval flow is ready.');
+    }
     return await db.transaction(async (transaction) => {
       // Serialize with SBU transfers before any read of employees (payroll-transfer.guard.ts).
       await lockPayrollCompanies([companyId], transaction);
       const candidateCompanies = await EmployeeRepository.payrollCandidateCompanies(companyId, transaction);
       await lockPayrollCompanies([companyId, ...candidateCompanies], transaction);
       const existingPayroll = await PayrollRepository.payPeriodExist({ payPeriod, companyId, transaction });
-      if (existingPayroll?.status === 'PAID') throw ApiError.conflict('Paid payroll cannot be regenerated.');
-      if (existingPayroll?.status === 'APPROVED')
+      if (existingPayroll?.status === 'PAID') {
+        throw ApiError.conflict('Paid payroll cannot be regenerated.');
+      }
+      if (existingPayroll?.status === 'APPROVED') {
         throw ApiError.badRequest('Payroll for this period already exists. Kindly use overwrite to regenerate.');
-      if (existingPayroll?.status === 'PENDING_APPROVAL')
+      }
+      if (existingPayroll?.status === 'PENDING_APPROVAL') {
         throw ApiError.badRequest('Another payroll batch is pending approval. Kindly clear and process again');
+      }
       const CHUNK_SIZE = 500;
       const batchId = crypto.randomUUID();
       const pensionRate = config.get<number>('payroll.pensionRate');
@@ -308,11 +336,15 @@ export class PayrollService {
         totalNet += chunkNet;
         payrollCounter += payrollData.length;
 
-        if (activeEmployees.length < CHUNK_SIZE) hasMore = false;
+        if (activeEmployees.length < CHUNK_SIZE) {
+          hasMore = false;
+        }
         page++;
       }
 
-      if (payrollCounter === 0) throw ApiError.badRequest('No eligible employee found for this payroll period.');
+      if (payrollCounter === 0) {
+        throw ApiError.badRequest('No eligible employee found for this payroll period.');
+      }
 
       await batch.update({ totalGross, totalNet, recordCount: payrollCounter }, { transaction });
 
@@ -322,15 +354,23 @@ export class PayrollService {
   };
 
   private static readonly checkApproval = (batch: PayrollBatch, checkerId: number) => {
-    if (batch.createdBy === checkerId) throw ApiError.badRequest('Maker-Checker Violation: Initiator cannot approve.');
-    if (batch.status !== 'PENDING_APPROVAL') throw ApiError.badRequest('Batch is not pending approval.');
-    if (batch.supersedesBatchId) throw ApiError.conflict('Replacement payroll decisions are not available yet.');
+    if (batch.createdBy === checkerId) {
+      throw ApiError.badRequest('Maker-Checker Violation: Initiator cannot approve.');
+    }
+    if (batch.status !== 'PENDING_APPROVAL') {
+      throw ApiError.badRequest('Batch is not pending approval.');
+    }
+    if (batch.supersedesBatchId) {
+      throw ApiError.conflict('Replacement payroll decisions are not available yet.');
+    }
   };
 
   static readonly approveBatch = async ({ id, checkerId, approverNote }: ReviewBatchProp) => {
     const batch = await PayrollBatch.findByPk(id);
 
-    if (!batch) throw ApiError.notFound('Payroll batch not found.');
+    if (!batch) {
+      throw ApiError.notFound('Payroll batch not found.');
+    }
 
     this.checkApproval(batch, checkerId);
 
@@ -344,7 +384,9 @@ export class PayrollService {
         },
         { where: { id, status: 'PENDING_APPROVAL' }, transaction },
       );
-      if (!updated) throw ApiError.conflict('Payroll batch already processed.');
+      if (!updated) {
+        throw ApiError.conflict('Payroll batch already processed.');
+      }
       NotificationService.notifyAfterCommit(transaction, 'PAYROLL_APPROVED', { recordId: id, userId: batch.createdBy });
       return [batch.recordCount];
     });
@@ -353,7 +395,9 @@ export class PayrollService {
   static readonly rejectBatch = async ({ id, checkerId, approverNote }: ReviewBatchProp) => {
     const batch = await PayrollBatch.findByPk(id);
 
-    if (!batch) throw ApiError.notFound('Payroll batch not found.');
+    if (!batch) {
+      throw ApiError.notFound('Payroll batch not found.');
+    }
 
     this.checkApproval(batch, checkerId);
 
@@ -367,7 +411,9 @@ export class PayrollService {
         },
         { where: { id, status: 'PENDING_APPROVAL' }, transaction },
       );
-      if (!updated) throw ApiError.conflict('Payroll batch already processed.');
+      if (!updated) {
+        throw ApiError.conflict('Payroll batch already processed.');
+      }
       NotificationService.notifyAfterCommit(transaction, 'PAYROLL_REJECTED', { recordId: id, userId: batch.createdBy });
       return batch.recordCount;
     });

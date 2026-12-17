@@ -48,7 +48,9 @@ export class TrainingRequestController {
       employeeId === subject?.supervisorId ||
       permissions.includes('MANAGE_TRAINING_REQUESTS') ||
       permissions.includes('APPROVE_TRAINING_REQUESTS');
-    if (!canRead) throw ApiError.notFound('Training request not found');
+    if (!canRead) {
+      throw ApiError.notFound('Training request not found');
+    }
 
     return res.json(
       ApiResponse({
@@ -110,7 +112,9 @@ export class TrainingRequestController {
     hrReviewerNote: string | null,
   ) {
     const { id } = req.params;
-    if (hrReviewerNote && hrReviewerNote.length > 300) throw ApiError.badRequest('Only 300 characters are allowed for notes');
+    if (hrReviewerNote && hrReviewerNote.length > 300) {
+      throw ApiError.badRequest('Only 300 characters are allowed for notes');
+    }
     const hrOfficerId = req.user?.id;
 
     if (!hrOfficerId) {

@@ -49,7 +49,9 @@ export class AuthorizationService {
     const grouped = paginatedSubset.reduce(
       (acc: any, item: any) => {
         const { entityType, ...data } = item;
-        if (!acc[entityType]) acc[entityType] = [];
+        if (!acc[entityType]) {
+          acc[entityType] = [];
+        }
         acc[entityType].push(data);
         return acc;
       },
@@ -76,7 +78,9 @@ export class AuthorizationService {
       .filter((perm) => perm.startsWith('APPROVE_'))
       .map((perm) => perm.replace('APPROVE_', ''))
       .filter((module) => !userAdminModules.includes(module));
-    if (isUserAdmin) authorizedModules.push(...userAdminModules);
+    if (isUserAdmin) {
+      authorizedModules.push(...userAdminModules);
+    }
 
     // If the user is a supervisor, add leaves module
     const supervisorSearch = userEmployeeId

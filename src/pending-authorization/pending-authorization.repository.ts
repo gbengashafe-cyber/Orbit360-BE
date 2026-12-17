@@ -425,7 +425,9 @@ export class AuthorizationRepository {
           order: [['createdAt', 'DESC']],
         });
       case 'LEAVES': {
-        if (!userEmployeeId) return { count: 0, rows: [] };
+        if (!userEmployeeId) {
+          return { count: 0, rows: [] };
+        }
         return Leave.findAndCountAll({
           ...AuthorizationRepository.pendingLeaveScope(userEmployeeId, ['id', 'firstName', 'lastName']),
           limit: rows,

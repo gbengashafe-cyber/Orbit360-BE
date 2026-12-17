@@ -14,10 +14,14 @@ export class PayrollReportController {
   static async download(req: Request, res: Response, next: NextFunction) {
     const id = z.coerce.number().int().positive().parse(req.params.id);
     const report = await PayrollReportRepository.findById(id);
-    if (!report) throw ApiError.notFound('Payroll report not found');
+    if (!report) {
+      throw ApiError.notFound('Payroll report not found');
+    }
     const filePath = path.resolve(STORAGE_PATH, path.basename(report.fileName));
     return res.download(filePath, path.basename(report.fileName), (error) => {
-      if (error) next(error);
+      if (error) {
+        next(error);
+      }
     });
   }
 

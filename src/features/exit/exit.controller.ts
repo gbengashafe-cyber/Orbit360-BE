@@ -21,8 +21,9 @@ export class ExitController {
     const approvalChanged = previousFinalApprovalStatus !== exit.finalApprovalStatus;
     let eventType: 'EXIT_APPROVED' | 'EXIT_REJECTED' | 'EXIT_COMPLETED' | null = null;
 
-    if (statusChanged && exit.status === 'completed') eventType = 'EXIT_COMPLETED';
-    else if ((statusChanged && exit.status === 'approved') || (approvalChanged && exit.finalApprovalStatus === 'approved')) {
+    if (statusChanged && exit.status === 'completed') {
+      eventType = 'EXIT_COMPLETED';
+    } else if ((statusChanged && exit.status === 'approved') || (approvalChanged && exit.finalApprovalStatus === 'approved')) {
       eventType = 'EXIT_APPROVED';
     } else if ((statusChanged && exit.status === 'rejected') || (approvalChanged && exit.finalApprovalStatus === 'rejected')) {
       eventType = 'EXIT_REJECTED';
@@ -204,8 +205,9 @@ export class ExitController {
       ];
       const changesDecision = ['approved', 'rejected'].includes(String(req.body.status || '').toLowerCase());
       const changesReviewFields = protectedFields.some((field) => Object.prototype.hasOwnProperty.call(req.body, field));
-      if (changesDecision || changesReviewFields)
+      if (changesDecision || changesReviewFields) {
         throw ApiError.badRequest('Use the review or approval endpoints to record a decision');
+      }
       if (exit.finalApprovalStatus === 'approved' && ('lastWorkingDate' in req.body || 'employeeId' in req.body)) {
         throw ApiError.badRequest('An approved exit date or employee cannot be changed directly');
       }

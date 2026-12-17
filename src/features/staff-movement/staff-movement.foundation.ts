@@ -97,8 +97,9 @@ export function validateApprovalStages(stages: readonly string[]): boolean {
   if (
     mandatory.length !== REQUIRED_APPROVAL_STAGES.length ||
     !mandatory.every((stage, index) => stage === REQUIRED_APPROVAL_STAGES[index])
-  )
+  ) {
     return false;
+  }
   const headIndex = stages.indexOf('HEAD_OF_HR');
   return (
     stages.every(

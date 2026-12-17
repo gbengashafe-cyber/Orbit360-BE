@@ -37,11 +37,15 @@ module.exports = {
       });
     }
     const columns = await q.describeTable('sm_delegations');
-    if (!columns.hod_assignment_id) await q.addColumn('sm_delegations', 'hod_assignment_id', fk('sm_hod_assignments', true));
-    if (!columns.approver_assignment_id)
+    if (!columns.hod_assignment_id) {
+      await q.addColumn('sm_delegations', 'hod_assignment_id', fk('sm_hod_assignments', true));
+    }
+    if (!columns.approver_assignment_id) {
       await q.addColumn('sm_delegations', 'approver_assignment_id', fk('sm_approver_assignments', true));
-    if (!(await q.describeTable('sm_workflows')).company_id)
+    }
+    if (!(await q.describeTable('sm_workflows')).company_id) {
       await q.addColumn('sm_workflows', 'company_id', fk('companies', true));
+    }
   },
   async down() {
     throw new Error('Rollback requires review of persisted audit, assignment and workflow ownership history');

@@ -24,7 +24,9 @@ export const encodeCursor = (row: { createdAt: Date; id: number | string }, sort
   );
 
 export const decodeCursor = (cursor: string, sort: NotificationSort): NotificationFeedCursor => {
-  if (cursor.length > MAX_CURSOR_LENGTH || !/^[A-Za-z0-9_-]+$/.test(cursor)) throw invalidCursor();
+  if (cursor.length > MAX_CURSOR_LENGTH || !/^[A-Za-z0-9_-]+$/.test(cursor)) {
+    throw invalidCursor();
+  }
 
   let raw: unknown;
   try {
@@ -34,7 +36,9 @@ export const decodeCursor = (cursor: string, sort: NotificationSort): Notificati
   }
 
   const parsed = cursorSchema.safeParse(raw);
-  if (!parsed.success) throw invalidCursor();
+  if (!parsed.success) {
+    throw invalidCursor();
+  }
   if (parsed.data.s !== sort) {
     throw ApiError.badRequest('cursor: The cursor was issued for a different sort order. Start again without a cursor.');
   }

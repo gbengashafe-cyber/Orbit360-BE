@@ -51,7 +51,9 @@ export class AuthController {
     await db.transaction(async (transaction) => {
       const currentUser = await User.findByPk(user.id, { transaction, lock: transaction.LOCK.UPDATE });
       const accountChanged = !currentUser || currentUser.status !== 'ACTIVE' || currentUser.accessVersion !== user.accessVersion;
-      if (accountChanged) throw ApiError.unauthenticated('Authentication failed');
+      if (accountChanged) {
+        throw ApiError.unauthenticated('Authentication failed');
+      }
       await RefreshTokenRepository.save(
         {
           id: refreshTokenId,

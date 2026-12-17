@@ -21,9 +21,15 @@ export class DepartmentRepository {
       ];
     }
 
-    if (filters.status) where.status = filters.status;
-    if (filters.gender) where.gender = filters.gender;
-    if (filters.supervisorId) where.supervisorId = filters.supervisorId;
+    if (filters.status) {
+      where.status = filters.status;
+    }
+    if (filters.gender) {
+      where.gender = filters.gender;
+    }
+    if (filters.supervisorId) {
+      where.supervisorId = filters.supervisorId;
+    }
 
     if (filters.hireDateFrom || filters.hireDateTo) {
       where.hireDate = {
@@ -48,7 +54,9 @@ export class DepartmentRepository {
 
     const where: any = { isActive: true };
 
-    if (filters.title) where.title = filters.title;
+    if (filters.title) {
+      where.title = filters.title;
+    }
 
     return Department.findByPk(id, {
       include: [{ model: JobRole, as: 'departmentJobRoles', where }],

@@ -22,7 +22,9 @@ const DEFAULT_FOLDERS = [
 export class HRDocumentController {
   static async allowPublicFile(req: Request, _res: Response, next: NextFunction) {
     const fileName = decodeURIComponent(req.path.slice(1));
-    if (!fileName || path.basename(fileName) !== fileName) throw ApiError.notFound('Document not found');
+    if (!fileName || path.basename(fileName) !== fileName) {
+      throw ApiError.notFound('Document not found');
+    }
     const documents = await HRDocumentService.getFileAccessLevels(`/documents/${fileName}`);
     if (!documents.length || documents.some((document) => document.access_level !== 'public')) {
       throw ApiError.notFound('Document not found');
@@ -35,11 +37,17 @@ export class HRDocumentController {
     if (document.access_level !== 'public' && !req.user?.permissions?.includes('MANAGE_DOCUMENTS')) {
       throw ApiError.forbidden('You do not have permission to access this document');
     }
-    if (!document.file_url.startsWith('/documents/')) throw ApiError.badRequest('This document is not stored locally');
+    if (!document.file_url.startsWith('/documents/')) {
+      throw ApiError.badRequest('This document is not stored locally');
+    }
     const fileName = decodeURIComponent(document.file_url.slice('/documents/'.length));
-    if (!fileName || path.basename(fileName) !== fileName) throw ApiError.notFound('Document not found');
+    if (!fileName || path.basename(fileName) !== fileName) {
+      throw ApiError.notFound('Document not found');
+    }
     return res.download(path.resolve('public/documents', fileName), fileName, (error) => {
-      if (error) next(error);
+      if (error) {
+        next(error);
+      }
     });
   }
 

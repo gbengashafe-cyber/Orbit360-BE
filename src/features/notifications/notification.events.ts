@@ -260,9 +260,15 @@ function workflowEvent(
     schema: workflowPayload,
     maxRecipients: direct || policy === 'supervisor' ? 1 : Number.MAX_SAFE_INTEGER,
     recipients: (p) => {
-      if (policy === 'maker') return p.userId ? [{ kind: 'workflow', assignedUserId: p.userId }] : [];
-      if (policy === 'employee') return p.employeeId ? [{ kind: 'workflow', assignedEmployeeId: p.employeeId }] : [];
-      if (policy === 'supervisor') return p.employeeId ? [{ kind: 'workflow', supervisorOf: p.employeeId }] : [];
+      if (policy === 'maker') {
+        return p.userId ? [{ kind: 'workflow', assignedUserId: p.userId }] : [];
+      }
+      if (policy === 'employee') {
+        return p.employeeId ? [{ kind: 'workflow', assignedEmployeeId: p.employeeId }] : [];
+      }
+      if (policy === 'supervisor') {
+        return p.employeeId ? [{ kind: 'workflow', supervisorOf: p.employeeId }] : [];
+      }
       return [{ kind: 'workflow', permission: policy, excludeEmployeeId: p.employeeId, excludeUserId: p.userId }];
     },
     title: () => title,

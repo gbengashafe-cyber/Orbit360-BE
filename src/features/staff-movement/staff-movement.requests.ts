@@ -75,15 +75,19 @@ async function transaction<T>(userId: number, fn: (ctx: ActorContext, tx: Transa
   try {
     return await db.transaction(async (tx) => {
       const ctx = await actorContext(userId, tx);
-      if (!ctx) throw ApiError.forbidden('Active movement identity required');
+      if (!ctx) {
+        throw ApiError.forbidden('Active movement identity required');
+      }
       return fn(ctx, tx);
     });
   } catch (error) {
     const cause = (error as { original?: { code?: string; sqlMessage?: string } }).original;
-    if (cause?.code === 'ER_DUP_ENTRY' && cause.sqlMessage?.includes('sm_request_employee_active_slot_uq'))
+    if (cause?.code === 'ER_DUP_ENTRY' && cause.sqlMessage?.includes('sm_request_employee_active_slot_uq')) {
       throw ApiError.conflict('An active movement already exists for this employee');
-    if (['ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT'].includes(cause?.code ?? ''))
+    }
+    if (['ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT'].includes(cause?.code ?? '')) {
       throw ApiError.conflict('Movement changed concurrently; reload before retrying');
+    }
     throw error;
   }
 }
@@ -92,7 +96,9 @@ async function loadCase(requestId: number, ctx: ActorContext, tx: Transaction, w
   const options = { transaction: tx, lock: write ? tx.LOCK.UPDATE : tx.LOCK.SHARE };
   const request = await MovementRequest.findByPk(requestId, options);
   const detail = await MovementRequestDetail.findByPk(requestId, options);
-  if (!request || !detail) throw ApiError.notFound('Movement request not found');
+  if (!request || !detail) {
+    throw ApiError.notFound('Movement request not found');
+  }
   const source = Number(detail.get('companyId'));
   const destination = Number(detail.get('proposedCompanyId') ?? source);
   return {
@@ -138,14 +144,18 @@ const authorizers = (rows: NonNullable<Case['decisions']>, stage: string, cycle?
 async function access(c: Case) {
   const me = c.ctx.actor;
   const result = { read: false, stale: false, hr: false, maker: false, receiver: false, actions: [] as Verb[] };
-  if (me.employee.id === c.subject) return result; // D9: the subject never sees their movement.
+  if (me.employee.id === c.subject) {
+    return result;
+  } // D9: the subject never sees their movement.
   const officer = covers(c.ctx.officer, c.companies);
   const manager = covers(c.ctx.manager, c.companies);
   if (c.legacy) {
     // D14: legacy records are read-only for scoped HR; legacy drafts may be withdrawn with a reason.
     if (officer || manager) {
       Object.assign(result, { read: true, hr: true });
-      if (c.state === 'DRAFT' && c.maker !== me.user.id) result.actions.push('WITHDRAW');
+      if (c.state === 'DRAFT' && c.maker !== me.user.id) {
+        result.actions.push('WITHDRAW');
+      }
     }
     return result;
   }
@@ -167,24 +177,39 @@ async function access(c: Case) {
   if (c.state === 'DRAFT') {
     result.read = makerCurrent;
     result.stale = isMaker && !supervisesNow;
-    if (makerCurrent) result.actions.push('EDIT', 'SUBMIT', 'WITHDRAW');
-    else if (isMaker) result.actions.push('WITHDRAW');
+    if (makerCurrent) {
+      result.actions.push('EDIT', 'SUBMIT', 'WITHDRAW');
+    } else if (isMaker) {
+      result.actions.push('WITHDRAW');
+    }
     return result;
   }
   result.read = isMaker || receiver || result.hr;
-  if (c.state === 'RETURNED' && makerCurrent) result.actions.push('EDIT', 'RESUBMIT');
-  if (c.state === OFFICER_STAGE && officer && !conflicted && !managerAuthorizers.has(me.user.id))
+  if (c.state === 'RETURNED' && makerCurrent) {
+    result.actions.push('EDIT', 'RESUBMIT');
+  }
+  if (c.state === OFFICER_STAGE && officer && !conflicted && !managerAuthorizers.has(me.user.id)) {
     result.actions.push('AUTHORIZE', 'RETURN');
-  if (c.state === MANAGER_STAGE && manager && !conflicted && !officerAuthorizers.has(me.user.id))
+  }
+  if (c.state === MANAGER_STAGE && manager && !conflicted && !officerAuthorizers.has(me.user.id)) {
     result.actions.push('AUTHORIZE', 'RETURN');
+  }
   // Revision 3: only the designated receiving supervisor accepts, declines and confirms resumption.
-  if (c.state === HANDOFF && receiverId === me.employee.id) result.actions.push('ACCEPT', 'DECLINE');
-  if (c.state === AWAITING && receiverId === me.employee.id) result.actions.push('CONFIRM_RESUMPTION');
-  if (c.state === AWAITING && (officer || manager) && !conflicted) result.actions.push('AUTHORIZE_RESUMPTION_DATE'); // D6
+  if (c.state === HANDOFF && receiverId === me.employee.id) {
+    result.actions.push('ACCEPT', 'DECLINE');
+  }
+  if (c.state === AWAITING && receiverId === me.employee.id) {
+    result.actions.push('CONFIRM_RESUMPTION');
+  }
+  if (c.state === AWAITING && (officer || manager) && !conflicted) {
+    result.actions.push('AUTHORIZE_RESUMPTION_DATE');
+  } // D6
   if (!TERMINAL_STATES.includes(c.state)) {
     // D4: initiator before any HR Officer authorization; HR Manager (in scope, not conflicted) after it.
     const officerAuthorized = officerAuthorizers.size > 0;
-    if ((!officerAuthorized && isMaker) || (officerAuthorized && manager && !conflicted)) result.actions.push('CANCEL');
+    if ((!officerAuthorized && isMaker) || (officerAuthorized && manager && !conflicted)) {
+      result.actions.push('CANCEL');
+    }
   }
   return result;
 }
@@ -215,18 +240,22 @@ const lagosDate = (value: unknown) =>
 /** D21: re-checks the destination and receiving supervisor eligibility against live records. */
 async function revalidateDestination(c: Case) {
   const subject = await Employee.findByPk(c.subject, { transaction: c.tx, lock: c.tx.LOCK.SHARE });
-  if (!subject) throw ApiError.conflict('The employee record is unavailable');
+  if (!subject) {
+    throw ApiError.conflict('The employee record is unavailable');
+  }
   const destination = await resolveDestination(subject, Number(c.detail.get('currentSupervisorId')), c.form, c.tx, false);
-  if (!destination.receiver || destination.receiver.id !== Number(c.detail.get('receivingSupervisorId')))
+  if (!destination.receiver || destination.receiver.id !== Number(c.detail.get('receivingSupervisorId'))) {
     throw ApiError.conflict('The receiving supervisor no longer matches the request');
+  }
 }
 
 export async function createDraft(userId: number, body: unknown) {
   const input = parse(createSchema, body);
-  if (input.path && input.path !== SUPERVISOR_TRANSFER)
+  if (input.path && input.path !== SUPERVISOR_TRANSFER) {
     throw ApiError.badRequest(
       "This initiation path is no longer available. Only the employee's current supervisor can start a Staff Movement request.",
     );
+  }
   return transaction(userId, async (ctx, tx) => {
     const me = ctx.actor;
     const subject = await requireCurrentSupervisor(me, input.employeeId, tx, { eligibility: true });
@@ -280,8 +309,9 @@ async function submit(c: Case) {
   const subject = await requireCurrentSupervisor(me, c.subject, c.tx, { eligibility: true });
   await assertNoPendingAmendment(subject.id, c.tx);
   const destination = await resolveDestination(subject, me.employee.id, c.form, c.tx, true);
-  if (!initial && subject.companyId !== Number(c.detail.get('companyId')))
+  if (!initial && subject.companyId !== Number(c.detail.get('companyId'))) {
     throw ApiError.conflict("The employee's SBU changed after the first submission. Cancel this request and start a new one.");
+  }
   const { current, proposed } = await describeAssignment(subject, me.employee, destination, c.tx);
   const category = await MovementCategory.findOne({
     where: { code: proposed.crossSbu ? 'INTRAGROUP_TRANSFER' : 'INTERDEPARTMENTAL_TRANSFER', active: true },
@@ -323,12 +353,21 @@ export async function applyCommand(userId: number, requestId: number, body: unkn
   return transaction(userId, async (ctx, tx) => {
     const c = await loadCase(requestId, ctx, tx, true);
     const a = await access(c);
-    if (!a.read && !a.actions.length) throw ApiError.notFound('Movement request not found');
-    if (input.revision !== c.rev) throw ApiError.conflict('Stale movement revision');
-    if (c.legacy && (input.action !== 'WITHDRAW' || !a.actions.includes('WITHDRAW')))
+    if (!a.read && !a.actions.length) {
+      throw ApiError.notFound('Movement request not found');
+    }
+    if (input.revision !== c.rev) {
+      throw ApiError.conflict('Stale movement revision');
+    }
+    if (c.legacy && (input.action !== 'WITHDRAW' || !a.actions.includes('WITHDRAW'))) {
       throw ApiError.conflict('Legacy Staff Movement records are read-only');
-    if (!a.actions.includes(input.action)) throw ApiError.forbidden('This action is not available to you at this stage');
-    if (input.form && input.action !== 'EDIT') throw ApiError.badRequest('Save the form before taking a workflow action');
+    }
+    if (!a.actions.includes(input.action)) {
+      throw ApiError.forbidden('This action is not available to you at this stage');
+    }
+    if (input.form && input.action !== 'EDIT') {
+      throw ApiError.badRequest('Save the form before taking a workflow action');
+    }
     const me = ctx.actor;
     let to = c.state;
     let event: MovementEvent;
@@ -341,7 +380,9 @@ export async function applyCommand(userId: number, requestId: number, body: unkn
         const form = input.form ?? c.form;
         const destination = await resolveDestination(subject, me.employee.id, form, tx, false);
         c.form = form;
-        if (input.savedStep !== undefined) c.route.savedStep = input.savedStep;
+        if (input.savedStep !== undefined) {
+          c.route.savedStep = input.savedStep;
+        }
         await c.detail.update(
           {
             form,
@@ -364,28 +405,35 @@ export async function applyCommand(userId: number, requestId: number, body: unkn
       }
       case 'WITHDRAW':
         if (c.legacy) {
-          if (!input.comments) throw ApiError.badRequest('A reason is required to withdraw a legacy draft');
+          if (!input.comments) {
+            throw ApiError.badRequest('A reason is required to withdraw a legacy draft');
+          }
           await decide(c, 'LEGACY_WITHDRAWAL', 'WITHDRAW', input.comments);
           event = 'LEGACY_WITHDRAWN';
-        } else event = 'DISCARDED';
+        } else {
+          event = 'DISCARDED';
+        }
         to = 'WITHDRAWN';
         break;
       case 'AUTHORIZE': {
         await assertNoPendingAmendment(c.subject, tx);
         await revalidateDestination(c); // D21 at each HR stage
         const stage = c.state === OFFICER_STAGE ? 'HR_OFFICER' : 'HR_MANAGER';
-        if (stage === 'HR_MANAGER' && !authorizers(await decisionsOf(c), 'HR_OFFICER', c.route.cycle).size)
+        if (stage === 'HR_MANAGER' && !authorizers(await decisionsOf(c), 'HR_OFFICER', c.route.cycle).size) {
           throw ApiError.conflict('HR Officer authorization is required first');
+        }
         let evidence: object = {};
         const [origin, destination] = [Number(c.detail.get('companyId')), Number(c.detail.get('proposedCompanyId'))];
         if (stage === 'HR_MANAGER' && origin !== destination) {
           // D24: explicit, audited readiness tied to this approval cycle; completion revalidates it (D22, D25).
-          if (!input.payrollReadiness)
+          if (!input.payrollReadiness) {
             throw ApiError.badRequest(
               'Confirm destination payroll readiness and the first payroll period the destination SBU pays (YYYY-MM)',
             );
-          if (input.payrollReadiness.payrollPeriod < currentPayPeriod())
+          }
+          if (input.payrollReadiness.payrollPeriod < currentPayPeriod()) {
             throw ApiError.badRequest('The payroll period cannot be in the past');
+          }
           evidence = {
             payrollReadiness: {
               ...input.payrollReadiness,
@@ -405,7 +453,9 @@ export async function applyCommand(userId: number, requestId: number, body: unkn
         break;
       }
       case 'RETURN':
-        if (!input.comments) throw ApiError.badRequest('A reason is required to return the request');
+        if (!input.comments) {
+          throw ApiError.badRequest('A reason is required to return the request');
+        }
         await decide(c, c.state === OFFICER_STAGE ? 'HR_OFFICER' : 'HR_MANAGER', 'RETURN', input.comments);
         to = 'RETURNED';
         event = 'RETURNED';
@@ -417,7 +467,9 @@ export async function applyCommand(userId: number, requestId: number, body: unkn
         event = 'ACCEPTED';
         break;
       case 'DECLINE':
-        if (!input.comments) throw ApiError.badRequest('A reason is required to decline the request');
+        if (!input.comments) {
+          throw ApiError.badRequest('A reason is required to decline the request');
+        }
         await decide(c, 'RECEIVING_SUPERVISOR', 'DECLINE', input.comments);
         to = 'RETURNED'; // D2: back to the initiator; resubmission restarts at HR Officer
         event = 'DECLINED';
@@ -425,15 +477,18 @@ export async function applyCommand(userId: number, requestId: number, body: unkn
       case 'AUTHORIZE_RESUMPTION_DATE': {
         const expected = String(c.request.get('effectiveDate'));
         const revised = input.revisedResumptionDate;
-        if (!revised || !input.comments)
+        if (!revised || !input.comments) {
           throw ApiError.badRequest('Enter the revised resumption date and the reason for early resumption');
-        if (revised >= expected)
+        }
+        if (revised >= expected) {
           throw ApiError.badRequest('Only a date earlier than the expected resumption date needs authorization');
+        }
         const [accepted] = (await decisionsOf(c))
           .filter((d) => d.get('stageCode') === 'RECEIVING_SUPERVISOR' && d.get('decision') === 'ACCEPT')
           .slice(-1);
-        if (accepted && revised < lagosDate(accepted.get('createdAt')))
+        if (accepted && revised < lagosDate(accepted.get('createdAt'))) {
           throw ApiError.badRequest('The revised date cannot be before the acceptance date');
+        }
         await decide(c, 'RESUMPTION_DATE', 'AUTHORIZE_RESUMPTION_DATE', input.comments, {
           originalDate: expected,
           revisedDate: revised,
@@ -442,7 +497,9 @@ export async function applyCommand(userId: number, requestId: number, body: unkn
         break;
       }
       case 'CONFIRM_RESUMPTION': {
-        if (!input.actualResumptionDate) throw ApiError.badRequest('Enter the actual resumption date');
+        if (!input.actualResumptionDate) {
+          throw ApiError.badRequest('Enter the actual resumption date');
+        }
         const completed = await completeMovement(
           {
             id: c.id,
@@ -466,7 +523,9 @@ export async function applyCommand(userId: number, requestId: number, body: unkn
         break;
       }
       case 'CANCEL': {
-        if (!input.comments) throw ApiError.badRequest('A reason is required to cancel the request');
+        if (!input.comments) {
+          throw ApiError.badRequest('A reason is required to cancel the request');
+        }
         const byInitiator = a.maker && !authorizers(await decisionsOf(c), 'HR_OFFICER').size;
         await decide(c, byInitiator ? 'INITIATOR' : 'HR_MANAGER', 'CANCEL', input.comments);
         to = 'CANCELLED';
@@ -510,7 +569,9 @@ type Names = { company: Map<number, string>; department: Map<number, string>; em
 const names = (): Names => ({ company: new Map(), department: new Map(), employee: new Map() });
 async function nameOf(kind: 'company' | 'department', key: unknown, cache: Names, tx: Transaction) {
   const k = Number(key);
-  if (!k) return null;
+  if (!k) {
+    return null;
+  }
   if (!cache[kind].has(k)) {
     const row =
       kind === 'company' ? await Company.findByPk(k, { transaction: tx }) : await Department.findByPk(k, { transaction: tx });
@@ -520,10 +581,14 @@ async function nameOf(kind: 'company' | 'department', key: unknown, cache: Names
 }
 async function personOf(key: unknown, cache: Names, tx: Transaction) {
   const k = Number(key);
-  if (!k) return null;
+  if (!k) {
+    return null;
+  }
   if (!cache.employee.has(k)) {
     const row = await Employee.findByPk(k, { attributes: ['id', 'firstName', 'lastName', 'staffId'], transaction: tx });
-    if (row) cache.employee.set(k, row);
+    if (row) {
+      cache.employee.set(k, row);
+    }
   }
   return cache.employee.get(k) ?? null;
 }
@@ -544,7 +609,9 @@ async function summarize(c: Case, a: Awaited<ReturnType<typeof access>>, cache: 
     updatedAt: c.request.get('updatedAt'),
     createdAt: c.request.get('createdAt'),
   };
-  if (a.stale) return { ...base, stale: true }; // a former supervisor may only discard their draft
+  if (a.stale) {
+    return { ...base, stale: true };
+  } // a former supervisor may only discard their draft
   return {
     ...base,
     savedStep: c.route.savedStep ?? 0,
@@ -655,8 +722,12 @@ export function readRequest(userId: number, requestId: number) {
   return transaction(userId, async (ctx, tx) => {
     const c = await loadCase(requestId, ctx, tx);
     const a = await access(c);
-    if (a.stale) throw ApiError.forbidden('You no longer supervise this employee. The draft can only be discarded.');
-    if (!a.read) throw ApiError.notFound('Movement request not found');
+    if (a.stale) {
+      throw ApiError.forbidden('You no longer supervise this employee. The draft can only be discarded.');
+    }
+    if (!a.read) {
+      throw ApiError.notFound('Movement request not found');
+    }
     return detailView(c, a);
   });
 }
@@ -688,7 +759,9 @@ function candidates(view: (typeof VIEWS)[number], ctx: ActorContext, userId: num
 export function listRequests(userId: number, query: unknown) {
   const input = parse(querySchema, query);
   return transaction(userId, async (ctx, tx) => {
-    if (!ctx.capable) throw ApiError.forbidden('Staff Movement access required');
+    if (!ctx.capable) {
+      throw ApiError.forbidden('Staff Movement access required');
+    }
     const where = candidates(input.view, ctx, userId, input.status);
     const cache = names();
     const rows: Awaited<ReturnType<typeof summarize>>[] = [];
@@ -703,16 +776,26 @@ export function listRequests(userId: number, query: unknown) {
         limit: 100,
         transaction: tx,
       });
-      if (!batch.length) break;
+      if (!batch.length) {
+        break;
+      }
       for (const record of batch) {
         last = Number(record.get('id'));
         const c = await loadCase(last, ctx, tx);
         const a = await access(c);
         const visible = a.read || (input.view === 'drafts' && a.stale);
-        if (!visible) continue;
-        if (input.view === 'assigned' && !a.actions.includes('AUTHORIZE')) continue;
-        if (input.view === 'incoming' && !a.receiver) continue;
-        if (input.view === 'history' && c.detail.get('reference') == null) continue;
+        if (!visible) {
+          continue;
+        }
+        if (input.view === 'assigned' && !a.actions.includes('AUTHORIZE')) {
+          continue;
+        }
+        if (input.view === 'incoming' && !a.receiver) {
+          continue;
+        }
+        if (input.view === 'history' && c.detail.get('reference') == null) {
+          continue;
+        }
         const item = await summarize(c, a, cache);
         if (input.search) {
           const needle = input.search.toLowerCase();
@@ -723,10 +806,13 @@ export function listRequests(userId: number, query: unknown) {
                 .toLowerCase()
                 .includes(needle),
             )
-          )
+          ) {
             continue;
+          }
         }
-        if (total >= (input.page - 1) * input.rows && rows.length < input.rows) rows.push(item);
+        if (total >= (input.page - 1) * input.rows && rows.length < input.rows) {
+          rows.push(item);
+        }
         total++;
       }
     }

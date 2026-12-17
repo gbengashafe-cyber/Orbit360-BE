@@ -32,7 +32,9 @@ export async function getPersonalDashboard(email: string) {
     ],
     logging: false,
   });
-  if (!employee) return { employee: null };
+  if (!employee) {
+    return { employee: null };
+  }
   const employeeId = employee.id;
   const year = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', year: 'numeric' }).format(new Date()));
   const sources = [

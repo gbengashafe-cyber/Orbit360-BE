@@ -11,19 +11,29 @@ export class LeaveAccessService {
   readonly canManageEmployees = (actor: LeaveActor): boolean => !!actor?.permissions?.includes('MANAGE_EMPLOYEES');
 
   readonly getEmployeeFilter = (actor: LeaveActor) => {
-    if (this.canManageEmployees(actor)) return undefined;
+    if (this.canManageEmployees(actor)) {
+      return undefined;
+    }
     const employeeId = actor?.employeeRecord?.id;
-    if (!employeeId) throw ApiError.forbidden('An employee record is required to access leave requests');
+    if (!employeeId) {
+      throw ApiError.forbidden('An employee record is required to access leave requests');
+    }
     return { [Op.or]: [{ id: employeeId }, { supervisorId: employeeId }] };
   };
 
   readonly assertCanReadEmployee = async ({ actor, employeeId }: { actor: LeaveActor; employeeId: unknown }) => {
     const id = z.coerce.number().int().positive().parse(employeeId);
-    if (this.canManageEmployees(actor) || actor?.employeeRecord?.id === id) return;
+    if (this.canManageEmployees(actor) || actor?.employeeRecord?.id === id) {
+      return;
+    }
     const supervisorId = actor?.employeeRecord?.id;
-    if (!supervisorId) throw ApiError.forbidden('You do not have permission to access this leave record');
+    if (!supervisorId) {
+      throw ApiError.forbidden('You do not have permission to access this leave record');
+    }
     const employee = await this.employees.findOne({ where: { id, supervisorId }, attributes: ['id'] });
-    if (!employee) throw ApiError.forbidden('You do not have permission to access this leave record');
+    if (!employee) {
+      throw ApiError.forbidden('You do not have permission to access this leave record');
+    }
   };
 
   readonly assertCanCancel = ({ actor, employeeId }: { actor: LeaveActor; employeeId: number }): void => {

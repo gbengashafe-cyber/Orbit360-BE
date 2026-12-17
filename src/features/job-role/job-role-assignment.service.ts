@@ -7,6 +7,8 @@ export class JobRoleAssignmentService {
 
   readonly assertAssignable = async ({ roleId, transaction }: { roleId: number; transaction: Transaction }) => {
     const role = await this.roles.findByPk(roleId, { transaction, lock: transaction.LOCK.UPDATE });
-    if (!role || !role.isActive) throw ApiError.badRequest('Choose an active job role');
+    if (!role || !role.isActive) {
+      throw ApiError.badRequest('Choose an active job role');
+    }
   };
 }

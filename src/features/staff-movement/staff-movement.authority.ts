@@ -9,8 +9,12 @@ import { MovementApproverAssignment, MovementDelegation, MovementHodAssignment }
 export const approverRoles = ['HR_OFFICER', 'HEAD_OF_HR', 'EXECUTIVE', 'FINANCIAL'] as const;
 export const hodRole = (role: string) => ['CURRENT_HOD', 'RECEIVING_HOD'].includes(role);
 export function permissionFor(role: string) {
-  if (hodRole(role) || role === 'HR_OFFICER') return 'REVIEW_STAFF_MOVEMENT';
-  if (approverRoles.some((value) => value === role)) return 'APPROVE_STAFF_MOVEMENT';
+  if (hodRole(role) || role === 'HR_OFFICER') {
+    return 'REVIEW_STAFF_MOVEMENT';
+  }
+  if (approverRoles.some((value) => value === role)) {
+    return 'APPROVE_STAFF_MOVEMENT';
+  }
   throw ApiError.badRequest('Unknown movement authority');
 }
 export const overlap = (start: string, end?: string | null) => ({
@@ -20,12 +24,17 @@ export const overlap = (start: string, end?: string | null) => ({
 export async function identity(userId: number, transaction: Transaction, permission?: string) {
   const options = { transaction, lock: transaction.LOCK.SHARE };
   const user = await User.findByPk(userId, options);
-  if (user?.status !== 'ACTIVE') return null;
+  if (user?.status !== 'ACTIVE') {
+    return null;
+  }
   const mapped = await Employee.findAll({ where: { email: user.email }, limit: 2, ...options });
   const employee = mapped[0];
-  if (mapped.length !== 1 || !['ACTIVE', 'ON_LEAVE'].includes(employee.status) || !employee.companyId) return null;
-  if (permission && !(await JobRolePermissions.findOne({ where: { jobRoleId: employee.jobRoleId, permission }, ...options })))
+  if (mapped.length !== 1 || !['ACTIVE', 'ON_LEAVE'].includes(employee.status) || !employee.companyId) {
     return null;
+  }
+  if (permission && !(await JobRolePermissions.findOne({ where: { jobRoleId: employee.jobRoleId, permission }, ...options }))) {
+    return null;
+  }
   return { user, employee };
 }
 export type MovementIdentity = NonNullable<Awaited<ReturnType<typeof identity>>>;
@@ -43,14 +52,22 @@ export async function principalFor(
   let assignment: Model;
   let userId: number;
   if (hodRole(role)) {
-    if (stageScope !== undefined && stageScope !== 'DEPARTMENT') return null;
+    if (stageScope !== undefined && stageScope !== 'DEPARTMENT') {
+      return null;
+    }
     const rows = await MovementHodAssignment.findAll({ where: { departmentId: department.id, ...dates }, ...options });
-    if (rows.length !== 1) return null;
+    if (rows.length !== 1) {
+      return null;
+    }
     assignment = rows[0];
     const employee = await Employee.findByPk(Number(assignment.get('employeeId')), options);
-    if (employee?.departmentId !== department.id) return null;
+    if (employee?.departmentId !== department.id) {
+      return null;
+    }
     const users = await User.findAll({ where: { email: employee.email }, limit: 2, ...options });
-    if (users.length !== 1) return null;
+    if (users.length !== 1) {
+      return null;
+    }
     userId = users[0].id;
   } else {
     const rows = await MovementApproverAssignment.findAll({
@@ -62,13 +79,18 @@ export async function principalFor(
       },
       ...options,
     });
-    if (rows.length !== 1) return null;
+    if (rows.length !== 1) {
+      return null;
+    }
     assignment = rows[0];
-    if (stageScope && stageScope !== (assignment.get('departmentId') == null ? 'ORGANIZATION' : 'DEPARTMENT')) return null;
+    if (stageScope && stageScope !== (assignment.get('departmentId') == null ? 'ORGANIZATION' : 'DEPARTMENT')) {
+      return null;
+    }
     userId = Number(assignment.get('userId'));
   }
-  if (String(assignment.get('startsOn')) > start || (assignment.get('endsOn') && String(assignment.get('endsOn')) < end))
+  if (String(assignment.get('startsOn')) > start || (assignment.get('endsOn') && String(assignment.get('endsOn')) < end)) {
     return null;
+  }
   const account = await identity(userId, transaction, permissionFor(role));
   return account?.employee.companyId === department.companyId ? { ...account, assignment } : null;
 }
@@ -93,8 +115,12 @@ export async function requireStageActor(
   }).format(new Date());
   const principal = await principalFor(department, role, on, on, transaction, stageScope);
   const denied = () => ApiError.forbidden('No eligible independent movement authority');
-  if (!principal || principal.user.id === makerId || principal.employee.id === subjectId) throw denied();
-  if (principal.user.id === actorId) return;
+  if (!principal || principal.user.id === makerId || principal.employee.id === subjectId) {
+    throw denied();
+  }
+  if (principal.user.id === actorId) {
+    return;
+  }
   const key = hodRole(role) ? 'hodAssignmentId' : 'approverAssignmentId';
   const rows = await MovementDelegation.findAll({
     where: {
@@ -108,14 +134,16 @@ export async function requireStageActor(
     transaction,
     lock: transaction.LOCK.SHARE,
   });
-  if (rows.length !== 1 || rows[0].get(key) !== principal.assignment.get('id') || rows[0].get('delegateUserId') !== actorId)
+  if (rows.length !== 1 || rows[0].get(key) !== principal.assignment.get('id') || rows[0].get('delegateUserId') !== actorId) {
     throw denied();
+  }
   const delegate = await identity(actorId, transaction, permissionFor(role));
   if (
     !delegate ||
     delegate.employee.companyId !== department.companyId ||
     delegate.employee.id === subjectId ||
     actorId === makerId
-  )
+  ) {
     throw denied();
+  }
 }

@@ -51,14 +51,17 @@ const DEPARTMENTS: [string, number, string][] = [
 ];
 
 async function main() {
-  if (env.DB_NAME !== 'orbit360_dev' || !['localhost', '127.0.0.1', '::1'].includes(env.DB_HOST_NAME))
+  if (env.DB_NAME !== 'orbit360_dev' || !['localhost', '127.0.0.1', '::1'].includes(env.DB_HOST_NAME)) {
     throw new Error('Local orbit360_dev required');
+  }
   const remove = process.argv.includes('--remove');
   await db.transaction(async (transaction) => {
     const opt = { transaction };
     const companies = await Company.findAll({ where: { name: { [Op.in]: COMPANIES } }, ...opt });
     if (remove) {
-      if (!companies.length) return console.log('No Staff Movement fixtures present.');
+      if (!companies.length) {
+        return console.log('No Staff Movement fixtures present.');
+      }
       const r = { companies: companies.map((c) => c.id), emails: PEOPLE.map(([k]) => EMAIL(k)) };
       const q = (sql: string) => db.query(sql, { replacements: r, transaction });
       const emps = 'SELECT id FROM employees WHERE email IN (:emails)';
@@ -84,11 +87,12 @@ async function main() {
       await q('DELETE FROM employees WHERE email IN (:emails)');
       const accounts = await User.findAll({ where: { email: { [Op.in]: r.emails } }, attributes: ['id'], ...opt });
       const accountIds = accounts.map((u) => String(u.id));
-      if (accountIds.length)
+      if (accountIds.length) {
         await db.query("DELETE FROM audit_logs WHERE entity = 'user' AND entity_id IN (:accountIds)", {
           replacements: { accountIds },
           transaction,
         });
+      }
       await q('DELETE FROM users WHERE email IN (:emails)');
       await q(
         'DELETE FROM job_role_permissions WHERE job_role_id IN (SELECT id FROM job_roles WHERE department_id IN (SELECT id FROM departments WHERE company_id IN (:companies)))',
@@ -98,14 +102,20 @@ async function main() {
       await q('DELETE FROM companies WHERE id IN (:companies)');
       return console.log('Staff Movement fixtures removed.');
     }
-    if (companies.length) throw new Error('Fixtures already exist. Run with --remove first to recreate them.');
+    if (companies.length) {
+      throw new Error('Fixtures already exist. Run with --remove first to recreate them.');
+    }
     const sbu = [await Company.create({ name: COMPANIES[0] }, opt), await Company.create({ name: COMPANIES[1] }, opt)];
     const dept: Record<string, Department> = {};
-    for (const [key, i, name] of DEPARTMENTS) dept[key] = await Department.create({ name, companyId: sbu[i].id }, opt);
+    for (const [key, i, name] of DEPARTMENTS) {
+      dept[key] = await Department.create({ name, companyId: sbu[i].id }, opt);
+    }
     const role: Record<string, number> = {};
     for (const [title, permissions] of Object.entries(ROLES)) {
       role[title] = (await JobRole.create({ title: ROLE_PREFIX + title, departmentId: dept.hr.id }, opt)).id;
-      for (const permission of permissions) await JobRolePermissions.create({ jobRoleId: role[title], permission }, opt);
+      for (const permission of permissions) {
+        await JobRolePermissions.create({ jobRoleId: role[title], permission }, opt);
+      }
     }
     const password = await AuthUtil.hashPassword(env.TEST_PASSWORD);
     const ids: Record<string, { user: number; employee: number }> = {};
@@ -153,7 +163,9 @@ async function main() {
     }
     await grant('hr.narrow', 'HR_OFFICER', sbu[0].id);
     console.log('Staff Movement fixtures created. Sign in with TEST_PASSWORD:');
-    for (const [key, name] of PEOPLE) console.log(`  ${EMAIL(key).padEnd(44)} ${name}`);
+    for (const [key, name] of PEOPLE) {
+      console.log(`  ${EMAIL(key).padEnd(44)} ${name}`);
+    }
   });
   await db.close();
 }

@@ -85,7 +85,9 @@ export class DashboardRepository {
       },
     };
 
-    if (departmentId) where.departmentId = departmentId;
+    if (departmentId) {
+      where.departmentId = departmentId;
+    }
 
     return Employee.findAll({
       attributes: [
@@ -101,7 +103,9 @@ export class DashboardRepository {
 
   static readonly getGenderDistribution = async (departmentId?: number) => {
     const where: any = { status: { [Op.ne]: 'EXITED' } };
-    if (departmentId) where.departmentId = departmentId;
+    if (departmentId) {
+      where.departmentId = departmentId;
+    }
 
     return Employee.findAll({
       attributes: [

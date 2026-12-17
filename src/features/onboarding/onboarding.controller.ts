@@ -135,8 +135,12 @@ export class OnboardingController {
 
       const updateData: any = { status, notes };
 
-      if (documentUrl) updateData.documentUrl = documentUrl;
-      if (status === 'submitted') updateData.submittedAt = new Date();
+      if (documentUrl) {
+        updateData.documentUrl = documentUrl;
+      }
+      if (status === 'submitted') {
+        updateData.submittedAt = new Date();
+      }
       if (status === 'approved' || status === 'rejected') {
         updateData.reviewedBy = req.user?.id;
         updateData.reviewedAt = new Date();
@@ -150,11 +154,19 @@ export class OnboardingController {
             where: { id: onboarding.id, status: onboarding.status, decisionVersion: onboarding.decisionVersion },
           },
         );
-        if (!updated) throw ApiError.conflict('Document review already changed.');
+        if (!updated) {
+          throw ApiError.conflict('Document review already changed.');
+        }
         const payload = { recordId: onboarding.id, employeeId: onboarding.employeeId, occurrence };
-        if (status === 'submitted') await NotificationService.notify('ONBOARDING_REVIEW', { ...payload, userId: req.user?.id });
-        if (status === 'approved') await NotificationService.notify('ONBOARDING_APPROVED', payload);
-        if (status === 'rejected') await NotificationService.notify('ONBOARDING_REJECTED', payload);
+        if (status === 'submitted') {
+          await NotificationService.notify('ONBOARDING_REVIEW', { ...payload, userId: req.user?.id });
+        }
+        if (status === 'approved') {
+          await NotificationService.notify('ONBOARDING_APPROVED', payload);
+        }
+        if (status === 'rejected') {
+          await NotificationService.notify('ONBOARDING_REJECTED', payload);
+        }
       } else {
         // Editing notes or the file must not overwrite a concurrent decision.
         delete updateData.status;

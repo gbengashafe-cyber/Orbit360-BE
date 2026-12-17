@@ -53,7 +53,9 @@ export async function recordAssignmentChange(
   },
   transaction: Transaction,
 ): Promise<Model | null> {
-  if (sameAssignment(input.previous, input.next)) return null;
+  if (sameAssignment(input.previous, input.next)) {
+    return null;
+  }
   return EmployeeAssignmentHistory.create(
     {
       employeeId: input.employeeId,

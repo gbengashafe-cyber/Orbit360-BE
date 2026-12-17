@@ -36,7 +36,9 @@ const calculatePAYE = ({ annualGross, annualPension, annualNhf, annualRentRelief
 
   // 1. Taxable Income = Gross - (Pension + NHF + Rent Relief)
   let taxableIncome = gross.minus(pension).minus(nhf).minus(rentRelief);
-  if (taxableIncome.lt(0)) taxableIncome = new Decimal(0);
+  if (taxableIncome.lt(0)) {
+    taxableIncome = new Decimal(0);
+  }
   if (taxableIncome.lte(800000)) {
     return {
       annualTax: 0,
@@ -51,7 +53,9 @@ const calculatePAYE = ({ annualGross, annualPension, annualNhf, annualRentRelief
   const taxBreakdown: TaxBreakDown = [];
 
   for (const band of bands) {
-    if (remainingIncome.lte(0)) break;
+    if (remainingIncome.lte(0)) {
+      break;
+    }
 
     const incomeInBand = Decimal.min(remainingIncome, band.limit);
     const taxInBand = incomeInBand.mul(band.rate);
@@ -172,8 +176,9 @@ const calculatePayroll = ({ employee, payrollLoans, payPeriod, pensionRate = 0.0
   }
 
   const statutoryDeductions = monthlyPension.plus(monthlyTax).plus(monthlyNhf);
-  if (loanDeduction.gt(0) && loanDeduction.gt(monthlyGross.minus(statutoryDeductions)))
+  if (loanDeduction.gt(0) && loanDeduction.gt(monthlyGross.minus(statutoryDeductions))) {
     throw ApiError.conflict(`Scheduled loan instalments exceed available pay for employee ${employee.id}.`);
+  }
   const totalDeductions = statutoryDeductions.plus(loanDeduction);
   const netSalary = monthlyGross.minus(totalDeductions);
 

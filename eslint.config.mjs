@@ -31,7 +31,6 @@ export default defineConfig(
       'prettier/prettier': ['error', { endOfLine: 'lf' }],
       'custom/enforce-standard-response': 'error',
       '@typescript-eslint/no-explicit-any': 'off',
-      curly: ['error', 'all'],
     },
   },
   {
@@ -47,8 +46,18 @@ export default defineConfig(
     rules: {
       'prettier/prettier': ['error', { endOfLine: 'lf' }],
       '@typescript-eslint/no-require-imports': 'off',
+    },
+  },
+
+  // Must stay after all other configs so it can turn off conflicting rules.
+  eslintConfigPrettier,
+
+  // eslint-config-prettier disables these rules, so re-enable them last.
+  // Safe with Prettier: 'curly: all' and '1tbs' match its output.
+  {
+    files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.cjs'],
+    rules: {
       curly: ['error', 'all'],
     },
   },
-  eslintConfigPrettier,
 );

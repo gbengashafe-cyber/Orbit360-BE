@@ -32,8 +32,9 @@ const SCOPED_ACCOUNTS: [string, 'HR_OFFICER' | 'HR_MANAGER'][] = [
 ];
 
 async function main() {
-  if (env.DB_NAME !== 'orbit360_dev' || !['localhost', '127.0.0.1', '::1'].includes(env.DB_HOST_NAME))
+  if (env.DB_NAME !== 'orbit360_dev' || !['localhost', '127.0.0.1', '::1'].includes(env.DB_HOST_NAME)) {
     throw new Error('Local orbit360_dev required');
+  }
   const remove = process.argv.includes('--remove');
   await db.transaction(async (transaction) => {
     const admin = await User.findOne({
@@ -41,14 +42,20 @@ async function main() {
       order: [['id', 'ASC']],
       transaction,
     });
-    if (!admin) throw new Error('An active admin account is required to attribute the grants');
+    if (!admin) {
+      throw new Error('An active admin account is required to attribute the grants');
+    }
     for (const [title, permission] of ROLE_GRANTS) {
       const roles = await JobRole.findAll({ where: { title }, transaction });
-      if (roles.length !== 1) throw new Error(`Expected exactly one job role titled "${title}", found ${roles.length}`);
+      if (roles.length !== 1) {
+        throw new Error(`Expected exactly one job role titled "${title}", found ${roles.length}`);
+      }
       const where = { jobRoleId: roles[0].id, permission };
-      if (remove) await JobRolePermissions.destroy({ where, transaction });
-      else if (!(await JobRolePermissions.findOne({ where, transaction })))
+      if (remove) {
+        await JobRolePermissions.destroy({ where, transaction });
+      } else if (!(await JobRolePermissions.findOne({ where, transaction }))) {
         await JobRolePermissions.create(where, { transaction });
+      }
       console.log(`${remove ? 'Revoked' : 'Granted'} ${permission} → ${title}`);
     }
     const companies = await Company.findAll({ attributes: ['id', 'name'], order: [['id', 'ASC']], transaction });
@@ -71,7 +78,9 @@ async function main() {
           where: { userId: user.id, authority, companyId: company.id, active: true, endsOn: { [Op.is]: null } },
           transaction,
         });
-        if (existing) continue;
+        if (existing) {
+          continue;
+        }
         const row = await MovementHrScope.create(
           { userId: user.id, authority, companyId: company.id, startsOn: '2020-01-01', active: true, grantedBy: admin.id },
           { transaction },

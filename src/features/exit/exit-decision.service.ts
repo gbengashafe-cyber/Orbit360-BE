@@ -45,7 +45,9 @@ export class ExitDecisionService {
     const now = new Date();
     const employeeBefore =
       action === 'approved' ? await this.employeeModel.findByPk(exit.employeeId, { attributes: ['companyId'] }) : null;
-    if (action === 'approved' && !employeeBefore) throw ApiError.notFound('Employee not found');
+    if (action === 'approved' && !employeeBefore) {
+      throw ApiError.notFound('Employee not found');
+    }
     const dueAt = await this.database.transaction(async (transaction) => {
       if (employeeBefore) {
         await this.lockCompanies([employeeBefore.companyId], transaction);
@@ -54,8 +56,9 @@ export class ExitDecisionService {
           transaction,
           lock: transaction.LOCK.UPDATE,
         });
-        if (!employee || employee.companyId !== employeeBefore.companyId)
+        if (!employee || employee.companyId !== employeeBefore.companyId) {
           throw ApiError.conflict('Employee company changed; retry the exit decision.');
+        }
       }
       const current = await this.exitModel.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
       if (
@@ -63,8 +66,9 @@ export class ExitDecisionService {
         current.employeeId !== exit.employeeId ||
         current.status !== exit.status ||
         current.finalApprovalStatus !== exit.finalApprovalStatus
-      )
+      ) {
         throw ApiError.conflict('Exit request changed; retry the decision.');
+      }
       const dueAt = action === 'approved' ? ExitUtil.accountDeactivationTime(current.lastWorkingDate) : null;
       const [updated] = await this.exitModel.update(
         {
@@ -77,13 +81,17 @@ export class ExitDecisionService {
         },
         { where: { id: exit.id, status: exit.status, finalApprovalStatus: exit.finalApprovalStatus }, transaction },
       );
-      if (updated !== 1) throw ApiError.conflict('Exit decision already changed');
+      if (updated !== 1) {
+        throw ApiError.conflict('Exit decision already changed');
+      }
       if (dueAt && dueAt <= now && (await this.deactivation.deactivateUser(exit.employeeId, transaction))) {
         await this.exitModel.update({ accountDeactivatedAt: now }, { where: { id: exit.id }, transaction });
       }
       return dueAt;
     });
-    if (dueAt && dueAt > now) this.deactivation.schedule(exit.id, dueAt);
+    if (dueAt && dueAt > now) {
+      this.deactivation.schedule(exit.id, dueAt);
+    }
 
     const updatedExit = await this.exitModel.findByPk(id, { include: [{ model: this.employeeModel, as: 'employee' }] });
 
@@ -127,7 +135,9 @@ export class ExitDecisionService {
       },
       { where: { id: exit.id, status: exit.status, finalApprovalStatus: exit.finalApprovalStatus } },
     );
-    if (updated !== 1) throw ApiError.conflict('Exit review already changed');
+    if (updated !== 1) {
+      throw ApiError.conflict('Exit review already changed');
+    }
 
     const updatedExit = await this.exitModel.findByPk(id, { include: [{ model: this.employeeModel, as: 'employee' }] });
 

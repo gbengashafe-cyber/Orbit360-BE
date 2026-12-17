@@ -7,7 +7,9 @@ import { NotificationRepository } from './notification.repository';
 import { toNotificationView } from './notification.controller';
 
 const currentUser = (req: Request): NotificationPreferenceUser => {
-  if (!req.user?.id || !req.user.email) throw ApiError.unauthenticated('Authentication failed');
+  if (!req.user?.id || !req.user.email) {
+    throw ApiError.unauthenticated('Authentication failed');
+  }
   return { id: Number(req.user.id), email: req.user.email, permissions: req.user.permissions ?? [] };
 };
 

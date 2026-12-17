@@ -27,20 +27,30 @@ export async function transitionMovement(requestId: number, expectedRevision: nu
   return db.transaction(async (transaction) => {
     const options = { transaction, lock: transaction.LOCK.UPDATE };
     const request = await MovementRequest.findByPk(requestId, options);
-    if (!request) throw ApiError.notFound('Movement request not found');
+    if (!request) {
+      throw ApiError.notFound('Movement request not found');
+    }
     const from = request.get('status') as MovementState;
     const revision = Number(request.get('revision'));
-    if (revision !== expectedRevision) throw ApiError.conflict('Stale movement revision');
-    if (!isStructuralTransitionAllowed(from, to)) throw ApiError.badRequest('Invalid movement transition');
-    if (await MovementRequestDetail.findByPk(requestId, options)) throw ApiError.forbidden('Use the movement workflow command');
+    if (revision !== expectedRevision) {
+      throw ApiError.conflict('Stale movement revision');
+    }
+    if (!isStructuralTransitionAllowed(from, to)) {
+      throw ApiError.badRequest('Invalid movement transition');
+    }
+    if (await MovementRequestDetail.findByPk(requestId, options)) {
+      throw ApiError.forbidden('Use the movement workflow command');
+    }
     const makerId = Number(request.get('initiatedBy'));
     if (from === 'DRAFT' && to === 'WITHDRAWN') {
-      if (makerId !== actorId || !(await identity(actorId, transaction)))
+      if (makerId !== actorId || !(await identity(actorId, transaction))) {
         throw ApiError.forbidden('Eligible request maker required');
+      }
     } else {
       const stageCode = reviewStage[from];
-      if (!stageCode || !['RETURNED', 'CLARIFICATION', 'REJECTED'].includes(to))
+      if (!stageCode || !['RETURNED', 'CLARIFICATION', 'REJECTED'].includes(to)) {
         throw ApiError.forbidden('Required workflow evidence is unavailable');
+      }
       const versionId = Number(request.get('workflowVersionId'));
       const version = await MovementWorkflowVersion.findByPk(versionId, options);
       const workflow = version && (await MovementWorkflow.findByPk(Number(version.get('workflowId')), options));
@@ -59,8 +69,9 @@ export async function transitionMovement(requestId: number, expectedRevision: nu
         !['ACTIVE', 'RETIRED'].includes(String(version?.get('status'))) ||
         (workflow.get('companyId') != null && workflow.get('companyId') !== department.companyId) ||
         workflow.get('categoryId') !== request.get('categoryId')
-      )
+      ) {
         throw ApiError.forbidden('Incomplete historical approval scope');
+      }
       await requireStageActor(
         {
           actorId,
@@ -100,9 +111,12 @@ export async function persistMovementTransition(
       (from === 'PENDING_CURRENT_HOD' && ['OBJECT', 'ESCALATE'].includes(String(command))) ||
       (from === 'PENDING_ADDITIONAL_APPROVAL' && command === 'APPROVE') ||
       (from === 'AWAITING_RESUMPTION' && command === 'AUTHORIZE_RESUMPTION_DATE'));
-  if (!isStructuralTransitionAllowed(from, to) && !sameStage && !capturedEndorsement && !resume)
+  if (!isStructuralTransitionAllowed(from, to) && !sameStage && !capturedEndorsement && !resume) {
     throw ApiError.conflict('Invalid persisted movement transition');
-  if (options.versionId && from !== 'DRAFT') throw ApiError.conflict('Submitted workflow is immutable');
+  }
+  if (options.versionId && from !== 'DRAFT') {
+    throw ApiError.conflict('Submitted workflow is immutable');
+  }
   // The request model prohibits generic updates. This locked conditional write owns state and revision together.
   const [, affected] = await db.query(
     'UPDATE sm_requests SET status = :to, category_id=COALESCE(:categoryId, category_id), effective_date = CASE WHEN :draftEdit = 1 THEN :effectiveDate ELSE COALESCE(:effectiveDate, effective_date) END, workflow_version_id = COALESCE(:versionId, workflow_version_id), revision = revision + 1, updated_at = CURRENT_TIMESTAMP WHERE id = :requestId AND status = :from AND revision = :revision',
@@ -120,8 +134,9 @@ export async function persistMovementTransition(
       transaction,
     },
   );
-  if ((affected as unknown as { affectedRows: number }).affectedRows !== 1)
+  if ((affected as unknown as { affectedRows: number }).affectedRows !== 1) {
     throw ApiError.conflict('Movement changed concurrently');
+  }
   await MovementAudit.create(
     {
       actorUserId: actorId,

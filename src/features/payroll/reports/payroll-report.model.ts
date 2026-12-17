@@ -41,7 +41,9 @@ PayrollReport.init(
       type: DataTypes.VIRTUAL,
       get() {
         const fileName = this.getDataValue('fileName');
-        if (!fileName) return null;
+        if (!fileName) {
+          return null;
+        }
 
         const BASE_URL = config.get<string>('payrollReport.storageServer');
         const STORAGE_PATH = config.get<string>('payrollReport.storagePath').replace('../', '');

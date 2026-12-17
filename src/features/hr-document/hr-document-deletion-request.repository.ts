@@ -58,7 +58,9 @@ export class HRDocumentDeletionRequestRepository {
       reviewedDate: new Date(),
     } as const;
     const [updated] = await HRDocumentDeletionRequest.update(changes, { where: { id, status: 'PENDING_APPROVAL' } });
-    if (!updated) return null;
+    if (!updated) {
+      return null;
+    }
     deletion.set(changes);
 
     return deletion;
@@ -77,7 +79,9 @@ export class HRDocumentDeletionRequestRepository {
       reviewedDate: new Date(),
     } as const;
     const [updated] = await HRDocumentDeletionRequest.update(changes, { where: { id, status: 'PENDING_APPROVAL' } });
-    if (!updated) return null;
+    if (!updated) {
+      return null;
+    }
     deletion.set(changes);
 
     return deletion;

@@ -8,9 +8,13 @@ import type { PayPeriod } from './payroll.utils';
 
 export class PayrollPeriodService {
   private static day(value: string | Date | null | undefined, label: string, employeeId: number): number {
-    if (!value) throw ApiError.conflict(`${label} is missing for employee ${employeeId}.`);
+    if (!value) {
+      throw ApiError.conflict(`${label} is missing for employee ${employeeId}.`);
+    }
     const date = value instanceof Date ? value : new Date(value);
-    if (!Number.isFinite(date.getTime())) throw ApiError.conflict(`${label} is invalid for employee ${employeeId}.`);
+    if (!Number.isFinite(date.getTime())) {
+      throw ApiError.conflict(`${label} is invalid for employee ${employeeId}.`);
+    }
     return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) / 86400000;
   }
 
@@ -32,14 +36,18 @@ export class PayrollPeriodService {
       const to = Number(entry.get('newCompanyId'));
       const period = entry.get('payrollStartPeriod') as string | null;
       const invalidPeriod = !period || !/^20\d{2}-(0[1-9]|1[0-2])$/.test(period) || (previousPeriod && period < previousPeriod);
-      if (!from || !to || from !== lastCompany || invalidPeriod)
+      if (!from || !to || from !== lastCompany || invalidPeriod) {
         throw ApiError.conflict(`Payroll company history is incomplete for employee ${employee.id}.`);
-      if (period! <= payPeriod) payrollCompany = to;
+      }
+      if (period! <= payPeriod) {
+        payrollCompany = to;
+      }
       lastCompany = to;
       previousPeriod = period!;
     }
-    if (lastCompany !== employee.companyId)
+    if (lastCompany !== employee.companyId) {
       throw ApiError.conflict(`Payroll company history is inconsistent for employee ${employee.id}.`);
+    }
     return payrollCompany;
   }
 
@@ -54,21 +62,27 @@ export class PayrollPeriodService {
     exits: Exit[];
     approvedStatus: Employee['status'];
   }) {
-    if (exits.length > 1) throw ApiError.conflict(`Employment exit history is ambiguous for employee ${employee.id}.`);
+    if (exits.length > 1) {
+      throw ApiError.conflict(`Employment exit history is ambiguous for employee ${employee.id}.`);
+    }
     const [year, month] = payPeriod.split('-').map(Number);
     const periodStart = Date.UTC(year, month - 1, 1) / 86400000;
     const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
     const periodEnd = periodStart + daysInMonth - 1;
     const hireDay = this.day(employee.hireDate, 'Hire date', employee.id);
     const lastWorkingDate = exits[0]?.lastWorkingDate ?? (approvedStatus === 'EXITED' ? employee.exitDate : null);
-    if (approvedStatus === 'EXITED' && !lastWorkingDate)
+    if (approvedStatus === 'EXITED' && !lastWorkingDate) {
       throw ApiError.conflict(`The exit date is missing for employee ${employee.id}.`);
+    }
     const exitDay = lastWorkingDate ? this.day(lastWorkingDate, 'Exit date', employee.id) : null;
-    if (exitDay !== null && exitDay < hireDay)
+    if (exitDay !== null && exitDay < hireDay) {
       throw ApiError.conflict(`Employment dates are inconsistent for employee ${employee.id}.`);
+    }
     const start = Math.max(periodStart, hireDay);
     const end = Math.min(periodEnd, exitDay ?? periodEnd);
-    if (start > end) return null;
+    if (start > end) {
+      return null;
+    }
     return { start, end, daysInMonth };
   }
 
@@ -95,10 +109,13 @@ export class PayrollPeriodService {
     approvedStatus: Employee['status'];
   }): number | null {
     const window = this.employmentWindow({ employee, payPeriod, exits, approvedStatus });
-    if (!window) return null;
+    if (!window) {
+      return null;
+    }
     const { start, end, daysInMonth } = window;
-    if (approvedStatus === 'SUSPENDED' && !suspensions.some((item) => item.status === 'ACTIVE'))
+    if (approvedStatus === 'SUSPENDED' && !suspensions.some((item) => item.status === 'ACTIVE')) {
       throw ApiError.conflict(`Suspension history is missing for employee ${employee.id}.`);
+    }
     let payableDays = new Decimal(end - start + 1);
     let previousEnd = -Infinity;
     const periods = suspensions
@@ -116,8 +133,9 @@ export class PayrollPeriodService {
         !Number.isInteger(suspension.payPercentage) ||
         suspension.payPercentage < 0 ||
         suspension.payPercentage > 100
-      )
+      ) {
         throw ApiError.conflict(`Suspension history is inconsistent for employee ${employee.id}.`);
+      }
       previousEnd = last;
       const overlap = Math.max(0, Math.min(end, last) - Math.max(start, first) + 1);
       payableDays = payableDays.minus(new Decimal(overlap).mul(100 - suspension.payPercentage).div(100));

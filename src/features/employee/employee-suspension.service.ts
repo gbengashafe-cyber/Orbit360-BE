@@ -36,13 +36,17 @@ export class EmployeeSuspensionService {
       user?.employeeId && user.status === 'ACTIVE'
         ? await Employee.findByPk(user.employeeId, { attributes: ['id', 'companyId'], transaction })
         : null;
-    if (!actor) throw ApiError.forbidden('Suspension access is limited to your company');
+    if (!actor) {
+      throw ApiError.forbidden('Suspension access is limited to your company');
+    }
     return actor;
   }
 
   private static async authorize(userId: number, companyId: number, transaction?: Transaction) {
     const actor = await this.actor(userId, transaction);
-    if (actor.companyId !== companyId) throw ApiError.forbidden('Suspension access is limited to your company');
+    if (actor.companyId !== companyId) {
+      throw ApiError.forbidden('Suspension access is limited to your company');
+    }
     return actor;
   }
 
@@ -51,7 +55,9 @@ export class EmployeeSuspensionService {
       where: { employeeId, status: 'ACTIVE', statusAppliedAt: null },
       transaction,
     });
-    if (scheduled) throw ApiError.conflict('Employee changes are blocked until the approved suspension starts');
+    if (scheduled) {
+      throw ApiError.conflict('Employee changes are blocked until the approved suspension starts');
+    }
   }
 
   static async assertNoOpenSuspension(employeeId: number, transaction: Transaction) {
@@ -60,7 +66,9 @@ export class EmployeeSuspensionService {
       transaction,
       lock: transaction.LOCK.SHARE,
     });
-    if (open) throw ApiError.conflict('The suspension must be closed before the employee can transfer');
+    if (open) {
+      throw ApiError.conflict('The suspension must be closed before the employee can transfer');
+    }
   }
 
   private static async completedSuspensions(employeeId: number, transaction: Transaction, now = new Date()) {
@@ -71,8 +79,9 @@ export class EmployeeSuspensionService {
     });
     const today = this.today(now);
     const ongoing = records.some((record) => !record.endDate || record.endDate >= today);
-    if (ongoing)
+    if (ongoing) {
       throw ApiError.conflict('The suspension must end before HR reinstates the employee; request an early recall if needed');
+    }
     return records;
   }
 
@@ -82,7 +91,9 @@ export class EmployeeSuspensionService {
 
   static async closeForReinstatement(employeeId: number, transaction: Transaction, now = new Date()) {
     const records = await this.completedSuspensions(employeeId, transaction, now);
-    for (const record of records) await record.update({ status: 'CLOSED', version: record.version + 1 }, { transaction });
+    for (const record of records) {
+      await record.update({ status: 'CLOSED', version: record.version + 1 }, { transaction });
+    }
   }
 
   private static async applyStatus(
@@ -92,7 +103,9 @@ export class EmployeeSuspensionService {
     now: Date,
     advanceVersion = true,
   ) {
-    if (suspension.status !== 'ACTIVE' || suspension.companyId !== employee.companyId) return;
+    if (suspension.status !== 'ACTIVE' || suspension.companyId !== employee.companyId) {
+      return;
+    }
     const today = this.today(now);
     if (
       !suspension.statusAppliedAt &&
@@ -140,7 +153,9 @@ export class EmployeeSuspensionService {
       await db.transaction(async (transaction) => {
         const employee = await Employee.findByPk(item.employeeId, { transaction, lock: transaction.LOCK.UPDATE });
         const suspension = await EmployeeSuspension.findByPk(item.id, { transaction, lock: transaction.LOCK.UPDATE });
-        if (employee && suspension) await this.applyStatus(suspension, employee, transaction, now);
+        if (employee && suspension) {
+          await this.applyStatus(suspension, employee, transaction, now);
+        }
       });
     }
   }
@@ -151,18 +166,24 @@ export class EmployeeSuspensionService {
     terms: Terms,
     suspension: EmployeeSuspension | null,
   ) {
-    if (employee.status === 'PENDING_APPROVAL')
+    if (employee.status === 'PENDING_APPROVAL') {
       throw ApiError.conflict('Employee maintenance must be decided before changing suspension terms');
-    if (type !== 'CANCEL' && ['EXITED', 'CANCELLED'].includes(employee.status))
+    }
+    if (type !== 'CANCEL' && ['EXITED', 'CANCELLED'].includes(employee.status)) {
       throw ApiError.conflict('An exited or cancelled employee cannot be suspended');
-    if (!Number.isInteger(terms.payPercentage) || terms.payPercentage < 0 || terms.payPercentage > 100)
+    }
+    if (!Number.isInteger(terms.payPercentage) || terms.payPercentage < 0 || terms.payPercentage > 100) {
       throw ApiError.badRequest('Pay percentage must be a whole number from 0 to 100');
-    if (terms.endDate && terms.endDate < terms.startDate)
+    }
+    if (terms.endDate && terms.endDate < terms.startDate) {
       throw ApiError.badRequest('The end date cannot be before the start date');
-    if (suspension && suspension.status !== 'ACTIVE')
+    }
+    if (suspension && suspension.status !== 'ACTIVE') {
       throw ApiError.conflict('A closed or cancelled suspension cannot be changed');
-    if (type === 'CANCEL' && (!suspension || suspension.statusAppliedAt || suspension.startDate <= this.today()))
+    }
+    if (type === 'CANCEL' && (!suspension || suspension.statusAppliedAt || suspension.startDate <= this.today())) {
       throw ApiError.conflict('A suspension can only be cancelled before it starts');
+    }
     if (
       type === 'LIFT' &&
       (!suspension ||
@@ -170,8 +191,9 @@ export class EmployeeSuspensionService {
         employee.status !== 'SUSPENDED' ||
         !terms.endDate ||
         (suspension.endDate && terms.endDate >= suspension.endDate))
-    )
+    ) {
       throw ApiError.conflict('A recall must end an active suspension before its scheduled end date');
+    }
   }
 
   private static async validate(
@@ -182,7 +204,9 @@ export class EmployeeSuspensionService {
     transaction: Transaction,
   ) {
     this.validateTerms(employee, type, terms, suspension);
-    if (type === 'CANCEL') return;
+    if (type === 'CANCEL') {
+      return;
+    }
     const overlapping = await EmployeeSuspension.findOne({
       where: {
         employeeId: employee.id,
@@ -194,7 +218,9 @@ export class EmployeeSuspensionService {
       transaction,
       lock: transaction.LOCK.UPDATE,
     });
-    if (overlapping) throw ApiError.conflict('Suspension dates overlap an existing suspension');
+    if (overlapping) {
+      throw ApiError.conflict('Suspension dates overlap an existing suspension');
+    }
   }
 
   private static async paidPeriods(
@@ -206,8 +232,11 @@ export class EmployeeSuspensionService {
   ) {
     const start = previous && previous.startDate < terms.startDate ? previous.startDate : terms.startDate;
     let end = terms.endDate;
-    if (previous && (!previous.endDate || !terms.endDate)) end = null;
-    else if (previous?.endDate && terms.endDate && previous.endDate > terms.endDate) end = previous.endDate;
+    if (previous && (!previous.endDate || !terms.endDate)) {
+      end = null;
+    } else if (previous?.endDate && terms.endDate && previous.endDate > terms.endDate) {
+      end = previous.endDate;
+    }
     const where = {
       companyId,
       status: 'PAID',
@@ -226,11 +255,17 @@ export class EmployeeSuspensionService {
     return db.transaction(async (transaction) => {
       await assertNoSubmittedMovement(employeeId, transaction);
       const employee = await Employee.findByPk(employeeId, { transaction, lock: transaction.LOCK.UPDATE });
-      if (!employee) throw ApiError.notFound('Employee not found');
+      if (!employee) {
+        throw ApiError.notFound('Employee not found');
+      }
       await this.authorize(makerId, employee.companyId, transaction);
-      if (input.requestType === 'CREATE') await this.assertNoScheduledSuspension(employeeId, transaction);
+      if (input.requestType === 'CREATE') {
+        await this.assertNoScheduledSuspension(employeeId, transaction);
+      }
       const pending = await EmployeeChangeRequest.findOne({ where: { employeeId, status: 'PENDING_APPROVAL' }, transaction });
-      if (pending) throw ApiError.conflict('An employee maintenance request is already pending');
+      if (pending) {
+        throw ApiError.conflict('An employee maintenance request is already pending');
+      }
       const suspension =
         input.requestType === 'CREATE'
           ? null
@@ -239,9 +274,12 @@ export class EmployeeSuspensionService {
               transaction,
               lock: transaction.LOCK.UPDATE,
             });
-      if (input.requestType !== 'CREATE' && !suspension) throw ApiError.notFound('Suspension not found');
-      if (suspension && suspension.companyId !== employee.companyId)
+      if (input.requestType !== 'CREATE' && !suspension) {
+        throw ApiError.notFound('Suspension not found');
+      }
+      if (suspension && suspension.companyId !== employee.companyId) {
         throw ApiError.forbidden('Suspension access is limited to your company');
+      }
       const terms: Terms =
         input.requestType === 'CREATE' || input.requestType === 'AMEND'
           ? { startDate: input.startDate, endDate: input.endDate, payPercentage: input.payPercentage }
@@ -288,7 +326,9 @@ export class EmployeeSuspensionService {
     requestId: number,
     transaction: Transaction,
   ) {
-    if (!change.startDate || change.payPercentage == null) throw ApiError.badRequest('Suspension terms are incomplete');
+    if (!change.startDate || change.payPercentage == null) {
+      throw ApiError.badRequest('Suspension terms are incomplete');
+    }
     const terms = { startDate: change.startDate, endDate: change.endDate ?? null, payPercentage: change.payPercentage };
     await this.validate(employee, change.requestType, terms, suspension, transaction);
     const paidPeriods = await this.paidPeriods(employee.id, change.companyId, terms, suspension, transaction);
@@ -318,23 +358,33 @@ export class EmployeeSuspensionService {
     const note = approved ? comment : ApprovalUtil.requireRejectionNote(comment);
     const result = await db.transaction(async (transaction) => {
       const request = await EmployeeChangeRequest.findByPk(requestId, { transaction, lock: transaction.LOCK.UPDATE });
-      if (!request || request.status !== 'PENDING_APPROVAL') throw ApiError.conflict('Employee request already processed');
-      if (request.requestedBy === checkerId)
+      if (!request || request.status !== 'PENDING_APPROVAL') {
+        throw ApiError.conflict('Employee request already processed');
+      }
+      if (request.requestedBy === checkerId) {
         throw ApiError.badRequest('Maker-Checker violation: You cannot approve/reject your own request.');
+      }
       const change = await EmployeeSuspensionRequest.findOne({
         where: { requestId },
         transaction,
         lock: transaction.LOCK.UPDATE,
       });
-      if (!change || change.status !== 'PENDING_APPROVAL') throw ApiError.conflict('Suspension request already processed');
+      if (!change || change.status !== 'PENDING_APPROVAL') {
+        throw ApiError.conflict('Suspension request already processed');
+      }
       const before = await Employee.findByPk(request.employeeId, { attributes: ['companyId'], transaction });
-      if (!before) throw ApiError.notFound('Employee not found');
+      if (!before) {
+        throw ApiError.notFound('Employee not found');
+      }
       await lockPayrollCompanies([before.companyId, change.companyId], transaction);
       const employee = await Employee.findByPk(request.employeeId, { transaction, lock: transaction.LOCK.UPDATE });
-      if (!employee || employee.companyId !== before.companyId)
+      if (!employee || employee.companyId !== before.companyId) {
         throw ApiError.conflict('Employee company changed; retry the decision');
+      }
       const actor = await this.authorize(checkerId, change.companyId, transaction);
-      if (actor.id === employee.id) throw ApiError.forbidden('Employees cannot review their own suspension');
+      if (actor.id === employee.id) {
+        throw ApiError.forbidden('Employees cannot review their own suspension');
+      }
       const suspension = change.suspensionId
         ? await EmployeeSuspension.findOne({
             where: { id: change.suspensionId, employeeId: employee.id },
@@ -351,13 +401,17 @@ export class EmployeeSuspensionService {
         await request.update({ status: 'STALE', reviewedBy: checkerId }, { transaction });
         return { stale: true };
       }
-      if (approved) await this.applyDecision(change, employee, suspension, requestId, transaction);
+      if (approved) {
+        await this.applyDecision(change, employee, suspension, requestId, transaction);
+      }
       await change.update({ status: approved ? 'APPROVED' : 'REJECTED' }, { transaction });
       const [updated] = await EmployeeChangeRequest.update(
         { status: approved ? 'APPROVED' : 'REJECTED', reviewedBy: checkerId, reviewerComment: note || 'Approved by checker' },
         { where: { id: requestId, status: 'PENDING_APPROVAL' }, transaction },
       );
-      if (!updated) throw ApiError.conflict('Employee request already processed');
+      if (!updated) {
+        throw ApiError.conflict('Employee request already processed');
+      }
       NotificationService.notifyAfterCommit(
         transaction,
         approved ? 'EMPLOYEE_MANAGEMENT_APPROVED' : 'EMPLOYEE_MANAGEMENT_REJECTED',
@@ -365,12 +419,16 @@ export class EmployeeSuspensionService {
       );
       return { stale: false };
     });
-    if (result.stale) throw ApiError.conflict('Suspension changed since this request was submitted; request marked stale');
+    if (result.stale) {
+      throw ApiError.conflict('Suspension changed since this request was submitted; request marked stale');
+    }
   }
 
   static async list(employeeId: number, userId: number) {
     const employee = await Employee.findByPk(employeeId, { attributes: ['id', 'companyId'] });
-    if (!employee) throw ApiError.notFound('Employee not found');
+    if (!employee) {
+      throw ApiError.notFound('Employee not found');
+    }
     const actor = await this.actor(userId);
     return EmployeeSuspension.findAll({
       where: { employeeId, companyId: actor.companyId },

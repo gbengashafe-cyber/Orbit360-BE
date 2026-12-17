@@ -44,9 +44,13 @@ const today = () =>
   );
 
 export async function userForEmployee(employeeId: number | null, transaction: Transaction) {
-  if (!employeeId) return null;
+  if (!employeeId) {
+    return null;
+  }
   const employee = await Employee.findByPk(employeeId, { attributes: ['email'], transaction });
-  if (!employee) return null;
+  if (!employee) {
+    return null;
+  }
   const users = await User.findAll({
     where: { email: employee.email, status: 'ACTIVE' },
     attributes: ['id'],
@@ -71,7 +75,9 @@ export async function scopedHrUsers(authority: HrAuthority, companies: number[],
     byUser.set(Number(row.get('userId')), set);
   }
   const covered = [...byUser].filter(([, set]) => set.has(null) || companies.every((c) => set.has(c))).map(([id]) => id);
-  if (!covered.length) return [];
+  if (!covered.length) {
+    return [];
+  }
   const users = await User.findAll({
     where: { id: { [Op.in]: covered }, status: 'ACTIVE' },
     attributes: ['id', 'employeeId'],
@@ -86,8 +92,9 @@ export async function scopedHrUsers(authority: HrAuthority, companies: number[],
         where: { jobRoleId: employee.jobRoleId, permission: hrPermission[authority] },
         transaction,
       }))
-    )
+    ) {
       result.push(user.id);
+    }
   }
   return result;
 }
@@ -104,15 +111,32 @@ export async function resolveRecipients(event: MovementEvent, ctx: EventContext,
   ]);
   const recipients = new Set<number>();
   for (const audience of MOVEMENT_EVENT_AUDIENCE[event] as readonly string[]) {
-    if (audience === 'INITIATOR') recipients.add(ctx.makerUserId);
-    if ((audience === 'RECEIVER' || (audience === 'RECEIVER_IF_HANDED_OFF' && ctx.handedOff)) && receiverUser)
+    if (audience === 'INITIATOR') {
+      recipients.add(ctx.makerUserId);
+    }
+    if ((audience === 'RECEIVER' || (audience === 'RECEIVER_IF_HANDED_OFF' && ctx.handedOff)) && receiverUser) {
       recipients.add(receiverUser);
-    if (audience === 'EMPLOYEE' && subjectUser) recipients.add(subjectUser);
-    if (audience === 'NEW_SUPERVISOR' && receiverUser) recipients.add(receiverUser);
-    if (audience === 'HR_OFFICERS' || audience === 'HR_MANAGERS')
-      for (const id of await scopedHrUsers(audience === 'HR_OFFICERS' ? 'HR_OFFICER' : 'HR_MANAGER', ctx.companies, transaction))
-        if (!conflicted.has(id)) recipients.add(id);
+    }
+    if (audience === 'EMPLOYEE' && subjectUser) {
+      recipients.add(subjectUser);
+    }
+    if (audience === 'NEW_SUPERVISOR' && receiverUser) {
+      recipients.add(receiverUser);
+    }
+    if (audience === 'HR_OFFICERS' || audience === 'HR_MANAGERS') {
+      for (const id of await scopedHrUsers(
+        audience === 'HR_OFFICERS' ? 'HR_OFFICER' : 'HR_MANAGER',
+        ctx.companies,
+        transaction,
+      )) {
+        if (!conflicted.has(id)) {
+          recipients.add(id);
+        }
+      }
+    }
   }
-  if (event !== 'COMPLETED' && subjectUser) recipients.delete(subjectUser); // D9
+  if (event !== 'COMPLETED' && subjectUser) {
+    recipients.delete(subjectUser);
+  } // D9
   return [...recipients];
 }

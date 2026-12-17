@@ -9,7 +9,9 @@ import { parse, id } from './staff-movement.intake';
 export const movementRequests = Router();
 movementRequests.use(validateAuthToken);
 const actor = (req: Request) => {
-  if (!req.user?.id) throw ApiError.unauthenticated('Authentication required');
+  if (!req.user?.id) {
+    throw ApiError.unauthenticated('Authentication required');
+  }
   return req.user.id;
 };
 const requestId = (req: Request) => parse(id, Number(req.params.id));

@@ -14,7 +14,9 @@ export class LeaveDocumentService {
     const supporting: StoredDocument[] = [];
     const handover: StoredDocument[] = [];
     const stored: StoredDocument[] = [];
-    if (!files.length) return { supporting, handover };
+    if (!files.length) {
+      return { supporting, handover };
+    }
     if (files.some((file) => !['supporting_documents', 'handover_documents'].includes(file.fieldname))) {
       throw ApiError.badRequest('Unexpected leave document field');
     }
@@ -40,7 +42,9 @@ export class LeaveDocumentService {
   };
 
   readonly parse = (value: string | null): StoredDocument[] => {
-    if (!value) return [];
+    if (!value) {
+      return [];
+    }
     try {
       const data: unknown = JSON.parse(value);
       return Array.isArray(data)
@@ -56,7 +60,9 @@ export class LeaveDocumentService {
   readonly find = async ({ id, documents }: { id: string; documents: StoredDocument[] }) => {
     const validId = documentIdPattern.test(id);
     const document = validId ? documents.find((item) => item.id === id) : undefined;
-    if (!document) throw ApiError.notFound('Leave document not found');
+    if (!document) {
+      throw ApiError.notFound('Leave document not found');
+    }
     const filePath = path.join(this.directory, document.id);
     try {
       await access(filePath);

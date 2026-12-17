@@ -37,7 +37,9 @@ export const authenticateLDAPS = async (username: string, password: string) => {
     await client.bind(userDN, password);
     return true;
   } catch (error) {
-    if (error instanceof InvalidCredentialsError) return false;
+    if (error instanceof InvalidCredentialsError) {
+      return false;
+    }
     logger.error('Directory authentication is unavailable');
     throw ApiError.internalServerError('Authentication is temporarily unavailable');
   } finally {

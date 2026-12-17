@@ -60,10 +60,15 @@ const summarise = (eventType: string, deliveries: NotifyOutcome['deliveries']): 
   const failures = deliveries.filter((delivery) => delivery.status === 'failed').length;
 
   let status: NotifyStatus = 'delivered';
-  if (created + duplicates === 0 && failures === 0) status = 'skipped';
-  else if (failures === deliveries.length) status = 'failed';
-  else if (failures > 0) status = 'partial';
-  else if (duplicates === deliveries.length) status = 'duplicate';
+  if (created + duplicates === 0 && failures === 0) {
+    status = 'skipped';
+  } else if (failures === deliveries.length) {
+    status = 'failed';
+  } else if (failures > 0) {
+    status = 'partial';
+  } else if (duplicates === deliveries.length) {
+    status = 'duplicate';
+  }
 
   return { eventType, status, deliveries };
 };
@@ -73,7 +78,9 @@ const summarise = (eventType: string, deliveries: NotifyOutcome['deliveries']): 
  * complaint notifications never carry an actor, and their metadata is limited to an allow-list.
  */
 const applyComplaintPrivacy = (record: NotificationRecord): NotificationRecord => {
-  if (record.category !== 'COMPLAINT') return record;
+  if (record.category !== 'COMPLAINT') {
+    return record;
+  }
 
   const metadata = record.metadata
     ? (Object.fromEntries(

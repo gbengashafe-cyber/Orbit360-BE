@@ -18,7 +18,9 @@ export class JobPostingController {
       const { status } = req.query;
 
       const whereClause: any = {};
-      if (status) whereClause.status = status;
+      if (status) {
+        whereClause.status = status;
+      }
       const canViewReviewNotes = req.user?.permissions?.some((permission) =>
         ['APPROVE_JOB_POSTINGS', 'MANAGE_JOB_POSTINGS'].includes(permission),
       );
@@ -54,7 +56,9 @@ export class JobPostingController {
         attributes: canViewReviewNotes ? undefined : { exclude: ['reviewerComment'] },
       });
 
-      if (!posting) throw ApiError.notFound(`Job posting with ID ${id} not found`);
+      if (!posting) {
+        throw ApiError.notFound(`Job posting with ID ${id} not found`);
+      }
       res.json(ApiResponse({ data: posting, message: '' }));
     } catch (error) {
       logger.error(`Error fetching job posting: ${error}`);
@@ -88,7 +92,9 @@ export class JobPostingController {
     try {
       const { id } = req.params;
       const posting = await JobPosting.findByPk(id, { attributes: { exclude: ['reviewerComment'] } });
-      if (!posting) throw ApiError.notFound(`Job posting with ID ${id} not found`);
+      if (!posting) {
+        throw ApiError.notFound(`Job posting with ID ${id} not found`);
+      }
 
       if (posting.status === 'CLOSED') {
         throw ApiError.badRequest('Cannot update a closed job posting');
@@ -118,10 +124,14 @@ export class JobPostingController {
     try {
       const { id } = jobPostingIdParamSchema.parse(req.params);
 
-      if (!req.user?.id) throw ApiError.badRequest('Approver ID is required');
+      if (!req.user?.id) {
+        throw ApiError.badRequest('Approver ID is required');
+      }
 
       const posting = await JobPosting.findByPk(id);
-      if (!posting) throw ApiError.notFound(`Job posting with ID ${id} not found`);
+      if (!posting) {
+        throw ApiError.notFound(`Job posting with ID ${id} not found`);
+      }
 
       if (posting.status !== 'PENDING_APPROVAL') {
         throw ApiError.badRequest(`Job posting cannot be approved when status is '${posting.status}'`);
@@ -134,10 +144,13 @@ export class JobPostingController {
         reviewerComment: ApprovalUtil.parseComment(req.body, 'APPROVED'),
       } as const;
       const [updated] = await JobPosting.update(changes, { where: { id, status: 'PENDING_APPROVAL' } });
-      if (!updated) throw ApiError.conflict('Job posting already processed.');
+      if (!updated) {
+        throw ApiError.conflict('Job posting already processed.');
+      }
       posting.set(changes);
-      if (posting.created_by)
+      if (posting.created_by) {
         await NotificationService.notify('RECRUITMENT_APPROVED', { recordId: posting.id, userId: posting.created_by });
+      }
 
       res.json(ApiResponse({ data: posting, message: `Job posting '${posting.title}' approved and is now active` }));
     } catch (error) {
@@ -150,7 +163,9 @@ export class JobPostingController {
     try {
       const { id } = req.params;
       const posting = await JobPosting.findByPk(id);
-      if (!posting) throw ApiError.notFound(`Job posting with ID ${id} not found`);
+      if (!posting) {
+        throw ApiError.notFound(`Job posting with ID ${id} not found`);
+      }
 
       if (posting.status === 'ACTIVE' || posting.status === 'CLOSED') {
         throw ApiError.badRequest(`Cannot reject job posting with status '${posting.status}'`);
@@ -162,10 +177,13 @@ export class JobPostingController {
           { status: 'REJECTED', reviewerComment },
           { where: { id: posting.id, status: posting.status } },
         );
-        if (!updated) throw ApiError.conflict('Job posting already processed.');
+        if (!updated) {
+          throw ApiError.conflict('Job posting already processed.');
+        }
         posting.set({ status: 'REJECTED', reviewerComment });
-        if (posting.created_by)
+        if (posting.created_by) {
           await NotificationService.notify('RECRUITMENT_REJECTED', { recordId: posting.id, userId: posting.created_by });
+        }
       }
       res.json(ApiResponse({ data: posting, message: `Job posting '${posting.title}' rejected successfully` }));
     } catch (error) {
@@ -178,7 +196,9 @@ export class JobPostingController {
     try {
       const { id } = req.params;
       const posting = await JobPosting.findByPk(id, { attributes: { exclude: ['reviewerComment'] } });
-      if (!posting) throw ApiError.notFound(`Job posting with ID ${id} not found`);
+      if (!posting) {
+        throw ApiError.notFound(`Job posting with ID ${id} not found`);
+      }
 
       if (posting.status !== 'ACTIVE') {
         throw ApiError.badRequest(`Only active job postings can be closed. Current status: '${posting.status}'`);
@@ -196,7 +216,9 @@ export class JobPostingController {
     try {
       const { id } = req.params;
       const posting = await JobPosting.findByPk(id);
-      if (!posting) throw ApiError.notFound(`Job posting with ID ${id} not found`);
+      if (!posting) {
+        throw ApiError.notFound(`Job posting with ID ${id} not found`);
+      }
 
       if (posting.status === 'ACTIVE' || posting.status === 'CLOSED') {
         throw ApiError.badRequest(`Cannot delete job posting with status '${posting.status}'`);
@@ -261,8 +283,12 @@ export class JobApplicationController {
       const { status, job_posting_id } = req.query;
 
       const whereClause: any = {};
-      if (status) whereClause.status = status;
-      if (job_posting_id) whereClause.job_posting_id = job_posting_id;
+      if (status) {
+        whereClause.status = status;
+      }
+      if (job_posting_id) {
+        whereClause.job_posting_id = job_posting_id;
+      }
 
       const { count, rows: applications } = await JobApplication.findAndCountAll({
         where: whereClause,
@@ -288,7 +314,9 @@ export class JobApplicationController {
     try {
       const { id } = req.params;
       const application = await JobApplication.findByPk(id);
-      if (!application) throw ApiError.notFound('Job application not found');
+      if (!application) {
+        throw ApiError.notFound('Job application not found');
+      }
       res.json(ApiResponse({ data: application, message: '' }));
     } catch (error) {
       logger.error(`Error fetching job application: ${error}`);
@@ -336,23 +364,35 @@ export class JobApplicationController {
         salary_expectation,
       } = req.body;
 
-      if (!job_posting_id) throw ApiError.badRequest('Job posting ID is required');
+      if (!job_posting_id) {
+        throw ApiError.badRequest('Job posting ID is required');
+      }
 
       const jobPosting = await JobPosting.findByPk(job_posting_id);
-      if (!jobPosting) throw ApiError.notFound(`Job posting with ID ${job_posting_id} not found`);
+      if (!jobPosting) {
+        throw ApiError.notFound(`Job posting with ID ${job_posting_id} not found`);
+      }
 
       let finalApplicantId = applicant_id;
 
       // If applicant_id is provided, use existing applicant
       if (applicant_id) {
         const existingApplicant = await Applicant.findByPk(applicant_id);
-        if (!existingApplicant) throw ApiError.notFound(`Applicant with ID ${applicant_id} not found`);
+        if (!existingApplicant) {
+          throw ApiError.notFound(`Applicant with ID ${applicant_id} not found`);
+        }
       }
       // Otherwise, create new applicant or reuse by email
       else {
-        if (!applicant_name) throw ApiError.badRequest('Applicant name is required');
-        if (!applicant_email) throw ApiError.badRequest('Applicant email is required');
-        if (!applicant_phone) throw ApiError.badRequest('Applicant phone is required');
+        if (!applicant_name) {
+          throw ApiError.badRequest('Applicant name is required');
+        }
+        if (!applicant_email) {
+          throw ApiError.badRequest('Applicant email is required');
+        }
+        if (!applicant_phone) {
+          throw ApiError.badRequest('Applicant phone is required');
+        }
 
         // Check if applicant already exists by email
         let applicant = await Applicant.findOne({ where: { email: applicant_email } });
@@ -370,9 +410,15 @@ export class JobApplicationController {
           });
         } else {
           // Update existing applicant with new info if provided
-          if (resume_url) applicant.resume_url = resume_url;
-          if (cover_letter) applicant.cover_letter = cover_letter;
-          if (salary_expectation) applicant.salary_expectation = salary_expectation;
+          if (resume_url) {
+            applicant.resume_url = resume_url;
+          }
+          if (cover_letter) {
+            applicant.cover_letter = cover_letter;
+          }
+          if (salary_expectation) {
+            applicant.salary_expectation = salary_expectation;
+          }
           await applicant.save();
         }
 
@@ -383,11 +429,15 @@ export class JobApplicationController {
       const existingApplication = await JobApplication.findOne({
         where: { job_posting_id, applicant_id: finalApplicantId },
       });
-      if (existingApplication) throw ApiError.conflict(`This applicant has already applied for this job posting`);
+      if (existingApplication) {
+        throw ApiError.conflict(`This applicant has already applied for this job posting`);
+      }
 
       // Fetch applicant data for denormalization
       const applicant = await Applicant.findByPk(finalApplicantId);
-      if (!applicant) throw ApiError.notFound(`Applicant with ID ${finalApplicantId} not found`);
+      if (!applicant) {
+        throw ApiError.notFound(`Applicant with ID ${finalApplicantId} not found`);
+      }
 
       // Create job application
       const application = await JobApplication.create({
@@ -420,10 +470,14 @@ export class JobApplicationController {
       const { id } = req.params;
       const { status } = req.body;
 
-      if (!status) throw ApiError.badRequest('Status is required');
+      if (!status) {
+        throw ApiError.badRequest('Status is required');
+      }
 
       const application = await JobApplication.findByPk(id);
-      if (!application) throw ApiError.notFound(`Job application with ID ${id} not found`);
+      if (!application) {
+        throw ApiError.notFound(`Job application with ID ${id} not found`);
+      }
 
       const validStatuses = ['applied', 'under_review', 'interview_scheduled', 'interviewed', 'offered', 'hired', 'rejected'];
       if (!validStatuses.includes(status)) {
@@ -450,10 +504,14 @@ export class JobApplicationController {
       const { id } = req.params;
       const { interview_date, interview_notes } = req.body;
 
-      if (!interview_date) throw ApiError.badRequest('Interview date is required');
+      if (!interview_date) {
+        throw ApiError.badRequest('Interview date is required');
+      }
 
       const application = await JobApplication.findByPk(id);
-      if (!application) throw ApiError.notFound(`Job application with ID ${id} not found`);
+      if (!application) {
+        throw ApiError.notFound(`Job application with ID ${id} not found`);
+      }
 
       if (application.status === 'rejected' || application.status === 'hired') {
         throw ApiError.badRequest(`Cannot schedule interview for applicant with status: ${application.status}`);
@@ -476,7 +534,9 @@ export class JobApplicationController {
     try {
       const { id } = req.params;
       const application = await JobApplication.findByPk(id);
-      if (!application) throw ApiError.notFound(`Job application with ID ${id} not found`);
+      if (!application) {
+        throw ApiError.notFound(`Job application with ID ${id} not found`);
+      }
 
       if (application.status === 'rejected') {
         throw ApiError.badRequest('Cannot send offer to rejected applicant');
@@ -499,7 +559,9 @@ export class JobApplicationController {
     try {
       const { id } = req.params;
       const application = await JobApplication.findByPk(id);
-      if (!application) throw ApiError.notFound(`Job application with ID ${id} not found`);
+      if (!application) {
+        throw ApiError.notFound(`Job application with ID ${id} not found`);
+      }
 
       if (application.status === 'rejected') {
         throw ApiError.badRequest('Cannot hire rejected applicant');
@@ -522,7 +584,9 @@ export class JobApplicationController {
     try {
       const { id } = req.params;
       const application = await JobApplication.findByPk(id);
-      if (!application) throw ApiError.notFound(`Job application with ID ${id} not found`);
+      if (!application) {
+        throw ApiError.notFound(`Job application with ID ${id} not found`);
+      }
 
       if (application.status === 'hired') {
         throw ApiError.badRequest('Cannot reject applicant who is already hired');
@@ -545,7 +609,9 @@ export class JobApplicationController {
     try {
       const { id } = req.params;
       const application = await JobApplication.findByPk(id);
-      if (!application) throw ApiError.notFound(`Job application with ID ${id} not found`);
+      if (!application) {
+        throw ApiError.notFound(`Job application with ID ${id} not found`);
+      }
 
       if (application.status === 'hired') {
         throw ApiError.badRequest('Cannot delete application for hired applicant');
@@ -569,11 +635,15 @@ export class JobApplicationController {
     try {
       const { jobPostingId } = req.params;
 
-      if (!jobPostingId) throw ApiError.badRequest('Job posting ID is required');
+      if (!jobPostingId) {
+        throw ApiError.badRequest('Job posting ID is required');
+      }
 
       // Verify job posting exists
       const jobPosting = await JobPosting.findByPk(jobPostingId);
-      if (!jobPosting) throw ApiError.notFound(`Job posting with ID ${jobPostingId} not found`);
+      if (!jobPosting) {
+        throw ApiError.notFound(`Job posting with ID ${jobPostingId} not found`);
+      }
 
       // Fetch all applications for this job posting
       const applications = await JobApplication.findAll({

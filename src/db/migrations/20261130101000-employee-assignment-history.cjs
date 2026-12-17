@@ -2,7 +2,9 @@
 // Revision 3 (D11, D26): append-only organizational assignment history for Staff Movement and Employee Management.
 module.exports = {
   async up(q, S) {
-    if ((await q.showAllTables()).includes('employee_assignment_history')) return;
+    if ((await q.showAllTables()).includes('employee_assignment_history')) {
+      return;
+    }
     const fk = (model, allowNull = true) => ({
       type: S.INTEGER,
       allowNull,
@@ -33,9 +35,13 @@ module.exports = {
     await q.addIndex('employee_assignment_history', ['source', 'source_id'], { name: 'employee_assignment_history_source_idx' });
   },
   async down(q) {
-    if (!(await q.showAllTables()).includes('employee_assignment_history')) return;
+    if (!(await q.showAllTables()).includes('employee_assignment_history')) {
+      return;
+    }
     const [rows] = await q.sequelize.query('SELECT COUNT(*) AS n FROM employee_assignment_history');
-    if (Number(rows[0].n)) throw new Error('Assignment history exists; archive it before removing the table');
+    if (Number(rows[0].n)) {
+      throw new Error('Assignment history exists; archive it before removing the table');
+    }
     await q.dropTable('employee_assignment_history');
   },
 };

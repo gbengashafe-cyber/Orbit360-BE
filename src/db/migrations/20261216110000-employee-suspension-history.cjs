@@ -63,7 +63,9 @@ module.exports = {
   async down(queryInterface) {
     const [suspensions] = await queryInterface.sequelize.query('SELECT id FROM employee_suspensions LIMIT 1');
     const [requests] = await queryInterface.sequelize.query('SELECT id FROM employee_suspension_requests LIMIT 1');
-    if (suspensions.length || requests.length) throw new Error('Cannot discard suspension history.');
+    if (suspensions.length || requests.length) {
+      throw new Error('Cannot discard suspension history.');
+    }
     await queryInterface.dropTable('employee_suspension_requests');
     await queryInterface.dropTable('employee_suspensions');
     await queryInterface.changeColumn('employee_change_requests', 'status', {

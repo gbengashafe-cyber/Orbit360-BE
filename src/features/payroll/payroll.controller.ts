@@ -161,7 +161,9 @@ export class PayrollController {
       }
 
       const currentBatch = await PayrollBatch.findOne({ where: { batchId: payroll.batchId, ...PayrollBatch.currentScope() } });
-      if (!currentBatch) throw ApiError.conflict('Historical payroll records cannot be changed.');
+      if (!currentBatch) {
+        throw ApiError.conflict('Historical payroll records cannot be changed.');
+      }
 
       await payroll.update({
         basicSalary,
@@ -222,7 +224,9 @@ export class PayrollController {
     const { id } = payrollIdParamSchema.parse(req.params);
 
     const requesterId = req.user?.id;
-    if (!requesterId) throw ApiError.forbidden('Requester ID is not provided');
+    if (!requesterId) {
+      throw ApiError.forbidden('Requester ID is not provided');
+    }
     await PayrollService.requestOverride({ id, requesterId });
 
     res.json(ApiResponse({ data: {}, message: 'Payroll queued for override approval' }));
@@ -236,7 +240,9 @@ export class PayrollController {
 
   static readonly approveOverride = async (req: Request, res: Response) => {
     const { id } = payrollIdParamSchema.parse(req.params);
-    if (!req.user?.id) throw ApiError.forbidden('Checker ID is not provided');
+    if (!req.user?.id) {
+      throw ApiError.forbidden('Checker ID is not provided');
+    }
     await PayrollService.decideOverride({
       id,
       checkerId: req.user.id,
@@ -248,7 +254,9 @@ export class PayrollController {
 
   static readonly rejectOverride = async (req: Request, res: Response) => {
     const { id } = payrollIdParamSchema.parse(req.params);
-    if (!req.user?.id) throw ApiError.forbidden('Checker ID is not provided');
+    if (!req.user?.id) {
+      throw ApiError.forbidden('Checker ID is not provided');
+    }
     await PayrollService.decideOverride({
       id,
       checkerId: req.user.id,

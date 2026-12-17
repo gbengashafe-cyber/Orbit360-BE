@@ -47,7 +47,9 @@ export class DepartmentChangeService {
     const user = await this.users.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
     const isNotUserAdministrator =
       !user || user.status !== 'ACTIVE' || user.profileType !== 'ADMIN' || user.permissionSet !== 'USER_ADMIN';
-    if (isNotUserAdministrator) throw ApiError.forbidden('Only active user administrators can manage departments');
+    if (isNotUserAdministrator) {
+      throw ApiError.forbidden('Only active user administrators can manage departments');
+    }
   };
   private readonly assertEmpty = async (departmentId: number, transaction: Transaction) => {
     const [employeeCount, roleCount] = await Promise.all([
@@ -55,7 +57,9 @@ export class DepartmentChangeService {
       this.roles.count({ where: { departmentId }, transaction }),
     ]);
     const hasAssignments = employeeCount > 0 || roleCount > 0;
-    if (hasAssignments) throw ApiError.conflict('Reassign all employees and job roles before deactivating this department');
+    if (hasAssignments) {
+      throw ApiError.conflict('Reassign all employees and job roles before deactivating this department');
+    }
   };
   private readonly audit = (
     actorId: number,
@@ -80,28 +84,43 @@ export class DepartmentChangeService {
     return this.db.transaction(async (transaction) => {
       await this.assertAdmin(makerId, transaction);
       const company = await this.companies.findByPk(next.companyId, { transaction, lock: transaction.LOCK.UPDATE });
-      if (!company || !company.isActive) throw ApiError.badRequest('Choose an active company');
+      if (!company || !company.isActive) {
+        throw ApiError.badRequest('Choose an active company');
+      }
       let original: DepartmentState | null = null;
       if (departmentId) {
         const department = await this.departments.findByPk(departmentId, { transaction, lock: transaction.LOCK.UPDATE });
-        if (!department) throw ApiError.notFound('Department not found');
+        if (!department) {
+          throw ApiError.notFound('Department not found');
+        }
         original = this.state(department);
-        if (await this.requests.count({ where: { departmentId, requestStatus: 'PENDING_APPROVAL' }, transaction }))
+        if (await this.requests.count({ where: { departmentId, requestStatus: 'PENDING_APPROVAL' }, transaction })) {
           throw ApiError.conflict('A department change request is already pending');
-        if (this.hash(original) === this.hash(next)) throw ApiError.badRequest('Choose a change to submit');
+        }
+        if (this.hash(original) === this.hash(next)) {
+          throw ApiError.badRequest('Choose a change to submit');
+        }
         const isDeactivation = original.isActive && !next.isActive;
-        if (isDeactivation) await this.assertEmpty(departmentId, transaction);
-      } else if (!next.isActive) throw ApiError.badRequest('A new department must be active');
+        if (isDeactivation) {
+          await this.assertEmpty(departmentId, transaction);
+        }
+      } else if (!next.isActive) {
+        throw ApiError.badRequest('A new department must be active');
+      }
       const duplicate = await this.departments.findOne({
         where: { name: next.name, companyId: next.companyId, ...(departmentId ? { id: { [Op.ne]: departmentId } } : {}) },
         transaction,
       });
-      if (duplicate) throw ApiError.conflict('A department with this name already exists in the company');
+      if (duplicate) {
+        throw ApiError.conflict('A department with this name already exists in the company');
+      }
       const pending = await this.requests.findOne({
         where: { actionType: 'CREATE', name: next.name, companyId: next.companyId, requestStatus: 'PENDING_APPROVAL' },
         transaction,
       });
-      if (pending) throw ApiError.conflict('A request for this department is already pending');
+      if (pending) {
+        throw ApiError.conflict('A request for this department is already pending');
+      }
       const request = await this.requests.create(
         {
           ...next,
@@ -131,22 +150,36 @@ export class DepartmentChangeService {
     this.db.transaction(async (transaction) => {
       await this.assertAdmin(checkerId, transaction);
       const request = await this.requests.findByPk(requestId, { transaction, lock: transaction.LOCK.UPDATE });
-      if (!request) throw ApiError.notFound('Department change request not found');
-      if (request.requestStatus !== 'PENDING_APPROVAL') throw ApiError.conflict('The request has already been reviewed');
-      if (request.requestedBy === checkerId) throw ApiError.forbidden('You cannot review your own department request');
+      if (!request) {
+        throw ApiError.notFound('Department change request not found');
+      }
+      if (request.requestStatus !== 'PENDING_APPROVAL') {
+        throw ApiError.conflict('The request has already been reviewed');
+      }
+      if (request.requestedBy === checkerId) {
+        throw ApiError.forbidden('You cannot review your own department request');
+      }
       const reviewerComment = decision === 'REJECTED' ? ApprovalUtil.requireRejectionNote(comment) : comment;
       if (decision === 'APPROVED') {
         const company = await this.companies.findByPk(request.companyId, { transaction, lock: transaction.LOCK.UPDATE });
-        if (!company || !company.isActive) throw ApiError.conflict('The company is no longer active');
+        if (!company || !company.isActive) {
+          throw ApiError.conflict('The company is no longer active');
+        }
         let department: Department | null = null;
         if (request.departmentId) {
           department = await this.departments.findByPk(request.departmentId, { transaction, lock: transaction.LOCK.UPDATE });
-          if (!department) throw ApiError.conflict('The department no longer exists');
+          if (!department) {
+            throw ApiError.conflict('The department no longer exists');
+          }
           const departmentHasChanged =
             !request.originalStateHash || this.hash(this.state(department)) !== request.originalStateHash;
-          if (departmentHasChanged) throw ApiError.conflict('The department has changed; submit a new request');
+          if (departmentHasChanged) {
+            throw ApiError.conflict('The department has changed; submit a new request');
+          }
           const isDeactivation = department.isActive && !request.isActive;
-          if (isDeactivation) await this.assertEmpty(department.id, transaction);
+          if (isDeactivation) {
+            await this.assertEmpty(department.id, transaction);
+          }
         }
         const details = {
           name: request.name,
@@ -162,9 +195,14 @@ export class DepartmentChangeService {
           },
           transaction,
         });
-        if (duplicate) throw ApiError.conflict('A department with this name already exists in the company');
-        if (department) await department.update(details, { transaction });
-        else department = await this.departments.create(details, { transaction });
+        if (duplicate) {
+          throw ApiError.conflict('A department with this name already exists in the company');
+        }
+        if (department) {
+          await department.update(details, { transaction });
+        } else {
+          department = await this.departments.create(details, { transaction });
+        }
         await request.update({ departmentId: department.id }, { transaction });
       }
       await request.update(

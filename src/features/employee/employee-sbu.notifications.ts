@@ -27,7 +27,9 @@ export async function scheduleEmployeeSbuReassignmentNotification(
       input.previousDepartmentId ? Department.findByPk(input.previousDepartmentId, { attributes: ['name'], transaction }) : null,
       input.newDepartmentId ? Department.findByPk(input.newDepartmentId, { attributes: ['name'], transaction }) : null,
     ]);
-    if (!previousCompany || !newCompany) return;
+    if (!previousCompany || !newCompany) {
+      return;
+    }
     for (const userId of [...new Set([...officers, ...managers])]) {
       NotificationService.notifyAfterCommit(transaction, 'EMPLOYEE_SBU_REASSIGNED', {
         recordId: input.requestId,

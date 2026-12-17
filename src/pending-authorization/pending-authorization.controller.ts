@@ -32,7 +32,9 @@ export class AuthorizationController {
         Object.assign(data.breakdown, { staffMovement: queue.total });
         data.total += queue.total;
       } catch (error) {
-        if (!(error instanceof ApiError && error.code === 403)) throw error;
+        if (!(error instanceof ApiError && error.code === 403)) {
+          throw error;
+        }
       }
     }
     return res.json(ApiResponse({ data }));

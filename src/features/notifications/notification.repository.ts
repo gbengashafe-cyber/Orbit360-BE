@@ -22,16 +22,26 @@ export type NotificationFeedCursor = { createdAt: Date; id: number };
 const buildFilterWhere = (recipientUserId: number, filters: Omit<NotificationFeedFilters, 'sort'>) => {
   const conditions: WhereOptions<Notification>[] = [{ recipientUserId }, { inAppEnabled: true }];
 
-  if (filters.category) conditions.push({ category: filters.category });
+  if (filters.category) {
+    conditions.push({ category: filters.category });
+  }
   if (filters.search) {
     conditions.push({
       [Op.or]: [{ title: { [Op.substring]: filters.search } }, { message: { [Op.substring]: filters.search } }],
     });
   }
-  if (filters.status === 'unread') conditions.push({ readAt: { [Op.is]: null } });
-  if (filters.status === 'read') conditions.push({ readAt: { [Op.not]: null } });
-  if (filters.dateFrom) conditions.push({ createdAt: { [Op.gte]: startOfLocalDayUtc(filters.dateFrom) } });
-  if (filters.dateTo) conditions.push({ createdAt: { [Op.lt]: startOfLocalDayUtc(addDays(filters.dateTo, 1)) } });
+  if (filters.status === 'unread') {
+    conditions.push({ readAt: { [Op.is]: null } });
+  }
+  if (filters.status === 'read') {
+    conditions.push({ readAt: { [Op.not]: null } });
+  }
+  if (filters.dateFrom) {
+    conditions.push({ createdAt: { [Op.gte]: startOfLocalDayUtc(filters.dateFrom) } });
+  }
+  if (filters.dateTo) {
+    conditions.push({ createdAt: { [Op.lt]: startOfLocalDayUtc(addDays(filters.dateTo, 1)) } });
+  }
 
   return conditions;
 };
@@ -60,7 +70,9 @@ export class NotificationRepository {
     limit: number,
   ) => {
     const conditions = buildFilterWhere(recipientUserId, filters);
-    if (cursor) conditions.push(buildCursorWhere(cursor, filters.sort));
+    if (cursor) {
+      conditions.push(buildCursorWhere(cursor, filters.sort));
+    }
 
     const direction = filters.sort === 'desc' ? 'DESC' : 'ASC';
     return Notification.findAll({

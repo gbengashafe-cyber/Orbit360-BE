@@ -62,17 +62,23 @@ export class LeaveDecisionService {
       status,
       reviewerComment,
     };
-    if (isRejected) updateData.rejection_reason = reviewerComment;
+    if (isRejected) {
+      updateData.rejection_reason = reviewerComment;
+    }
 
     await this.database.transaction(async (transaction) => {
       const [updated] = await this.leaveModel.update(updateData, {
         where: { id: leave.id, status: 'PENDING_APPROVAL' },
         transaction,
       });
-      if (updated !== 1) throw ApiError.conflict('Leave request has already been processed');
+      if (updated !== 1) {
+        throw ApiError.conflict('Leave request has already been processed');
+      }
       if (action.toLowerCase() === 'approved') {
         const days = calculateLeaveDays(leave.startDate, leave.endDate, leave.leave_period);
-        if (!days) throw ApiError.badRequest('Leave dates or period are invalid');
+        if (!days) {
+          throw ApiError.badRequest('Leave dates or period are invalid');
+        }
         const year = new Date(leave.startDate).getUTCFullYear();
         const balance = await this.balances.requireAvailable({
           employeeId: leave.employeeId,

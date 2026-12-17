@@ -24,7 +24,9 @@ export const isPayPeriod = (value: string) => PERIOD.test(value);
  */
 export async function lockPayrollCompanies(companyIds: number[], transaction: Transaction) {
   const ids = [...new Set(companyIds.filter(Boolean))].sort((a, b) => a - b);
-  if (!ids.length) return;
+  if (!ids.length) {
+    return;
+  }
   await Company.findAll({
     where: { id: { [Op.in]: ids } },
     attributes: ['id'],
@@ -70,8 +72,12 @@ export async function assertPayrollSafeTransfer(
   transaction: Transaction,
 ) {
   const { employeeId, fromCompanyId, toCompanyId, period } = input;
-  if (fromCompanyId === toCompanyId) return;
-  if (!isPayPeriod(period)) throw ApiError.badRequest('A payroll period in YYYY-MM format is required for an SBU change');
+  if (fromCompanyId === toCompanyId) {
+    return;
+  }
+  if (!isPayPeriod(period)) {
+    throw ApiError.badRequest('A payroll period in YYYY-MM format is required for an SBU change');
+  }
   const lock = { transaction, lock: transaction.LOCK.SHARE };
   const alreadyPaid = await Payroll.findOne({
     where: { employeeId },
@@ -80,10 +86,11 @@ export async function assertPayrollSafeTransfer(
     order: [[PayrollBatch, 'payPeriod', 'ASC']],
     ...lock,
   });
-  if (alreadyPaid)
+  if (alreadyPaid) {
     throw ApiError.conflict(
       `Payroll for ${alreadyPaid.get('payPeriod')} already includes this employee. The SBU change can take effect only from a later, unpaid period.`,
     );
+  }
   const destinationBatch = await PayrollBatch.findOne({
     where: {
       companyId: toCompanyId,
@@ -93,10 +100,11 @@ export async function assertPayrollSafeTransfer(
     attributes: ['payPeriod'],
     ...lock,
   });
-  if (destinationBatch)
+  if (destinationBatch) {
     throw ApiError.conflict(
       `The destination SBU has already generated payroll for ${destinationBatch.payPeriod}. Complete the transfer before the destination generates that period, or choose a later payroll period.`,
     );
+  }
   const hasHistory = await Payroll.findOne({
     where: { employeeId },
     include: [currentOrPendingBatch],
@@ -111,9 +119,10 @@ export async function assertPayrollSafeTransfer(
       attributes: ['id'],
       ...lock,
     });
-    if (!settled)
+    if (!settled) {
       throw ApiError.conflict(
         `The originating SBU has not yet generated payroll for ${previous}. Complete the transfer after that payroll is generated so no salary is missed.`,
       );
+    }
   }
 }

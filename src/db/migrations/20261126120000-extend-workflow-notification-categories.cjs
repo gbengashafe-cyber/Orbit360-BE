@@ -19,7 +19,9 @@ module.exports = {
         'SELECT COUNT(*) AS total FROM ' + table + ' WHERE category IN (:added)',
         { replacements: { added } },
       );
-      if (Number(rows[0].total)) throw new Error('Workflow categories are in use in ' + table);
+      if (Number(rows[0].total)) {
+        throw new Error('Workflow categories are in use in ' + table);
+      }
     }
     await setCategories(queryInterface, Sequelize, original);
   },

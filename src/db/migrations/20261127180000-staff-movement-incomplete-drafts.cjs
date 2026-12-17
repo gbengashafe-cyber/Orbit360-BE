@@ -10,7 +10,9 @@ module.exports = {
     const [rows] = await q.sequelize.query(
       'SELECT (EXISTS(SELECT 1 FROM sm_requests WHERE workflow_version_id IS NULL OR category_id IS NULL OR effective_date IS NULL) OR EXISTS(SELECT 1 FROM sm_request_details WHERE proposed_department_id IS NULL)) AS occupied',
     );
-    if (Number(rows[0].occupied)) throw Error('Incomplete draft history requires the nullable schema');
+    if (Number(rows[0].occupied)) {
+      throw Error('Incomplete draft history requires the nullable schema');
+    }
     await q.sequelize.query(
       'ALTER TABLE sm_requests MODIFY workflow_version_id INT NOT NULL, MODIFY category_id INT NOT NULL, MODIFY effective_date DATE NOT NULL',
     );

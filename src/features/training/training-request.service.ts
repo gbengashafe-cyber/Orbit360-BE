@@ -211,7 +211,9 @@ export class TrainingRequestService {
     values: Partial<Attributes<TrainingRequest>>,
   ) => {
     const [updated] = await TrainingRequest.update(values, { where: { id: request.id, status: expectedStatus } });
-    if (updated !== 1) throw ApiError.conflict('Training request has already been processed.');
+    if (updated !== 1) {
+      throw ApiError.conflict('Training request has already been processed.');
+    }
     request.set(values);
   };
 

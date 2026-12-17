@@ -17,7 +17,9 @@ module.exports = {
     const [rows] = await queryInterface.sequelize.query(
       'SELECT id FROM leave_balances WHERE total_days <> FLOOR(total_days) OR used_days <> FLOOR(used_days) OR remaining_days <> FLOOR(remaining_days) LIMIT 1',
     );
-    if (rows.length) throw new Error('Cannot revert leave balances while fractional values exist');
+    if (rows.length) {
+      throw new Error('Cannot revert leave balances while fractional values exist');
+    }
     for (const column of columns) {
       await queryInterface.changeColumn('leave_balances', column, {
         type: Sequelize.INTEGER,

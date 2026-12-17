@@ -96,7 +96,9 @@ export class EmployeeService {
     payload: any;
     makerId: number;
   }) => {
-    if (payload.suspension) return EmployeeSuspensionService.submit(employeeId, makerId, payload.suspension);
+    if (payload.suspension) {
+      return EmployeeSuspensionService.submit(employeeId, makerId, payload.suspension);
+    }
     return await db.transaction(async (t) => {
       // D19: an amendment snapshots the whole record, so it must not race a submitted Staff Movement request.
       await assertNoSubmittedMovement(employeeId, t);
@@ -119,18 +121,28 @@ export class EmployeeService {
       }
       const requestsManualSuspension =
         payload.status?.toUpperCase() === 'SUSPENDED' && employeeExistingData.status !== 'SUSPENDED';
-      if (requestsManualSuspension) throw ApiError.badRequest('Submit suspension terms to suspend an employee');
+      if (requestsManualSuspension) {
+        throw ApiError.badRequest('Submit suspension terms to suspend an employee');
+      }
       const isChangingCompany = payload.companyId && Number(payload.companyId) !== employeeExistingData.companyId;
-      if (isChangingCompany) await EmployeeSuspensionService.assertNoOpenSuspension(employeeId, t);
+      if (isChangingCompany) {
+        await EmployeeSuspensionService.assertNoOpenSuspension(employeeId, t);
+      }
       const isReinstating = employeeExistingData.status === 'SUSPENDED' && payload.status?.toUpperCase() === 'ACTIVE';
-      if (isReinstating) await EmployeeSuspensionService.assertReinstatementAllowed(employeeId, t);
-      if (isChangingCompany)
+      if (isReinstating) {
+        await EmployeeSuspensionService.assertReinstatementAllowed(employeeId, t);
+      }
+      if (isChangingCompany) {
         await companyAssignmentService.assertAssignable({ companyId: Number(payload.companyId), transaction: t });
+      }
       const isChangingDepartment = payload.departmentId && Number(payload.departmentId) !== employeeExistingData.departmentId;
-      if (isChangingDepartment)
+      if (isChangingDepartment) {
         await departmentAssignmentService.assertAssignable({ departmentId: Number(payload.departmentId), transaction: t });
+      }
       const isChangingRole = payload.jobRoleId && Number(payload.jobRoleId) !== employeeExistingData.jobRoleId;
-      if (isChangingRole) await jobRoleAssignmentService.assertAssignable({ roleId: Number(payload.jobRoleId), transaction: t });
+      if (isChangingRole) {
+        await jobRoleAssignmentService.assertAssignable({ roleId: Number(payload.jobRoleId), transaction: t });
+      }
 
       const previousStatus = employeeExistingData.status;
       if (previousStatus !== 'SUSPENDED') {
@@ -190,7 +202,9 @@ export class EmployeeService {
 
     const suspensionRequest =
       request.actionType === 'UPDATE' && (await EmployeeSuspensionRequest.findOne({ where: { requestId } }));
-    if (suspensionRequest) return EmployeeSuspensionService.decide(requestId, checkerId, true, reason);
+    if (suspensionRequest) {
+      return EmployeeSuspensionService.decide(requestId, checkerId, true, reason);
+    }
 
     let employeeEmail: string = '',
       shouldCreateUser = false;
@@ -212,8 +226,11 @@ export class EmployeeService {
             await lockPayrollCompanies(lockedCompanies, t);
           }
         };
-        if (request.actionType === 'UPDATE') await assertNoSubmittedMovement(request.employeeId, t, lockApprovalCompanies);
-        else await lockApprovalCompanies();
+        if (request.actionType === 'UPDATE') {
+          await assertNoSubmittedMovement(request.employeeId, t, lockApprovalCompanies);
+        } else {
+          await lockApprovalCompanies();
+        }
       }
 
       if (!draft) {
@@ -221,16 +238,24 @@ export class EmployeeService {
       }
 
       const employeeBefore = await Employee.findByPk(request.employeeId, { transaction: t, lock: t.LOCK.UPDATE });
-      if (!employeeBefore) throw ApiError.notFound('Employee not found');
-      if (originalCompanyId !== employeeBefore.companyId)
+      if (!employeeBefore) {
+        throw ApiError.notFound('Employee not found');
+      }
+      if (originalCompanyId !== employeeBefore.companyId) {
         throw ApiError.conflict('The employee company changed while this approval was processed. Please retry.');
+      }
       const assigningCompany = request.actionType === 'CREATE' || employeeBefore.companyId !== draft.companyId;
-      if (assigningCompany) await companyAssignmentService.assertAssignable({ companyId: draft.companyId, transaction: t });
+      if (assigningCompany) {
+        await companyAssignmentService.assertAssignable({ companyId: draft.companyId, transaction: t });
+      }
       const assigningDepartment = request.actionType === 'CREATE' || employeeBefore.departmentId !== draft.departmentId;
-      if (assigningDepartment)
+      if (assigningDepartment) {
         await departmentAssignmentService.assertAssignable({ departmentId: draft.departmentId, transaction: t });
+      }
       const assigningRole = request.actionType === 'CREATE' || employeeBefore.jobRoleId !== draft.jobRoleId;
-      if (assigningRole) await jobRoleAssignmentService.assertAssignable({ roleId: draft.jobRoleId, transaction: t });
+      if (assigningRole) {
+        await jobRoleAssignmentService.assertAssignable({ roleId: draft.jobRoleId, transaction: t });
+      }
 
       const [updated] = await EmployeeChangeRequest.update(
         {
@@ -240,7 +265,9 @@ export class EmployeeService {
         },
         { where: { id: requestId, status: 'PENDING_APPROVAL' }, transaction: t },
       );
-      if (updated !== 1) throw ApiError.conflict('Employee request already processed.');
+      if (updated !== 1) {
+        throw ApiError.conflict('Employee request already processed.');
+      }
       NotificationService.notifyAfterCommit(t, 'EMPLOYEE_MANAGEMENT_APPROVED', {
         recordId: requestId,
         userId: request.requestedBy,
@@ -251,7 +278,9 @@ export class EmployeeService {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars, sonarjs/no-unused-vars
       const { id: _dId, requestId: _rId, previousStatus: _ps, ...fieldsToUpdate } = draft.get({ plain: true });
       const suspensionStatusWasNotChanged = draft.previousStatus === 'SUSPENDED' && fieldsToUpdate.status === 'SUSPENDED';
-      if (suspensionStatusWasNotChanged) fieldsToUpdate.status = employeeBefore.status;
+      if (suspensionStatusWasNotChanged) {
+        fieldsToUpdate.status = employeeBefore.status;
+      }
 
       if (request.actionType === 'CREATE') {
         (fieldsToUpdate as any).approvedBy = checkerId;
@@ -266,8 +295,9 @@ export class EmployeeService {
       let sbuPayrollPeriod: string | null = null;
       if (before && fieldsToUpdate.companyId != null && Number(fieldsToUpdate.companyId) !== before.companyId) {
         await EmployeeSuspensionService.assertNoOpenSuspension(before.id, t);
-        if (!lockedCompanies.includes(before.companyId) || !lockedCompanies.includes(Number(fieldsToUpdate.companyId)))
+        if (!lockedCompanies.includes(before.companyId) || !lockedCompanies.includes(Number(fieldsToUpdate.companyId))) {
           throw ApiError.conflict('The employee record changed while this approval was processed. Please retry.');
+        }
         sbuPayrollPeriod = await nextUnpaidPeriod(before.id, t);
         await assertPayrollSafeTransfer(
           {
@@ -281,9 +311,11 @@ export class EmployeeService {
       }
 
       const isReinstating = draft.previousStatus === 'SUSPENDED' && fieldsToUpdate.status === 'ACTIVE';
-      if (isReinstating && request.employeeId) await EmployeeSuspensionService.closeForReinstatement(request.employeeId, t);
+      if (isReinstating && request.employeeId) {
+        await EmployeeSuspensionService.closeForReinstatement(request.employeeId, t);
+      }
       await Employee.update(fieldsToUpdate, { where: { id: request.employeeId }, silent: true, transaction: t });
-      if (before)
+      if (before) {
         await recordAssignmentChange(
           {
             employeeId: before.id,
@@ -305,6 +337,7 @@ export class EmployeeService {
           },
           t,
         );
+      }
       if (before && sbuPayrollPeriod) {
         const effectiveDate = new Date().toISOString().slice(0, 10);
         await scheduleEmployeeSbuReassignmentNotification(t, {
@@ -411,7 +444,9 @@ export class EmployeeService {
 
     const suspensionRequest =
       request.actionType === 'UPDATE' && (await EmployeeSuspensionRequest.findOne({ where: { requestId } }));
-    if (suspensionRequest) return EmployeeSuspensionService.decide(requestId, checkerId, false, reason);
+    if (suspensionRequest) {
+      return EmployeeSuspensionService.decide(requestId, checkerId, false, reason);
+    }
 
     const rejectionNote = ApprovalUtil.requireRejectionNote(reason);
     return await db.transaction(async (t) => {
@@ -423,7 +458,9 @@ export class EmployeeService {
         },
         { where: { id: requestId, status: 'PENDING_APPROVAL' }, transaction: t },
       );
-      if (updated !== 1) throw ApiError.conflict('Employee request already processed.');
+      if (updated !== 1) {
+        throw ApiError.conflict('Employee request already processed.');
+      }
       NotificationService.notifyAfterCommit(t, 'EMPLOYEE_MANAGEMENT_REJECTED', {
         recordId: requestId,
         userId: request.requestedBy,

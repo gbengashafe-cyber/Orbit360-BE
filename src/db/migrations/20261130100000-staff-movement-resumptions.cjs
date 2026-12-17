@@ -2,7 +2,9 @@
 // Staff Movement Revision 3 (D5, D6): resumption evidence, one row per completed movement.
 module.exports = {
   async up(q, S) {
-    if ((await q.showAllTables()).includes('sm_resumptions')) return;
+    if ((await q.showAllTables()).includes('sm_resumptions')) {
+      return;
+    }
     const fk = (model, allowNull = false) => ({
       type: S.INTEGER,
       allowNull,
@@ -24,9 +26,13 @@ module.exports = {
     });
   },
   async down(q) {
-    if (!(await q.showAllTables()).includes('sm_resumptions')) return;
+    if (!(await q.showAllTables()).includes('sm_resumptions')) {
+      return;
+    }
     const [rows] = await q.sequelize.query('SELECT COUNT(*) AS n FROM sm_resumptions');
-    if (Number(rows[0].n)) throw new Error('Resumption evidence exists; archive it before removing the table');
+    if (Number(rows[0].n)) {
+      throw new Error('Resumption evidence exists; archive it before removing the table');
+    }
     await q.dropTable('sm_resumptions');
   },
 };

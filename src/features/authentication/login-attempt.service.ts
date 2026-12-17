@@ -36,7 +36,9 @@ export class LoginAttemptService {
       authenticated = await this.verifyDirectory(email, password);
     }
     const localPasswordMissing = method === 'LOCAL' && !user?.password;
-    if (!user || !activeAccount) return null;
+    if (!user || !activeAccount) {
+      return null;
+    }
     if (!authenticated || localPasswordMissing) {
       await this.recordFailure({ userId: user.id, accessVersion: user.accessVersion });
       return null;
@@ -48,7 +50,9 @@ export class LoginAttemptService {
     await this.db.transaction(async (transaction) => {
       const user = await this.users.findByPk(userId, { transaction, lock: transaction.LOCK.UPDATE });
       const accountChanged = !user || user.status !== 'ACTIVE' || user.accessVersion !== accessVersion;
-      if (accountChanged) return;
+      if (accountChanged) {
+        return;
+      }
       const failedLoginAttempts = user.failedLoginAttempts + 1;
       const mustLock = failedLoginAttempts >= this.maxFailedAttempts;
       await user.update(

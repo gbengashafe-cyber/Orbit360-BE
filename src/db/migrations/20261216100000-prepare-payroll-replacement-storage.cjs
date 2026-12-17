@@ -5,13 +5,15 @@ module.exports = {
     const [duplicateEmployees] = await queryInterface.sequelize.query(
       'SELECT employee_id, batch_id FROM payrolls GROUP BY employee_id, batch_id HAVING COUNT(*) > 1 LIMIT 1',
     );
-    if (duplicateEmployees.length)
+    if (duplicateEmployees.length) {
       throw new Error('Cannot prepare payroll replacement storage: a batch contains duplicate employee records.');
+    }
     const [unmatchedPayrolls] = await queryInterface.sequelize.query(
       'SELECT p.id FROM payrolls p LEFT JOIN payroll_batches pb ON pb.batch_id = p.batch_id WHERE pb.id IS NULL OR NOT (p.pay_period <=> pb.pay_period) LIMIT 1',
     );
-    if (unmatchedPayrolls.length)
+    if (unmatchedPayrolls.length) {
       throw new Error('Cannot derive payroll periods from batches until unmatched payroll records are corrected.');
+    }
     await queryInterface.changeColumn('payroll_batches', 'status', {
       type: Sequelize.ENUM(
         'PENDING_APPROVAL',
@@ -83,23 +85,30 @@ module.exports = {
   },
   async down(queryInterface) {
     const [payments] = await queryInterface.sequelize.query('SELECT id FROM loan_payments LIMIT 1');
-    if (payments.length) throw new Error('Cannot roll back replacement storage: removed repayment dates cannot be restored.');
+    if (payments.length) {
+      throw new Error('Cannot roll back replacement storage: removed repayment dates cannot be restored.');
+    }
     const [rejectedLines] = await queryInterface.sequelize.query(
       "SELECT p.id FROM payrolls p JOIN payroll_batches pb ON pb.batch_id = p.batch_id WHERE pb.status NOT IN ('PENDING_APPROVAL', 'APPROVED') LIMIT 1",
     );
-    if (rejectedLines.length) throw new Error('Cannot roll back replacement storage while rejected payroll history exists.');
+    if (rejectedLines.length) {
+      throw new Error('Cannot roll back replacement storage while rejected payroll history exists.');
+    }
     const [historical] = await queryInterface.sequelize.query(
       "SELECT id FROM payroll_batches WHERE status IN ('SUPERSEDED', 'PAID') OR supersedes_batch_id IS NOT NULL LIMIT 1",
     );
-    if (historical.length) throw new Error('Cannot roll back replacement storage while historical records exist.');
+    if (historical.length) {
+      throw new Error('Cannot roll back replacement storage while historical records exist.');
+    }
     const [batches] = await queryInterface.sequelize.query(
       'SELECT company_id, pay_period FROM payroll_batches GROUP BY company_id, pay_period HAVING COUNT(*) > 1 LIMIT 1',
     );
     const [payrolls] = await queryInterface.sequelize.query(
       'SELECT p.employee_id, pb.pay_period FROM payrolls p JOIN payroll_batches pb ON pb.batch_id = p.batch_id GROUP BY p.employee_id, pb.pay_period HAVING COUNT(*) > 1 LIMIT 1',
     );
-    if (batches.length || payrolls.length)
+    if (batches.length || payrolls.length) {
       throw new Error('Cannot roll back replacement storage while multiple payroll versions exist.');
+    }
     await queryInterface.addColumn('payrolls', 'pay_period', { type: require('sequelize').STRING(7), allowNull: true });
     await queryInterface.addColumn('payrolls', 'status', {
       type: require('sequelize').ENUM('PENDING_APPROVAL', 'APPROVED'),

@@ -12,12 +12,16 @@ const notFound = () => ApiError.notFound('Notification not found');
 // The recipient is always the authenticated account. No endpoint accepts a recipient id.
 const sessionUserId = (req: Request) => {
   const id = req.user?.id;
-  if (!id) throw ApiError.unauthenticated('Authentication failed');
+  if (!id) {
+    throw ApiError.unauthenticated('Authentication failed');
+  }
   return Number(id);
 };
 
 const parseMetadata = (metadata: unknown) => {
-  if (typeof metadata !== 'string') return metadata ?? null;
+  if (typeof metadata !== 'string') {
+    return metadata ?? null;
+  }
   try {
     return JSON.parse(metadata);
   } catch {
@@ -86,7 +90,9 @@ export class NotificationController {
     // Scoped update first; a 0-row result is either "already in that state" or "not yours / not found".
     await NotificationRepository.setReadAt(recipientUserId, id, read ? new Date() : null);
     const notification = await NotificationRepository.findOwn(recipientUserId, id);
-    if (!notification) throw notFound();
+    if (!notification) {
+      throw notFound();
+    }
 
     res.json(
       ApiResponse({

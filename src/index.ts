@@ -10,7 +10,9 @@ const PORT = Number(env.PORT);
 const WAIT_TIME_TILL_FORCE_STOP = 60 * 1000;
 let processingExitDeactivations = false;
 const processExitDeactivations = async () => {
-  if (processingExitDeactivations) return;
+  if (processingExitDeactivations) {
+    return;
+  }
   processingExitDeactivations = true;
   try {
     await exitAccountDeactivationService.processDue();
@@ -26,7 +28,9 @@ const exitDeactivationTimer = setInterval(() => {
 }, 30_000);
 let processingSuspensions = false;
 const processSuspensions = async () => {
-  if (processingSuspensions) return;
+  if (processingSuspensions) {
+    return;
+  }
   processingSuspensions = true;
   try {
     await EmployeeSuspensionService.processDue();

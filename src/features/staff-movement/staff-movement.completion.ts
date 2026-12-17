@@ -64,23 +64,28 @@ export async function completeMovement(
     transaction: tx,
   });
   const snapshot = snapshotRow?.get('assignment') as Snapshot | undefined;
-  if (!snapshot) throw ApiError.conflict('The approved assignment snapshot is missing');
+  if (!snapshot) {
+    throw ApiError.conflict('The approved assignment snapshot is missing');
+  }
 
   // Lock order: request (caller) → SBU rows (cross-SBU, shared with payroll generation) → employee → user → payroll reads.
-  if (snapshot.proposed.companyId !== snapshot.current.companyId)
+  if (snapshot.proposed.companyId !== snapshot.current.companyId) {
     await lockPayrollCompanies([snapshot.current.companyId, snapshot.proposed.companyId], tx);
+  }
   const subject = await Employee.findByPk(c.subject, { transaction: tx, lock: tx.LOCK.UPDATE });
-  if (!subject || !['ACTIVE', 'ON_LEAVE'].includes(subject.status))
+  if (!subject || !['ACTIVE', 'ON_LEAVE'].includes(subject.status)) {
     throw ApiError.conflict('The employee is no longer eligible for movement');
+  }
   const live = { companyId: subject.companyId, departmentId: subject.departmentId, supervisorId: subject.supervisorId ?? null };
   if (
     live.companyId !== snapshot.current.companyId ||
     live.departmentId !== snapshot.current.departmentId ||
     live.supervisorId !== (snapshot.current.supervisorId ?? null)
-  )
+  ) {
     throw ApiError.conflict(
       "The employee's SBU, department or supervisor changed after approval. Cancel this movement and start a new one.",
     );
+  }
 
   const destination = await resolveDestination(subject, Number(c.detail.get('currentSupervisorId')), c.form, tx, false);
   if (
@@ -88,37 +93,47 @@ export async function completeMovement(
     destination.department?.id !== snapshot.proposed.departmentId ||
     destination.receiver?.id !== snapshot.proposed.supervisorId ||
     destination.receiver?.id !== c.actor.employeeId
-  )
+  ) {
     throw ApiError.conflict('The approved destination no longer matches the request');
+  }
 
   await assertNoPendingAmendment(subject.id, tx); // D19
   const reports = await Employee.count({
     where: { supervisorId: subject.id, status: { [Op.in]: ['ACTIVE', 'ON_LEAVE'] } },
     transaction: tx,
   });
-  if (reports)
+  if (reports) {
     throw ApiError.conflict(
       `This employee supervises ${reports} active employee(s). Reassign their direct reports through Employee Management before completing the movement.`,
-    ); // D18
+    );
+  } // D18
 
   // D5, D6: dates.
   const today = businessDate();
   const [accepted] = inCycle(c, 'RECEIVING_SUPERVISOR', 'ACCEPT').slice(-1);
-  if (!accepted) throw ApiError.conflict('Receiving supervisor acceptance is missing');
-  if (actual > today) throw ApiError.badRequest('The actual resumption date cannot be in the future');
-  if (actual < lagosDate(accepted.get('createdAt')))
+  if (!accepted) {
+    throw ApiError.conflict('Receiving supervisor acceptance is missing');
+  }
+  if (actual > today) {
+    throw ApiError.badRequest('The actual resumption date cannot be in the future');
+  }
+  if (actual < lagosDate(accepted.get('createdAt'))) {
     throw ApiError.badRequest('The actual resumption date cannot be before the acceptance date');
+  }
   let dateAuthorizationId: number | null = null;
   if (actual < c.expectedDate) {
     const [authorized] = inCycle(c, 'RESUMPTION_DATE', 'AUTHORIZE_RESUMPTION_DATE').slice(-1);
     const revised = (authorized?.get('evidence') as { revisedDate?: string } | undefined)?.revisedDate;
-    if (revised !== actual)
+    if (revised !== actual) {
       throw ApiError.conflict(
         `Early resumption on ${actual} needs HR authorization of that revised date before it can be confirmed.`,
       );
+    }
     dateAuthorizationId = Number(authorized!.get('id'));
   }
-  if (actual > c.expectedDate && !input.lateReason) throw ApiError.badRequest('Enter the reason for the late resumption');
+  if (actual > c.expectedDate && !input.lateReason) {
+    throw ApiError.badRequest('Enter the reason for the late resumption');
+  }
 
   // D22–D26: payroll-safe SBU change.
   const crossSbu = snapshot.proposed.companyId !== snapshot.current.companyId;
@@ -129,8 +144,9 @@ export async function completeMovement(
       !readiness?.confirmed ||
       readiness.originCompanyId !== snapshot.current.companyId ||
       readiness.destinationCompanyId !== snapshot.proposed.companyId
-    )
+    ) {
       throw ApiError.conflict('Destination payroll readiness has not been confirmed by the HR Manager for this approval');
+    }
     payrollPeriod = String(readiness.payrollPeriod);
     await assertPayrollSafeTransfer(
       { employeeId: subject.id, fromCompanyId: live.companyId, toCompanyId: snapshot.proposed.companyId, period: payrollPeriod },
@@ -140,7 +156,9 @@ export async function completeMovement(
 
   // Writes (D11). Only organizational fields change; identity, designation, salary, loans and leave are untouched.
   const users = await User.findAll({ where: { email: subject.email }, transaction: tx, lock: tx.LOCK.UPDATE, limit: 2 });
-  if (users.length > 1) throw ApiError.conflict('The employee has more than one user account; resolve this before completion');
+  if (users.length > 1) {
+    throw ApiError.conflict('The employee has more than one user account; resolve this before completion');
+  }
   const next = {
     companyId: snapshot.proposed.companyId,
     departmentId: snapshot.proposed.departmentId,
@@ -198,7 +216,11 @@ export async function completeMovement(
       transaction: tx,
     }));
   const events: MovementEvent[] = ['COMPLETED'];
-  if (crossSbu) events.push('PAYROLL_ELIGIBILITY_REASSIGNED');
-  if (pending) events.push('SUPERVISOR_APPROVALS_REASSIGNED');
+  if (crossSbu) {
+    events.push('PAYROLL_ELIGIBILITY_REASSIGNED');
+  }
+  if (pending) {
+    events.push('SUPERVISOR_APPROVALS_REASSIGNED');
+  }
   return { events, payrollPeriod };
 }

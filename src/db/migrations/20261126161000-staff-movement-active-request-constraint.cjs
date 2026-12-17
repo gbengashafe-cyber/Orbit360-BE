@@ -6,7 +6,9 @@ const terminal = "'COMPLETED','REJECTED','WITHDRAWN','CANCELLED'";
 const expression = `CASE WHEN status IN (${terminal}) THEN NULL ELSE 1 END`;
 
 function requireShape(condition, message) {
-  if (!condition) throw new Error('Staff Movement migration stopped: ' + message);
+  if (!condition) {
+    throw new Error('Staff Movement migration stopped: ' + message);
+  }
 }
 
 function verifySlot(column) {
@@ -72,7 +74,9 @@ async function installConstraint(q, table) {
   );
   const legacy = find('active_employee_id');
   const oldKey = keys.filter((k) => k.INDEX_NAME === legacyIndex);
-  if (oldKey.length) verifyIndex(oldKey, ['active_employee_id']);
+  if (oldKey.length) {
+    verifyIndex(oldKey, ['active_employee_id']);
+  }
   if (legacy) {
     requireShape(
       legacy.COLUMN_TYPE === 'int' &&
@@ -100,19 +104,26 @@ async function installConstraint(q, table) {
       .length,
     'existing triggers require a separate forward migration',
   );
-  if (find('active_slot')) verifySlot(find('active_slot'));
+  if (find('active_slot')) {
+    verifySlot(find('active_slot'));
+  }
   const newKey = keys.filter((k) => k.INDEX_NAME === slotIndex);
-  if (newKey.length) verifyIndex(newKey, ['employee_id', 'active_slot']);
+  if (newKey.length) {
+    verifyIndex(newKey, ['employee_id', 'active_slot']);
+  }
   requireShape(
     !(await read(`SELECT 1 FROM ${name} WHERE status NOT IN (${terminal}) GROUP BY employee_id HAVING COUNT(*) > 1 LIMIT 1`))
       .length,
     'conflicting active requests',
   );
 
-  if (!find('active_slot'))
+  if (!find('active_slot')) {
     await q.sequelize.query(`ALTER TABLE ${name} ADD COLUMN active_slot TINYINT GENERATED ALWAYS AS (${expression}) VIRTUAL`);
+  }
   verifySlot((await columns()).find((col) => col.COLUMN_NAME === 'active_slot'));
-  if (!newKey.length) await q.sequelize.query(`ALTER TABLE ${name} ADD UNIQUE INDEX ${slotIndex} (employee_id, active_slot)`);
+  if (!newKey.length) {
+    await q.sequelize.query(`ALTER TABLE ${name} ADD UNIQUE INDEX ${slotIndex} (employee_id, active_slot)`);
+  }
   verifyIndex(
     (await indexes()).filter((k) => k.INDEX_NAME === slotIndex),
     ['employee_id', 'active_slot'],

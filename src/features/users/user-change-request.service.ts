@@ -37,13 +37,15 @@ export class UserChangeRequestService {
     const email = details.email.toLowerCase();
     const employeeHasPermissionSet = details.profileType === 'EMPLOYEE' && !!details.permissionSet;
     const adminHasNoPermissionSet = details.profileType === 'ADMIN' && !details.permissionSet;
-    if (employeeHasPermissionSet || adminHasNoPermissionSet)
+    if (employeeHasPermissionSet || adminHasNoPermissionSet) {
       throw ApiError.badRequest('Choose a valid profile and permission set');
+    }
     try {
       return await this.transactionManager.transaction(async (transaction) => {
         this.assertActiveUserAdministrator(await this.repository.lockUser(requestedBy, transaction));
-        if (await this.repository.findUserByEmail(email, transaction))
+        if (await this.repository.findUserByEmail(email, transaction)) {
           throw ApiError.conflict('An account with this email already exists');
+        }
         const request = await this.repository.create(
           {
             firstName: details.firstName,
@@ -72,8 +74,9 @@ export class UserChangeRequestService {
         return { id: request.id };
       });
     } catch (error) {
-      if (error instanceof UniqueConstraintError)
+      if (error instanceof UniqueConstraintError) {
         throw ApiError.conflict('An account creation request for this email is already pending');
+      }
       throw error;
     }
   };
@@ -91,7 +94,9 @@ export class UserChangeRequestService {
       }
       this.assertActiveUserAdministrator(users.get(requestedBy));
       const user = users.get(targetId);
-      if (!user) throw ApiError.notFound('User not found');
+      if (!user) {
+        throw ApiError.notFound('User not found');
+      }
       if (await this.repository.hasPendingRequest(targetId, transaction)) {
         throw ApiError.conflict('A user change request is already pending');
       }
@@ -128,7 +133,9 @@ export class UserChangeRequestService {
       const checker = await this.repository.lockUser(reviewerId, transaction);
       this.assertActiveUserAdministrator(checker);
       const request = await this.repository.lockRequest(id, transaction);
-      if (!request) throw ApiError.notFound('User change request not found');
+      if (!request) {
+        throw ApiError.notFound('User change request not found');
+      }
 
       this.assertReviewAllowed({ request, checkerId: reviewerId, decision: 'REJECTED' });
       const rejectionNote = ApprovalUtil.requireRejectionNote(reviewerComment);
@@ -156,11 +163,16 @@ export class UserChangeRequestService {
         const checker = await this.repository.lockUser(reviewerId, transaction);
         this.assertActiveUserAdministrator(checker);
         const request = await this.repository.lockRequest(id, transaction);
-        if (!request) throw ApiError.notFound('User change request not found');
-        if (request.actionType !== 'CREATE' || request.userId !== null) throw ApiError.conflict('The request target has changed');
+        if (!request) {
+          throw ApiError.notFound('User change request not found');
+        }
+        if (request.actionType !== 'CREATE' || request.userId !== null) {
+          throw ApiError.conflict('The request target has changed');
+        }
         this.assertReviewAllowed({ request, checkerId: reviewerId, decision: 'APPROVED' });
-        if (await this.repository.findUserByEmail(request.email, transaction))
+        if (await this.repository.findUserByEmail(request.email, transaction)) {
           throw ApiError.conflict('An account with this email already exists');
+        }
         const user = await this.repository.createUser(request, transaction);
         const token = this.passwordSetup?.local
           ? await this.passwordSetup.issue({ userId: user.id, email: user.email, transaction })
@@ -189,10 +201,16 @@ export class UserChangeRequestService {
         throw ApiError.forbidden('Only active user administrators can review user change requests');
       }
       const user = users.get(targetId);
-      if (!user) throw ApiError.notFound('User not found');
+      if (!user) {
+        throw ApiError.notFound('User not found');
+      }
       const request = await this.repository.lockRequest(id, transaction);
-      if (!request) throw ApiError.notFound('User change request not found');
-      if (request.userId !== targetId) throw ApiError.conflict('The request target has changed');
+      if (!request) {
+        throw ApiError.notFound('User change request not found');
+      }
+      if (request.userId !== targetId) {
+        throw ApiError.conflict('The request target has changed');
+      }
 
       this.assertReviewAllowed({
         request,
@@ -235,7 +253,9 @@ export class UserChangeRequestService {
 
   readonly getById = async (requestId: unknown) => {
     const request = await this.repository.findById(userIdSchema.parse(requestId));
-    if (!request) throw ApiError.notFound('User change request not found');
+    if (!request) {
+      throw ApiError.notFound('User change request not found');
+    }
     return request;
   };
 

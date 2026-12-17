@@ -26,10 +26,14 @@ const enforceStandardResponse = createRule({
         const typeSymbol = objectType.getSymbol() || objectType.aliasSymbol;
         const isExpressResponse = typeSymbol?.getName() === 'Response' || checker.typeToString(objectType).includes('Response');
 
-        if (!isExpressResponse) return;
+        if (!isExpressResponse) {
+          return;
+        }
 
         const responseArg = node.arguments[0];
-        if (!responseArg) return;
+        if (!responseArg) {
+          return;
+        }
 
         const tsNode = services.esTreeNodeToTSNodeMap.get(responseArg);
         const type = checker.getTypeAtLocation(tsNode);

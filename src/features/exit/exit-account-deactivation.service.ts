@@ -16,7 +16,9 @@ export class ExitAccountDeactivationService {
 
   async deactivateUser(employeeId: number, transaction: Transaction) {
     const user = await this.users.findOne({ where: { employeeId }, transaction, lock: transaction.LOCK.UPDATE });
-    if (!user) return false;
+    if (!user) {
+      return false;
+    }
     if (user.status !== 'INACTIVE') {
       await user.update({ status: 'INACTIVE', accessVersion: user.accessVersion + 1 }, { transaction });
       await this.auditLogs.create(
@@ -42,16 +44,20 @@ export class ExitAccountDeactivationService {
         exit.accountDeactivatedAt ||
         exit.accountDeactivationDueAt > now ||
         exit.finalApprovalStatus !== 'approved'
-      )
+      ) {
         return;
-      if (await this.deactivateUser(exit.employeeId, transaction))
+      }
+      if (await this.deactivateUser(exit.employeeId, transaction)) {
         await exit.update({ accountDeactivatedAt: now }, { transaction });
+      }
     });
   }
 
   async processForUser(userId: number) {
     const user = await this.users.findByPk(userId, { attributes: ['employeeId'] });
-    if (!user?.employeeId) return;
+    if (!user?.employeeId) {
+      return;
+    }
     const due = await this.exits.findAll({
       where: {
         employeeId: user.employeeId,
@@ -61,7 +67,9 @@ export class ExitAccountDeactivationService {
       },
       attributes: ['id'],
     });
-    for (const exit of due) await this.processExit(exit.id);
+    for (const exit of due) {
+      await this.processExit(exit.id);
+    }
   }
 
   async processDue() {
@@ -76,15 +84,21 @@ export class ExitAccountDeactivationService {
       const delay = exit.accountDeactivationDueAt!.getTime() - Date.now();
       if (delay <= 0) {
         await this.processExit(exit.id);
-      } else if (!this.timers.has(exit.id)) this.schedule(exit.id, exit.accountDeactivationDueAt!);
+      } else if (!this.timers.has(exit.id)) {
+        this.schedule(exit.id, exit.accountDeactivationDueAt!);
+      }
     }
   }
 
   schedule(id: string, dueAt: Date) {
     const existing = this.timers.get(id);
-    if (existing) clearTimeout(existing);
+    if (existing) {
+      clearTimeout(existing);
+    }
     const delay = dueAt.getTime() - Date.now();
-    if (delay > 2_147_483_647) return;
+    if (delay > 2_147_483_647) {
+      return;
+    }
     const timer = setTimeout(
       () => {
         this.timers.delete(id);
@@ -97,7 +111,9 @@ export class ExitAccountDeactivationService {
   }
 
   stop() {
-    for (const timer of this.timers.values()) clearTimeout(timer);
+    for (const timer of this.timers.values()) {
+      clearTimeout(timer);
+    }
     this.timers.clear();
   }
 }

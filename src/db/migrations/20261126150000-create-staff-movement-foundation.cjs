@@ -174,12 +174,17 @@ module.exports = {
   async down(q) {
     for (const table of [...tables].reverse()) {
       const [rows] = await q.sequelize.query(`SELECT COUNT(*) AS total FROM \`${table}\``);
-      if (Number(rows[0].total) && table !== 'sm_categories') throw new Error(`Cannot remove nonempty ${table}`);
+      if (Number(rows[0].total) && table !== 'sm_categories') {
+        throw new Error(`Cannot remove nonempty ${table}`);
+      }
     }
     const [categories] = await q.sequelize.query('SELECT code, name, active, settings FROM `sm_categories`');
-    if (categories.length !== 8 || categories.some((row) => !categoriesMatch(row)))
+    if (categories.length !== 8 || categories.some((row) => !categoriesMatch(row))) {
       throw new Error('Cannot remove changed movement categories');
-    for (const table of [...tables].reverse()) await q.dropTable(table);
+    }
+    for (const table of [...tables].reverse()) {
+      await q.dropTable(table);
+    }
   },
 };
 function categoriesMatch(row) {

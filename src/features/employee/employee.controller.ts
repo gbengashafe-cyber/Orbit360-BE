@@ -12,7 +12,9 @@ import { EmployeeSuspensionService } from './employee-suspension.service';
 export class EmployeeController {
   static readonly getSuspensions = async (req: Request, res: Response) => {
     const employeeId = Number(req.params.id);
-    if (!Number.isInteger(employeeId) || employeeId < 1) throw ApiError.badRequest('Invalid employee ID');
+    if (!Number.isInteger(employeeId) || employeeId < 1) {
+      throw ApiError.badRequest('Invalid employee ID');
+    }
     const suspensions = await EmployeeSuspensionService.list(employeeId, requireUser(req).id);
     return res.json(ApiResponse({ data: suspensions, message: 'Employee suspensions fetched successfully' }));
   };

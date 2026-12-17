@@ -138,7 +138,9 @@ export class JobRoleChangeRepository implements IJobRoleChangeRepository {
       departmentId: request.departmentId,
       isActive: request.isActive,
     };
-    if (role) await role.update(details, { transaction });
+    if (role) {
+      await role.update(details, { transaction });
+    }
     const savedRole = role ?? (await this.roles.create(details, { transaction }));
     await this.grants.destroy({ where: { jobRoleId: savedRole.id }, transaction });
     if (permissions.length) {

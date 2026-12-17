@@ -47,26 +47,40 @@ export class PasswordSetupService {
     const result = await this.db.transaction(async (transaction) => {
       const user = await this.users.findOne({ where: { email }, transaction, lock: transaction.LOCK.UPDATE });
       const accountCannotSetPassword = !user || user.status !== 'ACTIVE';
-      if (accountCannotSetPassword) return null;
+      if (accountCannotSetPassword) {
+        return null;
+      }
       const existing = await this.tokens.findOne({ where: { userId: user.id }, transaction, lock: transaction.LOCK.UPDATE });
       const recentlySent = existing && Date.now() - new Date(existing.updatedAt).getTime() < RESEND_COOLDOWN_MS;
-      if (recentlySent) return null;
+      if (recentlySent) {
+        return null;
+      }
       const token = await this.issue({ userId: user.id, email: user.email, transaction });
       return { email: user.email, token };
     });
-    if (result) await this.deliver(result);
+    if (result) {
+      await this.deliver(result);
+    }
   };
 
   readonly complete = async ({ token, password }: { token: string; password: string }) => {
-    if (!/^[a-f0-9]{64}$/.test(token)) throw ApiError.badRequest('The password setup link is invalid or expired');
-    if (Buffer.byteLength(password, 'utf8') > 72) throw ApiError.badRequest('The password must be no more than 72 bytes');
+    if (!/^[a-f0-9]{64}$/.test(token)) {
+      throw ApiError.badRequest('The password setup link is invalid or expired');
+    }
+    if (Buffer.byteLength(password, 'utf8') > 72) {
+      throw ApiError.badRequest('The password must be no more than 72 bytes');
+    }
     const validation = this.validatePassword(password);
-    if (!validation.strong) throw ApiError.badRequest(validation.errors.join(' '));
+    if (!validation.strong) {
+      throw ApiError.badRequest(validation.errors.join(' '));
+    }
     const tokenHash = createHash('sha256').update(token).digest('hex');
     const passwordHash = await this.hashPassword(password);
     await this.db.transaction(async (transaction) => {
       const candidate = await this.tokens.findOne({ where: { tokenHash }, attributes: ['userId'], transaction });
-      if (!candidate) throw ApiError.badRequest('The password setup link is invalid or expired');
+      if (!candidate) {
+        throw ApiError.badRequest('The password setup link is invalid or expired');
+      }
       const user = await this.users.findByPk(candidate.userId, { transaction, lock: transaction.LOCK.UPDATE });
       const setup = await this.tokens.findOne({ where: { tokenHash }, transaction, lock: transaction.LOCK.UPDATE });
       const invalidSetup = !setup || setup.usedAt || setup.expiresAt.getTime() <= Date.now() || setup.email !== user?.email;

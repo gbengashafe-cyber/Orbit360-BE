@@ -19,6 +19,8 @@ export type AuthenticatedUser = {
 };
 
 export const requireUser = (req: Request): AuthenticatedUser => {
-  if (!req.user) throw ApiError.unauthenticated('Authentication required');
+  if (!req.user) {
+    throw ApiError.unauthenticated('Authentication required');
+  }
   return req.user;
 };

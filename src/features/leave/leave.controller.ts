@@ -53,7 +53,9 @@ export class LeaveController {
 
     // Calculate working days (excluding weekends)
     const workingDays = calculateLeaveDays(startDate, endDate, leave_period);
-    if (!workingDays) throw ApiError.badRequest('Select working dates; half-day leave must be on one working date');
+    if (!workingDays) {
+      throw ApiError.badRequest('Select working dates; half-day leave must be on one working date');
+    }
     const year = new Date(startDate).getUTCFullYear();
     const documents = await leaveDocumentService.store((req as any).files || []);
     let leave: Leave;
@@ -139,7 +141,9 @@ export class LeaveController {
 
     // Calculate working days (excluding weekends)
     const workingDays = calculateLeaveDays(startDate, endDate, leave_period);
-    if (!workingDays) throw ApiError.badRequest('Select working dates; half-day leave must be on one working date');
+    if (!workingDays) {
+      throw ApiError.badRequest('Select working dates; half-day leave must be on one working date');
+    }
 
     // Get leave balance for this employee and leave type
     const leaveBalance = await LeaveBalance.findOne({
@@ -321,7 +325,9 @@ export class LeaveController {
     const leave = await Leave.findByPk(req.params.id, {
       attributes: ['employeeId', 'supporting_documents', 'handover_documents'],
     });
-    if (!leave) throw ApiError.notFound('Leave request not found');
+    if (!leave) {
+      throw ApiError.notFound('Leave request not found');
+    }
     await leaveAccessService.assertCanReadEmployee({ actor: req.user, employeeId: leave.employeeId });
     const documents = [
       ...leaveDocumentService.parse(leave.supporting_documents),
@@ -329,7 +335,9 @@ export class LeaveController {
     ];
     const document = await leaveDocumentService.find({ id: String(req.params.documentId), documents });
     return res.download(document.filePath, document.name, (error) => {
-      if (error) next(error);
+      if (error) {
+        next(error);
+      }
     });
   }
 
@@ -389,7 +397,9 @@ export class LeaveController {
         status: { [Op.ne]: 'approved' },
       },
     });
-    if (deleted !== 1) throw ApiError.conflict('Leave request is no longer eligible for cancellation');
+    if (deleted !== 1) {
+      throw ApiError.conflict('Leave request is no longer eligible for cancellation');
+    }
 
     await NotificationService.notify('LEAVE_CANCELLED', {
       leaveId: leave.id,

@@ -42,16 +42,24 @@ export class LoanService {
       month: '2-digit',
       day: '2-digit',
     }).format(new Date());
-    if (effectiveDate > today) throw ApiError.badRequest('The effective date cannot be in the future.');
+    if (effectiveDate > today) {
+      throw ApiError.badRequest('The effective date cannot be in the future.');
+    }
     return db.transaction(async (transaction) => {
       const loan = await Loan.findByPk(loanId, { transaction, lock: transaction.LOCK.UPDATE });
-      if (!loan) throw ApiError.notFound('Loan not found');
+      if (!loan) {
+        throw ApiError.notFound('Loan not found');
+      }
       const requiredStatus = eventType === 'DISBURSEMENT' ? 'PENDING_DISBURSEMENT' : 'ACTIVE';
-      if (loan.status !== requiredStatus) throw ApiError.conflict(`Loan must be ${requiredStatus} for this request.`);
-      if (eventType === 'PAYOFF' && (!loan.disbursementDate || effectiveDate < loan.disbursementDate))
+      if (loan.status !== requiredStatus) {
+        throw ApiError.conflict(`Loan must be ${requiredStatus} for this request.`);
+      }
+      if (eventType === 'PAYOFF' && (!loan.disbursementDate || effectiveDate < loan.disbursementDate)) {
         throw ApiError.badRequest('Payoff must not precede the recorded disbursement date.');
-      if (await LoanEventRequest.findOne({ where: { loanId, status: 'PENDING_APPROVAL' }, transaction }))
+      }
+      if (await LoanEventRequest.findOne({ where: { loanId, status: 'PENDING_APPROVAL' }, transaction })) {
         throw ApiError.conflict('A loan event request is already pending.');
+      }
       const request = await LoanEventRequest.create(
         { loanId, requestedBy: requesterId, eventType, effectiveDate },
         { transaction },
@@ -94,30 +102,44 @@ export class LoanService {
     const note = approved ? comment : ApprovalUtil.requireRejectionNote(comment);
     return db.transaction(async (transaction) => {
       const before = await Loan.findByPk(loanId, { attributes: ['employeeId'], transaction });
-      if (!before) throw ApiError.notFound('Loan not found');
+      if (!before) {
+        throw ApiError.notFound('Loan not found');
+      }
       const employeeBefore = await Employee.findByPk(before.employeeId, { attributes: ['companyId'], transaction });
-      if (!employeeBefore) throw ApiError.notFound('Employee not found');
+      if (!employeeBefore) {
+        throw ApiError.notFound('Employee not found');
+      }
       await lockPayrollCompanies([employeeBefore.companyId], transaction);
       const employee = await Employee.findByPk(before.employeeId, {
         attributes: ['companyId'],
         transaction,
         lock: transaction.LOCK.UPDATE,
       });
-      if (!employee || employee.companyId !== employeeBefore.companyId)
+      if (!employee || employee.companyId !== employeeBefore.companyId) {
         throw ApiError.conflict('Employee company changed; retry the decision.');
+      }
       const loan = await Loan.findByPk(loanId, { transaction, lock: transaction.LOCK.UPDATE });
-      if (!loan) throw ApiError.notFound('Loan not found');
-      if (loan.employeeId !== before.employeeId) throw ApiError.conflict('Loan employee changed; retry the decision.');
+      if (!loan) {
+        throw ApiError.notFound('Loan not found');
+      }
+      if (loan.employeeId !== before.employeeId) {
+        throw ApiError.conflict('Loan employee changed; retry the decision.');
+      }
       const request = await LoanEventRequest.findOne({
         where: { id: requestId, loanId, status: 'PENDING_APPROVAL' },
         transaction,
         lock: transaction.LOCK.UPDATE,
       });
-      if (!request) throw ApiError.conflict('No loan event is pending approval.');
-      if (request.requestedBy === checkerId || loan.employeeId === checkerEmployeeId)
+      if (!request) {
+        throw ApiError.conflict('No loan event is pending approval.');
+      }
+      if (request.requestedBy === checkerId || loan.employeeId === checkerEmployeeId) {
         throw ApiError.forbidden('You cannot decide your own request or loan.');
+      }
       const requiredStatus = request.eventType === 'DISBURSEMENT' ? 'PENDING_DISBURSEMENT' : 'ACTIVE';
-      if (loan.status !== requiredStatus) throw ApiError.conflict('The loan status has changed since the request.');
+      if (loan.status !== requiredStatus) {
+        throw ApiError.conflict('The loan status has changed since the request.');
+      }
       if (approved) {
         await loan.update(
           request.eventType === 'DISBURSEMENT'
@@ -150,19 +172,27 @@ export class LoanService {
   };
 
   static readonly scheduledInstalment = (loan: Loan, payPeriod: string): number | null => {
-    if (!['ACTIVE', 'PAID_OFF'].includes(loan.status)) return null;
-    if (!loan.disbursementDate)
+    if (!['ACTIVE', 'PAID_OFF'].includes(loan.status)) {
+      return null;
+    }
+    if (!loan.disbursementDate) {
       throw ApiError.conflict('The loan disbursement date must be recorded before payroll can be generated.');
+    }
     const monthNumber = (value: string | Date) => {
       const text = value instanceof Date ? value.toISOString() : value;
       return Number(text.slice(0, 4)) * 12 + Number(text.slice(5, 7)) - 1;
     };
     const period = monthNumber(payPeriod);
     const first = Math.max(monthNumber(loan.startDate), monthNumber(loan.disbursementDate) + 1);
-    if (period < first || period >= first + loan.tenureMonths) return null;
-    if (loan.status === 'PAID_OFF' && !loan.payoffDate)
+    if (period < first || period >= first + loan.tenureMonths) {
+      return null;
+    }
+    if (loan.status === 'PAID_OFF' && !loan.payoffDate) {
       throw ApiError.conflict('The loan payoff date must be recorded before payroll can be generated.');
-    if (loan.payoffDate && period >= monthNumber(loan.payoffDate)) return null;
+    }
+    if (loan.payoffDate && period >= monthNumber(loan.payoffDate)) {
+      return null;
+    }
     const principal = new Decimal(loan.principalAmount);
     return principal
       .plus(principal.mul(loan.interestRate).div(100).mul(loan.tenureMonths).div(12))
@@ -174,12 +204,18 @@ export class LoanService {
   static readonly editLoan = async (id: number, data: any) => {
     await db.transaction(async (transaction) => {
       const loan = await Loan.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
-      if (!loan) throw ApiError.notFound('Loan record not found');
-      if (['PENDING_APPROVAL', 'PENDING_DISBURSEMENT', 'ACTIVE', 'PAID_OFF', 'REJECTED'].includes(loan.status))
+      if (!loan) {
+        throw ApiError.notFound('Loan record not found');
+      }
+      if (['PENDING_APPROVAL', 'PENDING_DISBURSEMENT', 'ACTIVE', 'PAID_OFF', 'REJECTED'].includes(loan.status)) {
         throw ApiError.badRequest(`Cannot modify loan in ${loan.status} state.`);
-      if (await LoanEventRequest.findOne({ where: { loanId: id, status: 'PENDING_APPROVAL' }, transaction }))
+      }
+      if (await LoanEventRequest.findOne({ where: { loanId: id, status: 'PENDING_APPROVAL' }, transaction })) {
         throw ApiError.conflict('A pending loan event must be decided before editing the loan.');
-      if (data.status !== loan.status) throw ApiError.badRequest('Loan status changes require the relevant approved workflow.');
+      }
+      if (data.status !== loan.status) {
+        throw ApiError.badRequest('Loan status changes require the relevant approved workflow.');
+      }
       const terms = { ...data };
       delete terms.status;
       await loan.update(terms, { transaction });
@@ -213,7 +249,9 @@ export class LoanService {
         { status: 'PENDING_APPROVAL', nextStep: newNextStep, reviewedBy: reviewerId, ...payload },
         { where: { id: loanRecord.id, status: 'PENDING_REVIEW' }, transaction },
       );
-      if (updated !== 1) throw ApiError.conflict('This loan is no longer pending review.');
+      if (updated !== 1) {
+        throw ApiError.conflict('This loan is no longer pending review.');
+      }
 
       const audit = await AuditLog.create(
         {
@@ -271,7 +309,9 @@ export class LoanService {
         },
         { where: { id: loan.id, status: 'PENDING_APPROVAL' }, transaction },
       );
-      if (updated !== 1) throw ApiError.conflict('This loan is no longer pending approval.');
+      if (updated !== 1) {
+        throw ApiError.conflict('This loan is no longer pending approval.');
+      }
 
       await AuditLog.create(
         {
@@ -314,7 +354,9 @@ export class LoanService {
         },
         { where: { id: loan.id, status: 'PENDING_APPROVAL' }, transaction },
       );
-      if (updated !== 1) throw ApiError.conflict('This loan is no longer pending approval.');
+      if (updated !== 1) {
+        throw ApiError.conflict('This loan is no longer pending approval.');
+      }
 
       const audit = await AuditLog.create(
         {
@@ -337,8 +379,12 @@ export class LoanService {
   static readonly getLoans = async ({ page, rows, status, employeeId }) => {
     const filters: any = {};
 
-    if (status) filters.status = status;
-    if (employeeId) filters.employeeId = employeeId;
+    if (status) {
+      filters.status = status;
+    }
+    if (employeeId) {
+      filters.employeeId = employeeId;
+    }
 
     return await LoanRepository.read({ page, rows, filters });
   };

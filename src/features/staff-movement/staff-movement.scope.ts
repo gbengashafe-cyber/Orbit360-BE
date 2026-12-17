@@ -35,7 +35,9 @@ export async function coverage(
     where: { jobRoleId: actor.employee.jobRoleId, permission: hrPermission[authority] },
     ...options,
   });
-  if (!permitted) return null;
+  if (!permitted) {
+    return null;
+  }
   const today = lagosToday();
   const rows = await MovementHrScope.findAll({
     where: {
@@ -47,7 +49,9 @@ export async function coverage(
     },
     ...options,
   });
-  if (!rows.length) return null;
+  if (!rows.length) {
+    return null;
+  }
   return {
     group: rows.some((row) => row.get('companyId') == null),
     companies: [...new Set(rows.map((row) => Number(row.get('companyId'))).filter(Boolean))],
@@ -68,7 +72,9 @@ export type ActorContext = {
 /** Resolves the caller's Staff Movement capabilities once per transaction. */
 export async function actorContext(userId: number, transaction: Transaction): Promise<ActorContext | null> {
   const actor = await identity(userId, transaction);
-  if (!actor) return null;
+  if (!actor) {
+    return null;
+  }
   const officer = await coverage(actor, 'HR_OFFICER', transaction);
   const manager = await coverage(actor, 'HR_MANAGER', transaction);
   const supervises = !!(await Employee.findOne({
@@ -104,17 +110,20 @@ export async function assertNoPendingAmendment(employeeId: number, transaction: 
     transaction,
     lock: transaction.LOCK.SHARE,
   });
-  if (pending)
+  if (pending) {
     throw ApiError.conflict(
       'This employee has a pending employee-record amendment. It must be approved or rejected before the movement can continue.',
     );
+  }
   const openSuspension = await EmployeeSuspension.findOne({
     where: { employeeId, status: 'ACTIVE' },
     attributes: ['id'],
     transaction,
     lock: transaction.LOCK.SHARE,
   });
-  if (openSuspension) throw ApiError.conflict('The suspension must be closed before staff movement can continue.');
+  if (openSuspension) {
+    throw ApiError.conflict('The suspension must be closed before staff movement can continue.');
+  }
 }
 
 /**
@@ -134,10 +143,13 @@ export async function assertNoSubmittedMovement(
     transaction,
     lock: transaction.LOCK.SHARE,
   });
-  if (!open && beforeEmployeeLock) await beforeEmployeeLock();
+  if (!open && beforeEmployeeLock) {
+    await beforeEmployeeLock();
+  }
   await Employee.findByPk(employeeId, { attributes: ['id'], transaction, lock: transaction.LOCK.UPDATE });
-  if (open)
+  if (open) {
     throw ApiError.conflict(
       'This employee has a Staff Movement request in progress. Employee-record amendments are blocked until it is completed or cancelled.',
     );
+  }
 }

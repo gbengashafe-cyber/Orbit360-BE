@@ -40,17 +40,22 @@ async function main() {
 
     if (cleanup) {
       for (const entry of [...prior].reverse()) {
-        if (await MovementRequestDetail.count({ where: { companyId: entry.companyId }, ...opt }))
+        if (await MovementRequestDetail.count({ where: { companyId: entry.companyId }, ...opt })) {
           throw Error('Requests exist in this company. Retain the seed to protect historical references.');
+        }
         const row = await models[entry.kind].findByPk(entry.id, { ...opt, lock: true });
-        if (!row) continue;
+        if (!row) {
+          continue;
+        }
         if (
           new Date(String(row.get('createdAt'))).getTime() !== Date.parse(entry.created) ||
           Object.entries(entry.values).some(([k, v]) => String(row.get(k)) !== String(v))
-        )
+        ) {
           throw Error('Seed row has changed. Manual review required.');
-        if (entry.kind === 'positions' && (await MovementHeadcount.count({ where: { positionId: entry.id }, ...opt })))
+        }
+        if (entry.kind === 'positions' && (await MovementHeadcount.count({ where: { positionId: entry.id }, ...opt }))) {
           throw Error('Position has additional headcount dependencies');
+        }
         await row.destroy(opt);
       }
       return;
@@ -64,8 +69,9 @@ async function main() {
       const model: ModelStatic<Model> = models[kind];
       const rows = await model.findAll({ where: key, ...opt, lock: true });
       if (rows.length) {
-        if (rows.length !== 1 || Object.entries(values).some(([k, v]) => String(rows[0].get(k)) !== String(v)))
+        if (rows.length !== 1 || Object.entries(values).some(([k, v]) => String(rows[0].get(k)) !== String(v))) {
           throw Error('Seed key collision in ' + kind);
+        }
         return Number(rows[0].get('id'));
       }
       const row = await model.create({ ...key, ...values }, opt);
@@ -84,7 +90,9 @@ async function main() {
       ...opt,
       lock: true,
     });
-    if (anchors.length !== 2) throw Error('Expected existing local test account mappings');
+    if (anchors.length !== 2) {
+      throw Error('Expected existing local test account mappings');
+    }
     for (const companyId of new Set(anchors.map((p) => p.companyId))) {
       const sets: [Kind, string[][]][] = [
         [
@@ -112,8 +120,11 @@ async function main() {
           ],
         ],
       ];
-      for (const [kind, rows] of sets)
-        for (const [code, name] of rows) await ensure(kind, { companyId, code }, { name }, companyId);
+      for (const [kind, rows] of sets) {
+        for (const [code, name] of rows) {
+          await ensure(kind, { companyId, code }, { name }, companyId);
+        }
+      }
       const departments = await Department.findAll({ where: { companyId }, ...opt });
       for (const [code, name, match, roleName, groupRole] of [
         ['TEST-POS-HR', 'Test HR Officer', 'HR and Admin', 'HR/Admin', 'Employee Matters Officer'],
@@ -121,12 +132,16 @@ async function main() {
       ]) {
         const local = departments.find((d) => d.name === match),
           department = local || departments.find((d) => d.name === 'Group - Human Resources');
-        if (!department) throw Error('Missing department for ' + name);
+        if (!department) {
+          throw Error('Missing department for ' + name);
+        }
         const role = await JobRole.findOne({
           where: { departmentId: department.id, title: local ? roleName : groupRole },
           ...opt,
         });
-        if (!role) throw Error('Missing matching designation for ' + name);
+        if (!role) {
+          throw Error('Missing matching designation for ' + name);
+        }
         const positionId = await ensure(
           'positions',
           { departmentId: department.id, code },

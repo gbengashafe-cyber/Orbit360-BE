@@ -87,7 +87,9 @@ module.exports = {
 
     const columns = await queryInterface.describeTable('notifications');
     for (const column of ['in_app_enabled', 'realtime_enabled', 'realtime_acknowledged_at']) {
-      if (columns[column]) await queryInterface.removeColumn('notifications', column);
+      if (columns[column]) {
+        await queryInterface.removeColumn('notifications', column);
+      }
     }
   },
 };

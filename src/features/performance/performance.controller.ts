@@ -107,8 +107,12 @@ export class GoalController {
       const { status, employee_id } = req.query;
 
       const whereClause: any = {};
-      if (status) whereClause.status = status;
-      if (employee_id) whereClause.employee_id = employee_id;
+      if (status) {
+        whereClause.status = status;
+      }
+      if (employee_id) {
+        whereClause.employee_id = employee_id;
+      }
 
       const { count, rows: goals } = await Goal.findAndCountAll({
         where: whereClause,
@@ -134,7 +138,9 @@ export class GoalController {
       const { id } = req.params;
       const goal = await Goal.findByPk(id);
 
-      if (!goal) throw ApiError.notFound('Goal not found');
+      if (!goal) {
+        throw ApiError.notFound('Goal not found');
+      }
       res.json(ApiResponse({ data: goal }));
     } catch (error) {
       logger.error(`Error fetching goal: ${error}`);
@@ -171,7 +177,9 @@ export class GoalController {
       const { id } = req.params;
       const goal = await Goal.findByPk(id);
 
-      if (!goal) throw ApiError.notFound('Goal not found');
+      if (!goal) {
+        throw ApiError.notFound('Goal not found');
+      }
 
       await goal.update(req.body);
       res.json(ApiResponse({ data: goal, message: 'Goal updated successfully' }));
@@ -187,7 +195,9 @@ export class GoalController {
       const { current_progress, completion_percentage, status } = req.body;
       const goal = await Goal.findByPk(id);
 
-      if (!goal) throw ApiError.notFound('Goal not found');
+      if (!goal) {
+        throw ApiError.notFound('Goal not found');
+      }
 
       await goal.update({
         current_progress: current_progress ?? goal.current_progress,
@@ -207,7 +217,9 @@ export class GoalController {
       const { id } = req.params;
       const goal = await Goal.findByPk(id);
 
-      if (!goal) throw ApiError.notFound('Goal not found');
+      if (!goal) {
+        throw ApiError.notFound('Goal not found');
+      }
 
       await goal.destroy();
       res.json(ApiResponse({ data: {}, message: 'Goal deleted successfully' }));
@@ -227,8 +239,12 @@ export class AppraisalController {
       const { status, department } = req.query;
 
       const whereClause: any = {};
-      if (status) whereClause.status = status;
-      if (department) whereClause.department = department;
+      if (status) {
+        whereClause.status = status;
+      }
+      if (department) {
+        whereClause.department = department;
+      }
 
       const { count, rows: cycles } = await AppraisalCycle.findAndCountAll({
         where: whereClause,
@@ -254,7 +270,9 @@ export class AppraisalController {
       const { id } = req.params;
       const cycle = await AppraisalCycle.findByPk(id);
 
-      if (!cycle) throw ApiError.notFound('Appraisal cycle not found');
+      if (!cycle) {
+        throw ApiError.notFound('Appraisal cycle not found');
+      }
       res.json(ApiResponse({ data: cycle }));
     } catch (error) {
       logger.error(`Error fetching appraisal cycle: ${error}`);
@@ -289,7 +307,9 @@ export class AppraisalController {
       const { id } = req.params;
       const cycle = await AppraisalCycle.findByPk(id);
 
-      if (!cycle) throw ApiError.notFound('Appraisal cycle not found');
+      if (!cycle) {
+        throw ApiError.notFound('Appraisal cycle not found');
+      }
 
       await cycle.update(req.body);
       res.json(ApiResponse({ data: cycle, message: 'Appraisal cycle updated successfully' }));
@@ -304,7 +324,9 @@ export class AppraisalController {
       const { id } = req.params;
       const cycle = await AppraisalCycle.findByPk(id);
 
-      if (!cycle) throw ApiError.notFound('Appraisal cycle not found');
+      if (!cycle) {
+        throw ApiError.notFound('Appraisal cycle not found');
+      }
 
       await cycle.update({ status: 'active' });
       res.json(ApiResponse({ data: cycle, message: 'Appraisal cycle activated successfully' }));
@@ -319,7 +341,9 @@ export class AppraisalController {
       const { id } = req.params;
       const cycle = await AppraisalCycle.findByPk(id);
 
-      if (!cycle) throw ApiError.notFound('Appraisal cycle not found');
+      if (!cycle) {
+        throw ApiError.notFound('Appraisal cycle not found');
+      }
 
       await cycle.update({ status: 'closed' });
       res.json(ApiResponse({ data: cycle, message: 'Appraisal cycle closed successfully' }));
@@ -336,9 +360,15 @@ export class AppraisalController {
       const { status, appraisal_cycle_id, employee_id } = req.query;
 
       const whereClause: any = {};
-      if (status) whereClause.status = status;
-      if (appraisal_cycle_id) whereClause.appraisal_cycle_id = appraisal_cycle_id;
-      if (employee_id) whereClause.employee_id = employee_id;
+      if (status) {
+        whereClause.status = status;
+      }
+      if (appraisal_cycle_id) {
+        whereClause.appraisal_cycle_id = appraisal_cycle_id;
+      }
+      if (employee_id) {
+        whereClause.employee_id = employee_id;
+      }
 
       const { count, rows: appraisals } = await Appraisal.findAndCountAll({
         where: whereClause,
@@ -364,7 +394,9 @@ export class AppraisalController {
       const { id } = req.params;
       const appraisal = await Appraisal.findByPk(id);
 
-      if (!appraisal) throw ApiError.notFound('Appraisal not found');
+      if (!appraisal) {
+        throw ApiError.notFound('Appraisal not found');
+      }
       res.json(ApiResponse({ data: appraisal }));
     } catch (error) {
       logger.error(`Error fetching appraisal: ${error}`);
@@ -399,7 +431,9 @@ export class AppraisalController {
       const { id } = req.params;
       const appraisal = await Appraisal.findByPk(id);
 
-      if (!appraisal) throw ApiError.notFound('Appraisal not found');
+      if (!appraisal) {
+        throw ApiError.notFound('Appraisal not found');
+      }
 
       await appraisal.update(req.body);
       res.json(ApiResponse({ data: appraisal, message: 'Appraisal updated successfully' }));
@@ -414,7 +448,9 @@ export class AppraisalController {
       const { id } = req.params;
       const appraisal = await Appraisal.findByPk(id);
 
-      if (!appraisal) throw ApiError.notFound('Appraisal not found');
+      if (!appraisal) {
+        throw ApiError.notFound('Appraisal not found');
+      }
 
       await appraisal.update({ status: 'submitted', submitted_date: new Date() });
       res.json(ApiResponse({ data: appraisal, message: 'Appraisal submitted for review' }));
@@ -430,7 +466,9 @@ export class AppraisalController {
       const { overall_rating, goals_achievement } = req.body;
       const appraisal = await Appraisal.findByPk(id);
 
-      if (!appraisal) throw ApiError.notFound('Appraisal not found');
+      if (!appraisal) {
+        throw ApiError.notFound('Appraisal not found');
+      }
 
       await appraisal.update({
         overall_rating,
@@ -451,7 +489,9 @@ export class AppraisalController {
       const { id } = req.params;
       const appraisal = await Appraisal.findByPk(id);
 
-      if (!appraisal) throw ApiError.notFound('Appraisal not found');
+      if (!appraisal) {
+        throw ApiError.notFound('Appraisal not found');
+      }
 
       await appraisal.destroy();
       res.json(ApiResponse({ message: 'Appraisal deleted successfully', data: {} }));

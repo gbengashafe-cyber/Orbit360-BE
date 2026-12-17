@@ -41,8 +41,12 @@ export class NotificationPreferenceService {
     const permissions = new Set((user.permissions ?? []).map((permission) => permission.toUpperCase()));
 
     return NOTIFICATION_CATEGORIES.filter((category) => {
-      if (category === 'GENERAL') return true;
-      if (employee && EMPLOYEE_CATEGORIES.includes(category)) return true;
+      if (category === 'GENERAL') {
+        return true;
+      }
+      if (employee && EMPLOYEE_CATEGORIES.includes(category)) {
+        return true;
+      }
       return (CATEGORY_PERMISSIONS[category] ?? []).some((permission) => permissions.has(permission));
     });
   };

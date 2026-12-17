@@ -23,8 +23,12 @@ const escapeLike = (value: string) => value.replace(/[\\%_]/g, (match) => `\\${m
 const buildReviewerWhere = ({ status, severity, search, dateFrom, dateTo }: ReviewerFilters) => {
   const conditions: WhereOptions<Complaint>[] = [];
 
-  if (status) conditions.push({ status });
-  if (severity) conditions.push({ severity: severity as Complaint['severity'] });
+  if (status) {
+    conditions.push({ status });
+  }
+  if (severity) {
+    conditions.push({ severity: severity as Complaint['severity'] });
+  }
 
   if (dateFrom || dateTo) {
     conditions.push({

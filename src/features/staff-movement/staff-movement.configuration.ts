@@ -92,14 +92,18 @@ const masterKinds = {
 } as const;
 const parse = <T>(schema: z.ZodType<T>, value: unknown): T => {
   const result = schema.safeParse(value);
-  if (!result.success) throw ApiError.badRequest('Invalid Staff Movement configuration input');
+  if (!result.success) {
+    throw ApiError.badRequest('Invalid Staff Movement configuration input');
+  }
   return result.data;
 };
 const run =
   (action: (req: Request, service: StaffMovementService) => Promise<unknown>) =>
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      if (!req.user?.id) throw ApiError.unauthenticated('Authentication required');
+      if (!req.user?.id) {
+        throw ApiError.unauthenticated('Authentication required');
+      }
       const data = await StaffMovementService.configure(req.user.id, (service) => action(req, service));
       res.json(ApiResponse({ data: data as object }));
     } catch (error) {
@@ -114,14 +118,22 @@ export const configurationHandlers = {
   }),
   get: run(async (req, service) => {
     const type = parse(resource, req.params.resource);
-    if (type === 'hrScopes') throw ApiError.badRequest('List HR scope grants instead');
+    if (type === 'hrScopes') {
+      throw ApiError.badRequest('List HR scope grants instead');
+    }
     return service.get(type, parse(id, req.params.id));
   }),
   create: run(async (req, service) => {
     const type = parse(resource, req.params.resource);
-    if (FROZEN.has(type)) throw frozen();
-    if (type === 'hrScopes') return service.grantHrScope(parse(hrScopeSchema, req.body));
-    if (!(type in bodySchemas)) throw ApiError.badRequest('Creation is not supported for this resource');
+    if (FROZEN.has(type)) {
+      throw frozen();
+    }
+    if (type === 'hrScopes') {
+      return service.grantHrScope(parse(hrScopeSchema, req.body));
+    }
+    if (!(type in bodySchemas)) {
+      throw ApiError.badRequest('Creation is not supported for this resource');
+    }
     const input: unknown = parse(bodySchemas[type as CreateResource] as z.ZodType<unknown>, req.body);
     switch (type) {
       case 'workflows': {
@@ -148,8 +160,10 @@ export const configurationHandlers = {
   update: run(async (req, service) => {
     const type = parse(resource, req.params.resource);
     const recordId = parse(id, req.params.id);
-    if (type === 'workflows') throw frozen();
-    if (type === 'headcounts')
+    if (type === 'workflows') {
+      throw frozen();
+    }
+    if (type === 'headcounts') {
       return service.updateHeadcount(
         recordId,
         parse(
@@ -157,7 +171,8 @@ export const configurationHandlers = {
           req.body,
         ),
       );
-    if (type === 'categories')
+    }
+    if (type === 'categories') {
       return service.updateCategory(
         recordId,
         parse(
@@ -165,6 +180,7 @@ export const configurationHandlers = {
           req.body,
         ) as { name?: string; active?: boolean; settings?: Record<string, unknown> },
       );
+    }
     return service.update(
       type,
       recordId,
@@ -173,10 +189,18 @@ export const configurationHandlers = {
   }),
   revoke: run(async (req, service) => {
     const recordId = parse(id, req.params.id);
-    if (req.params.resource === 'approverAssignments') return service.revokeApprover(recordId);
-    if (req.params.resource === 'delegations') return service.revokeDelegation(recordId);
-    if (req.params.resource === 'hodAssignments') return service.deactivateHod(recordId);
-    if (req.params.resource === 'hrScopes') return service.revokeHrScope(recordId);
+    if (req.params.resource === 'approverAssignments') {
+      return service.revokeApprover(recordId);
+    }
+    if (req.params.resource === 'delegations') {
+      return service.revokeDelegation(recordId);
+    }
+    if (req.params.resource === 'hodAssignments') {
+      return service.deactivateHod(recordId);
+    }
+    if (req.params.resource === 'hrScopes') {
+      return service.revokeHrScope(recordId);
+    }
     throw ApiError.badRequest('Revocation not supported');
   }),
   versions: run(async (req, service) => service.listVersions(parse(id, req.params.workflowId))),

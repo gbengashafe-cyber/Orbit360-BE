@@ -27,17 +27,23 @@ export function calculateWorkingDays(startDate: string | Date, endDate: string |
 export function calculateLeaveDays(startDate: string | Date, endDate: string | Date, period?: string | null): number {
   const start = new Date(startDate);
   const end = new Date(endDate);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) return 0;
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) {
+    return 0;
+  }
   const startDay = start.toISOString().slice(0, 10);
   const endDay = end.toISOString().slice(0, 10);
   const isHalfDay = period === 'half_day_morning' || period === 'half_day_afternoon';
-  if (isHalfDay && startDay !== endDay) return 0;
+  if (isHalfDay && startDay !== endDay) {
+    return 0;
+  }
   let days = 0;
   const current = new Date(`${startDay}T00:00:00Z`);
   const last = new Date(`${endDay}T00:00:00Z`);
   while (current <= last) {
     const weekday = current.getUTCDay();
-    if (weekday !== 0 && weekday !== 6) days += 1;
+    if (weekday !== 0 && weekday !== 6) {
+      days += 1;
+    }
     current.setUTCDate(current.getUTCDate() + 1);
   }
   return isHalfDay ? days * 0.5 : days;

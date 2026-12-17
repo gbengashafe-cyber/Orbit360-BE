@@ -121,8 +121,9 @@ export const MovementDelegation = define('sm_delegations', {
   active: active(),
 });
 
-for (const model of [MovementLegalEntity, MovementBranch, MovementLocation, MovementGrade, MovementCostCentre])
+for (const model of [MovementLegalEntity, MovementBranch, MovementLocation, MovementGrade, MovementCostCentre]) {
   model.belongsTo(Company, { foreignKey: 'companyId' });
+}
 MovementPosition.belongsTo(Department, { foreignKey: 'departmentId' });
 MovementPosition.belongsTo(JobRole, { foreignKey: 'jobRoleId' });
 MovementHeadcount.belongsTo(Department, { foreignKey: 'departmentId' });
@@ -212,7 +213,9 @@ for (const model of [
   model.beforeBulkUpdate(protectedWrite);
   model.addHook('beforeUpsert', protectedWrite);
   model.beforeBulkCreate((_rows, options) => {
-    if (options.updateOnDuplicate) protectedWrite();
+    if (options.updateOnDuplicate) {
+      protectedWrite();
+    }
   });
 }
 for (const model of [
@@ -221,28 +224,36 @@ for (const model of [
   MovementAssignmentSnapshot,
   MovementApprovalDecision,
   MovementResumption,
-])
+]) {
   model.beforeUpdate(protectedWrite);
+}
 
 async function requireDraftStages(stages: Model[], transaction?: Transaction | null) {
-  if (!transaction) throw new Error('Stage creation requires a transaction');
+  if (!transaction) {
+    throw new Error('Stage creation requires a transaction');
+  }
   for (const versionId of new Set(stages.map((row) => Number(row.get('versionId'))))) {
     const version = await MovementWorkflowVersion.findByPk(versionId, { transaction, lock: transaction.LOCK.UPDATE });
     if (
       version?.get('status') !== 'DRAFT' ||
       (await MovementRequest.count({ where: { workflowVersionId: versionId }, transaction }))
-    )
+    ) {
       protectedWrite();
+    }
   }
 }
 MovementApprovalStage.beforeCreate((row, { transaction }) => requireDraftStages([row], transaction));
 MovementApprovalStage.beforeBulkCreate((rows, { transaction }) => requireDraftStages(rows, transaction));
 const lifecycleWrites = new WeakSet<Model>();
 MovementWorkflowVersion.beforeUpdate((row) => {
-  if (!lifecycleWrites.has(row) || (row.changed() || []).some((key) => !['status', 'updatedAt'].includes(key))) protectedWrite();
+  if (!lifecycleWrites.has(row) || (row.changed() || []).some((key) => !['status', 'updatedAt'].includes(key))) {
+    protectedWrite();
+  }
 });
 export async function changeVersionStatus(row: Model, status: 'ACTIVE' | 'RETIRED', transaction: Transaction) {
-  if (row.get('status') !== (status === 'ACTIVE' ? 'DRAFT' : 'ACTIVE')) protectedWrite();
+  if (row.get('status') !== (status === 'ACTIVE' ? 'DRAFT' : 'ACTIVE')) {
+    protectedWrite();
+  }
   lifecycleWrites.add(row);
   try {
     return await row.update({ status }, { transaction });
@@ -252,18 +263,30 @@ export async function changeVersionStatus(row: Model, status: 'ACTIVE' | 'RETIRE
 }
 
 MovementWorkflowVersion.beforeCreate((row) => {
-  if (row.get('status') !== 'DRAFT') protectedWrite();
+  if (row.get('status') !== 'DRAFT') {
+    protectedWrite();
+  }
 });
 MovementWorkflowVersion.beforeBulkCreate(protectedWrite);
 MovementRequest.beforeUpdate(protectedWrite);
 MovementRequest.beforeBulkCreate(protectedWrite);
 MovementRequest.beforeCreate(async (row, { transaction }) => {
-  if (!transaction || row.get('status') !== 'DRAFT' || row.get('revision') !== 1) protectedWrite();
-  if (row.get('workflowVersionId') == null) return;
+  if (!transaction || row.get('status') !== 'DRAFT' || row.get('revision') !== 1) {
+    protectedWrite();
+  }
+  if (row.get('workflowVersionId') == null) {
+    return;
+  }
   const version = await MovementWorkflowVersion.findByPk(Number(row.get('workflowVersionId')), { transaction, lock: true });
-  if (version?.get('status') !== 'ACTIVE') protectedWrite();
+  if (version?.get('status') !== 'ACTIVE') {
+    protectedWrite();
+  }
   const workflow = await MovementWorkflow.findByPk(Number(version?.get('workflowId')), { transaction });
   const employee = await Employee.findByPk(Number(row.get('employeeId')), { transaction });
-  if (!employee || (workflow?.get('companyId') != null && workflow.get('companyId') !== employee.companyId)) protectedWrite();
-  if (!workflow?.get('active') || workflow.get('categoryId') !== row.get('categoryId')) protectedWrite();
+  if (!employee || (workflow?.get('companyId') != null && workflow.get('companyId') !== employee.companyId)) {
+    protectedWrite();
+  }
+  if (!workflow?.get('active') || workflow.get('categoryId') !== row.get('categoryId')) {
+    protectedWrite();
+  }
 });

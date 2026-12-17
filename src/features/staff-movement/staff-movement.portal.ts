@@ -14,13 +14,19 @@ import { actorContext, ActorContext, Coverage } from './staff-movement.scope';
 async function withContext<T>(userId: number, fn: (ctx: ActorContext, tx: Transaction) => Promise<T>) {
   return db.transaction(async (tx) => {
     const ctx = await actorContext(userId, tx);
-    if (!ctx) throw ApiError.forbidden('Active movement identity required');
-    if (!ctx.capable) throw ApiError.forbidden('Staff Movement access required');
+    if (!ctx) {
+      throw ApiError.forbidden('Active movement identity required');
+    }
+    if (!ctx.capable) {
+      throw ApiError.forbidden('Staff Movement access required');
+    }
     return fn(ctx, tx);
   });
 }
 const requireSupervisor = (ctx: ActorContext) => {
-  if (!ctx.supervises) throw ApiError.forbidden('Only supervisors with direct reports can start a Staff Movement request');
+  if (!ctx.supervises) {
+    throw ApiError.forbidden('Only supervisors with direct reports can start a Staff Movement request');
+  }
 };
 const describeScope = (scope: Coverage | null) => scope && { groupWide: scope.group, companyIds: scope.companies };
 
@@ -88,7 +94,9 @@ export function destinationDepartments(userId: number, query: unknown) {
   const { companyId } = parse(departmentQuery, query);
   return withContext(userId, async (ctx, transaction) => {
     requireSupervisor(ctx);
-    if (!(await Company.findByPk(companyId, { transaction }))) throw ApiError.notFound('SBU not found');
+    if (!(await Company.findByPk(companyId, { transaction }))) {
+      throw ApiError.notFound('SBU not found');
+    }
     return Department.findAll({
       where: { companyId },
       attributes: ['id', 'name', 'companyId'],
@@ -110,10 +118,14 @@ export function receivingSupervisors(userId: number, query: unknown) {
     const me = ctx.actor;
     if (employeeId) {
       const subject = await Employee.findByPk(employeeId, { attributes: ['id', 'supervisorId'], transaction });
-      if (subject?.supervisorId !== me.employee.id) throw ApiError.forbidden('Choose one of your direct reports');
+      if (subject?.supervisorId !== me.employee.id) {
+        throw ApiError.forbidden('Choose one of your direct reports');
+      }
     }
     const department = await Department.findByPk(departmentId, { transaction });
-    if (!department) throw ApiError.notFound('Department not found');
+    if (!department) {
+      throw ApiError.notFound('Department not found');
+    }
     const people = await Employee.findAll({
       where: {
         departmentId,
@@ -127,7 +139,11 @@ export function receivingSupervisors(userId: number, query: unknown) {
     });
     // D21: only employees with authoritative supervisory eligibility are offered; the server revalidates on every step.
     const eligible: Employee[] = [];
-    for (const person of people) if ((await supervisoryEligibility(person, transaction)).eligible) eligible.push(person);
+    for (const person of people) {
+      if ((await supervisoryEligibility(person, transaction)).eligible) {
+        eligible.push(person);
+      }
+    }
     return eligible.map((p) => ({ id: p.id, name: fullName(p), staffId: p.staffId }));
   });
 }

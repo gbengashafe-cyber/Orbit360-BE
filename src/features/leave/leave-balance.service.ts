@@ -29,14 +29,20 @@ export class LeaveBalanceService {
     days: number;
     transaction?: Transaction;
   }) {
-    if (leaveType === 'unpaid') return null;
+    if (leaveType === 'unpaid') {
+      return null;
+    }
     const balance = await LeaveBalance.findOne({
       where: { employeeId, leaveType, year },
       transaction,
       ...(transaction ? { lock: transaction.LOCK.UPDATE } : {}),
     });
-    if (!balance) throw ApiError.badRequest(`No ${leaveType} leave balance is available for ${year}`);
-    if (Number(balance.remainingDays) < days) throw ApiError.badRequest(`Insufficient ${leaveType} leave balance`);
+    if (!balance) {
+      throw ApiError.badRequest(`No ${leaveType} leave balance is available for ${year}`);
+    }
+    if (Number(balance.remainingDays) < days) {
+      throw ApiError.badRequest(`Insufficient ${leaveType} leave balance`);
+    }
     return balance;
   }
 

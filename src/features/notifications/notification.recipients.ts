@@ -30,8 +30,12 @@ export type ResolvedRecipients = { userIds: number[]; unresolved: UnresolvedReci
 
 // Logs carry ids only, never names or email addresses.
 const describe = (ref: RecipientRef) => {
-  if (ref.kind === 'user') return `user ${ref.userId}`;
-  if (ref.kind === 'employee') return `employee ${ref.employeeId}`;
+  if (ref.kind === 'user') {
+    return `user ${ref.userId}`;
+  }
+  if (ref.kind === 'employee') {
+    return `employee ${ref.employeeId}`;
+  }
   return 'workflow reviewer';
 };
 
@@ -39,7 +43,9 @@ const normaliseEmail = (email: string | null | undefined) => email?.trim().toLow
 
 /** Ids of existing, non-deleted users (users are paranoid, so soft-deleted accounts are excluded). */
 const findExistingUserIds = async (refs: UserRef[]) => {
-  if (!refs.length) return new Set<number>();
+  if (!refs.length) {
+    return new Set<number>();
+  }
   const users = await User.findAll({
     where: { id: { [Op.in]: [...new Set(refs.map((ref) => ref.userId))] } },
     attributes: ['id'],
@@ -51,7 +57,9 @@ const findExistingUserIds = async (refs: UserRef[]) => {
 /** employeeId -> userId (or null when the employee exists but has no matching account). Missing employees are absent. */
 const mapEmployeesToUsers = async (refs: EmployeeRef[]) => {
   const result = new Map<number, number | null>();
-  if (!refs.length) return result;
+  if (!refs.length) {
+    return result;
+  }
 
   const employees = await Employee.findAll({
     where: { id: { [Op.in]: [...new Set(refs.map((ref) => ref.employeeId))] } },
@@ -67,7 +75,9 @@ const mapEmployeesToUsers = async (refs: EmployeeRef[]) => {
     const users = await User.findAll({ where: { email: { [Op.in]: emails } }, attributes: ['id', 'email'], logging: false });
     users.forEach((user) => {
       const email = normaliseEmail(user.email);
-      if (email) userIdByEmail.set(email, user.id);
+      if (email) {
+        userIdByEmail.set(email, user.id);
+      }
     });
   }
 
@@ -96,7 +106,11 @@ export class NotificationRecipients {
     for (const ref of refs) {
       if (ref.kind === 'workflow') {
         const eligible = await this.resolveWorkflow(ref);
-        for (const id of eligible) if (!userIds.includes(id)) userIds.push(id);
+        for (const id of eligible) {
+          if (!userIds.includes(id)) {
+            userIds.push(id);
+          }
+        }
         continue;
       }
       const { userId, reason } = NotificationRecipients.lookup(ref, existingUserIds, employeeUsers);
@@ -113,18 +127,26 @@ export class NotificationRecipients {
   };
 
   private static async resolveWorkflow(ref: WorkflowRecipient): Promise<number[]> {
-    if (!ref.permission && !ref.supervisorOf && !ref.assignedUserId && !ref.assignedEmployeeId) return [];
+    if (!ref.permission && !ref.supervisorOf && !ref.assignedUserId && !ref.assignedEmployeeId) {
+      return [];
+    }
     let email: string | undefined;
     if (ref.assignedEmployeeId) {
       const assigned = await Employee.findByPk(ref.assignedEmployeeId, { attributes: ['email'], logging: false });
-      if (!assigned?.email) return [];
+      if (!assigned?.email) {
+        return [];
+      }
       email = assigned.email;
     }
     if (ref.supervisorOf) {
       const owner = await Employee.findByPk(ref.supervisorOf, { attributes: ['supervisorId'], logging: false });
-      if (!owner?.supervisorId || owner.supervisorId === ref.supervisorOf) return [];
+      if (!owner?.supervisorId || owner.supervisorId === ref.supervisorOf) {
+        return [];
+      }
       const supervisor = await Employee.findByPk(owner.supervisorId, { attributes: ['email'], logging: false });
-      if (!supervisor?.email) return [];
+      if (!supervisor?.email) {
+        return [];
+      }
       email = supervisor.email;
     }
     const roles = ref.permission
@@ -143,7 +165,9 @@ export class NotificationRecipients {
       attributes: ['id', 'email'],
       logging: false,
     });
-    if (!candidates.length || (email && candidates.length !== 1)) return [];
+    if (!candidates.length || (email && candidates.length !== 1)) {
+      return [];
+    }
     const employees = await Employee.findAll({
       where: { email: candidates.map((user) => user.email) },
       attributes: ['id', 'email', 'status', 'jobRoleId'],
@@ -152,10 +176,16 @@ export class NotificationRecipients {
     return candidates
       .filter((user) => {
         const matches = employees.filter((employee) => normaliseEmail(employee.email) === normaliseEmail(user.email));
-        if (user.id === ref.excludeUserId || matches.length > 1) return false;
+        if (user.id === ref.excludeUserId || matches.length > 1) {
+          return false;
+        }
         const employee = matches[0];
-        if (!employee) return false;
-        if (ref.permission && !roles.some((role) => role.jobRoleId === employee.jobRoleId)) return false;
+        if (!employee) {
+          return false;
+        }
+        if (ref.permission && !roles.some((role) => role.jobRoleId === employee.jobRoleId)) {
+          return false;
+        }
         return ['ACTIVE', 'ON_LEAVE'].includes(employee.status) && employee.id !== ref.excludeEmployeeId;
       })
       .map((user) => user.id);
@@ -169,7 +199,9 @@ export class NotificationRecipients {
     if (ref.kind === 'user') {
       return existingUserIds.has(ref.userId) ? { userId: ref.userId } : { userId: null, reason: 'user_not_found' };
     }
-    if (!employeeUsers.has(ref.employeeId)) return { userId: null, reason: 'employee_not_found' };
+    if (!employeeUsers.has(ref.employeeId)) {
+      return { userId: null, reason: 'employee_not_found' };
+    }
 
     const userId = employeeUsers.get(ref.employeeId) ?? null;
     return userId === null ? { userId: null, reason: 'employee_has_no_user' } : { userId };
