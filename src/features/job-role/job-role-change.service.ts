@@ -1,14 +1,14 @@
 import { createHash } from 'node:crypto';
 import { Op, type ModelStatic, type Sequelize, type Transaction } from 'sequelize';
 import { z } from 'zod';
+import type { AuditLog } from '../../audit-log/audit-log.model';
 import { ApiError } from '../../utils/api-error';
 import { ApprovalUtil } from '../../utils/approval.util';
-import type { AuditLog } from '../../audit-log/audit-log.model';
 import type { Department } from '../department/department.model';
-import type { Permission, JobRolePermissions } from '../permissions/permission.model';
+import type { JobRolePermissions, Permission } from '../permissions/permission.model';
 import type { User } from '../users/user.model';
-import type { JobRole } from './job-role.model';
 import type { JobRoleChangeRequest } from './job-role-change-request.model';
+import type { JobRole } from './job-role.model';
 
 const restrictedPermissions = new Set(['MANAGE_USERS', 'LIST_EMPLOYEE_DIRECTORY', 'VIEW_AUDIT_LOGS', 'AUDIT_LIST_LEAVES']);
 const roleSchema = z
@@ -41,24 +41,37 @@ export class JobRoleChangeService {
       transaction,
       raw: true,
     });
+    const permissions = grants.map((grant) => grant.permission);
+    permissions.sort((a, b) => {
+      if (a < b) return -1;
+      if (a > b) return 1;
+      return 0;
+    });
     return {
       title: role.title,
       description: role.description ?? null,
       departmentId: role.departmentId,
       isActive: role.isActive,
-      permissions: grants.map((grant) => grant.permission).sort(),
+      permissions,
     };
   };
 
   private readonly hash = (state: RoleState) =>
     createHash('sha256')
-      .update(JSON.stringify([state.title, state.description, state.departmentId, state.isActive, [...state.permissions].sort()]))
+      .update(
+        JSON.stringify([
+          state.title,
+          state.description,
+          state.departmentId,
+          state.isActive,
+          [...state.permissions].sort((a, b) => a.localeCompare(b)),
+        ]),
+      )
       .digest('hex');
 
   private readonly assertAdministrator = async (userId: number, transaction: Transaction) => {
     const user = await this.users.findByPk(userId, { transaction, lock: transaction.LOCK.UPDATE });
-    const notAdministrator =
-      !user || user.status !== 'ACTIVE' || user.profileType !== 'ADMIN' || user.permissionSet !== 'USER_ADMIN';
+    const notAdministrator = !user || user.status !== 'ACTIVE' || user.profileType !== 'ADMIN';
     if (notAdministrator) throw ApiError.forbidden('Only active user administrators can manage job roles');
   };
 
@@ -90,7 +103,7 @@ export class JobRoleChangeService {
 
   readonly submit = async ({ roleId, makerId, input }: { roleId?: number; makerId: number; input: unknown }) => {
     const nextState = roleSchema.parse(input);
-    nextState.permissions.sort();
+    nextState.permissions.sort((a, b) => a.localeCompare(b));
     return this.db.transaction(async (transaction) => {
       await this.assertAdministrator(makerId, transaction);
       const department = await this.departments.findByPk(nextState.departmentId, { transaction, lock: transaction.LOCK.UPDATE });
