@@ -1,14 +1,11 @@
 import { createHash } from 'node:crypto';
-import { Op, UniqueConstraintError, type ModelStatic, type Sequelize, type Transaction } from 'sequelize';
+import { UniqueConstraintError, type Transaction } from 'sequelize';
 import { z } from 'zod';
 import { ApiError } from '../../utils/api-error';
 import { ApprovalUtil } from '../../utils/approval.util';
-import type { AuditLog } from '../../audit-log/audit-log.model';
-import type { Department } from '../department/department.model';
-import type { Employee } from '../employee/employee.model';
-import type { User } from '../users/user.model';
-import type { Company } from './company.model';
 import type { CompanyChangeRequest } from './company-change-request.model';
+import type { ICompanyChangeRepository } from './company-change.repository';
+import type { Company } from './company.model';
 
 const schema = z
   .object({
@@ -26,13 +23,8 @@ type CompanyState = z.infer<typeof schema>;
 
 export class CompanyChangeService {
   constructor(
-    private readonly db: Sequelize,
-    private readonly companies: ModelStatic<Company>,
-    private readonly departments: ModelStatic<Department>,
-    private readonly employees: ModelStatic<Employee>,
-    private readonly requests: ModelStatic<CompanyChangeRequest>,
-    private readonly users: ModelStatic<User>,
-    private readonly auditLogs: ModelStatic<AuditLog>,
+    private readonly repository: ICompanyChangeRepository,
+    private readonly transactionManager: { transaction<T>(callback: (transaction: Transaction) => Promise<T>): Promise<T> },
   ) {}
   private readonly state = (company: Company): CompanyState => ({
     name: company.name,
@@ -44,53 +36,57 @@ export class CompanyChangeService {
       .update(JSON.stringify([state.name, state.description, state.isActive]))
       .digest('hex');
   private readonly assertAdmin = async (id: number, transaction: Transaction) => {
-    const user = await this.users.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+    const user = await this.repository.lockUser(id, transaction);
     const isNotUserAdministrator =
-      !user || user.status !== 'ACTIVE' || user.profileType !== 'ADMIN' || user.permissionSet !== 'USER_ADMIN';
+      !user ||
+      user.status !== 'ACTIVE' ||
+      user.profileType !== 'ADMIN' ||
+      !user.permissionSet ||
+      user.permissionSet !== 'USER_ADMIN';
     if (isNotUserAdministrator) {
       throw ApiError.forbidden('Only active user administrators can manage companies');
     }
   };
   private readonly assertEmpty = async (companyId: number, transaction: Transaction) => {
-    const [departmentCount, employeeCount] = await Promise.all([
-      this.departments.count({ where: { companyId }, transaction }),
-      this.employees.count({ where: { companyId }, transaction }),
-    ]);
-    const hasAssignments = departmentCount > 0 || employeeCount > 0;
+    const hasAssignments = await this.repository.hasAssignments(companyId, transaction);
     if (hasAssignments) {
       throw ApiError.conflict('Reassign all employees and departments before deactivating this company');
     }
   };
-  private readonly audit = (
-    actorId: number,
-    id: number,
-    action: 'CREATE' | 'UPDATE',
-    description: string,
-    transaction: Transaction,
-  ) =>
-    this.auditLogs.create(
-      {
-        userId: actorId,
-        action,
-        entity: 'user',
-        entityId: String(actorId),
-        description: `Company change request ${id}: ${description}`,
-      },
-      { transaction },
-    );
+  private readonly approve = async (request: CompanyChangeRequest, transaction: Transaction) => {
+    let company: Company | null = null;
+    if (request.companyId) {
+      company = await this.repository.lockCompany(request.companyId, transaction);
+      if (!company) {
+        throw ApiError.conflict('The company no longer exists');
+      }
+      const companyHasChanged = !request.originalStateHash || this.hash(this.state(company)) !== request.originalStateHash;
+      if (companyHasChanged) {
+        throw ApiError.conflict('The company has changed; submit a new request');
+      }
+      if (company.isActive && !request.isActive) {
+        await this.assertEmpty(company.id, transaction);
+      }
+    }
+    const duplicate = await this.repository.findDuplicate({ name: request.name, excludeId: company?.id, transaction });
+    if (duplicate) {
+      throw ApiError.conflict('A company with this name already exists');
+    }
+    await this.repository.applyApprovedRequest({ request, company, transaction });
+  };
   readonly submit = async ({ companyId, makerId, input }: { companyId?: number; makerId: number; input: unknown }) => {
     const next = schema.parse(input);
     try {
-      return await this.db.transaction(async (transaction) => {
+      return await this.transactionManager.transaction(async (transaction) => {
         await this.assertAdmin(makerId, transaction);
         let original: CompanyState | null = null;
         if (companyId) {
-          const company = await this.companies.findByPk(companyId, { transaction, lock: transaction.LOCK.UPDATE });
+          const company = await this.repository.lockCompany(companyId, transaction);
           if (!company) {
             throw ApiError.notFound('Company not found');
           }
           original = this.state(company);
-          if (await this.requests.count({ where: { companyId, requestStatus: 'PENDING_APPROVAL' }, transaction })) {
+          if (await this.repository.hasPendingRequest(companyId, transaction)) {
             throw ApiError.conflict('A company change request is already pending');
           }
           if (this.hash(original) === this.hash(next)) {
@@ -103,14 +99,11 @@ export class CompanyChangeService {
         } else if (!next.isActive) {
           throw ApiError.badRequest('A new company must be active');
         }
-        const duplicate = await this.companies.findOne({
-          where: { name: next.name, ...(companyId ? { id: { [Op.ne]: companyId } } : {}) },
-          transaction,
-        });
+        const duplicate = await this.repository.findDuplicate({ name: next.name, excludeId: companyId, transaction });
         if (duplicate) {
           throw ApiError.conflict('A company with this name already exists');
         }
-        const request = await this.requests.create(
+        const request = await this.repository.createRequest(
           {
             ...next,
             companyId: companyId ?? null,
@@ -119,9 +112,15 @@ export class CompanyChangeService {
             actionType: companyId ? 'UPDATE' : 'CREATE',
             originalStateHash: original ? this.hash(original) : null,
           },
-          { transaction },
+          transaction,
         );
-        await this.audit(makerId, request.id, 'CREATE', 'Submitted', transaction);
+        await this.repository.recordAudit({
+          actorId: makerId,
+          requestId: request.id,
+          action: 'CREATE',
+          description: 'Submitted',
+          transaction,
+        });
         return { id: request.id };
       });
     } catch (error) {
@@ -143,9 +142,9 @@ export class CompanyChangeService {
     comment: string | null;
   }) => {
     try {
-      return await this.db.transaction(async (transaction) => {
+      return await this.transactionManager.transaction(async (transaction) => {
         await this.assertAdmin(checkerId, transaction);
-        const request = await this.requests.findByPk(requestId, { transaction, lock: transaction.LOCK.UPDATE });
+        const request = await this.repository.lockRequest(requestId, transaction);
         if (!request) {
           throw ApiError.notFound('Company change request not found');
         }
@@ -157,41 +156,16 @@ export class CompanyChangeService {
         }
         const reviewerComment = decision === 'REJECTED' ? ApprovalUtil.requireRejectionNote(comment) : comment;
         if (decision === 'APPROVED') {
-          let company: Company | null = null;
-          if (request.companyId) {
-            company = await this.companies.findByPk(request.companyId, { transaction, lock: transaction.LOCK.UPDATE });
-            if (!company) {
-              throw ApiError.conflict('The company no longer exists');
-            }
-            const companyHasChanged = !request.originalStateHash || this.hash(this.state(company)) !== request.originalStateHash;
-            if (companyHasChanged) {
-              throw ApiError.conflict('The company has changed; submit a new request');
-            }
-            const isDeactivation = company.isActive && !request.isActive;
-            if (isDeactivation) {
-              await this.assertEmpty(company.id, transaction);
-            }
-          }
-          const duplicate = await this.companies.findOne({
-            where: { name: request.name, ...(company ? { id: { [Op.ne]: company.id } } : {}) },
-            transaction,
-          });
-          if (duplicate) {
-            throw ApiError.conflict('A company with this name already exists');
-          }
-          const details = { name: request.name, description: request.description, isActive: request.isActive };
-          if (company) {
-            await company.update(details, { transaction });
-          } else {
-            company = await this.companies.create(details, { transaction });
-          }
-          await request.update({ companyId: company.id }, { transaction });
+          await this.approve(request, transaction);
         }
-        await request.update(
-          { requestStatus: decision, pendingName: null, reviewedBy: checkerId, reviewerComment, reviewedAt: new Date() },
-          { transaction },
-        );
-        await this.audit(checkerId, request.id, 'UPDATE', decision === 'APPROVED' ? 'Approved' : 'Rejected', transaction);
+        await this.repository.reviewRequest({ request, decision, checkerId, comment: reviewerComment, transaction });
+        await this.repository.recordAudit({
+          actorId: checkerId,
+          requestId: request.id,
+          action: 'UPDATE',
+          description: decision === 'APPROVED' ? 'Approved' : 'Rejected',
+          transaction,
+        });
         return { id: request.id };
       });
     } catch (error) {
@@ -201,14 +175,5 @@ export class CompanyChangeService {
       throw error;
     }
   };
-  readonly list = ({ page, rows }: { page: number; rows: number }) =>
-    this.requests.findAndCountAll({
-      attributes: { exclude: ['originalStateHash', 'pendingName'] },
-      limit: rows,
-      offset: (page - 1) * rows,
-      order: [
-        ['createdAt', 'DESC'],
-        ['id', 'DESC'],
-      ],
-    });
+  readonly list = ({ page, rows }: { page: number; rows: number }) => this.repository.list({ page, rows });
 }
