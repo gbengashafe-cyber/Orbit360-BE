@@ -1,7 +1,6 @@
 import config from 'config';
 import { addMonths, differenceInMonths, endOfMonth, getMonth, getYear } from 'date-fns';
 import { Attributes, CreationAttributes } from 'sequelize';
-import { AuditLog } from '../../audit-log/audit-log.model';
 import { db } from '../../db';
 import { env } from '../../config/env';
 import { ApiError } from '../../utils/api-error';
@@ -12,8 +11,7 @@ import { companyAssignmentService } from '../company/company-assignment.provider
 import { departmentAssignmentService } from '../department/department-assignment.provider';
 import { jobRoleAssignmentService } from '../job-role/job-role-assignment.provider';
 import { LeaveBalanceService } from '../leave/leave-balance.service';
-import { LoanType } from '../loans/loan-types/loan-types.model';
-import { Loan } from '../loans/loan.model';
+import type { Loan } from '../loans/loan.model';
 import { LoanRepository } from '../loans/loan.repository';
 import { NotificationService } from '../notifications/notification.service';
 import { calculatePayroll } from '../payroll/payroll.utils';
@@ -22,11 +20,7 @@ import { createUserSchema } from '../users/user.validator';
 import { assertNoSubmittedMovement } from '../staff-movement/staff-movement.scope';
 import { assertPayrollSafeTransfer, lockPayrollCompanies, nextUnpaidPeriod } from '../payroll/payroll-transfer.guard';
 import { recordAssignmentChange } from './employee-assignment';
-import { EmployeeChangeRequest } from './employee-change-request.model';
-import { EmployeeDraft } from './employee-draft.model';
-import { Employee } from './employee.model';
 import { EmployeeRepository, ReadAllPropsWithNoCompany } from './employee.repository';
-import { EmployeeSuspensionRequest } from './employee-suspension.model';
 import { EmployeeSuspensionService } from './employee-suspension.service';
 import { scheduleEmployeeSbuReassignmentNotification } from './employee-sbu.notifications';
 
@@ -57,17 +51,17 @@ export class EmployeeService {
       await LeaveBalanceService.initializeLeaveBalances(employee.id, new Date().getFullYear(), t);
 
       // Create change/creation request record
-      const request = await EmployeeChangeRequest.create(
+      const request = await EmployeeRepository.createModificationRequest(
         {
           employeeId: employee.id,
           requestedBy: makerId,
           actionType: 'CREATE',
         },
-        { transaction: t },
+        t,
       );
 
       // Create draft record
-      await EmployeeDraft.create(
+      await EmployeeRepository.createDraft(
         {
           ...employee.get({ plain: true }),
           previousStatus: 'CANCELLED',
@@ -75,7 +69,7 @@ export class EmployeeService {
           requestId: request.id,
           status: 'ACTIVE',
         },
-        { transaction: t },
+        t,
       );
 
       NotificationService.notifyAfterCommit(t, 'EMPLOYEE_MANAGEMENT_AUTHORIZATION', {
@@ -103,10 +97,7 @@ export class EmployeeService {
       // D19: an amendment snapshots the whole record, so it must not race a submitted Staff Movement request.
       await assertNoSubmittedMovement(employeeId, t);
       await EmployeeSuspensionService.assertNoScheduledSuspension(employeeId, t);
-      const pendingMaintenance = await EmployeeChangeRequest.findOne({
-        where: { employeeId, status: 'PENDING_APPROVAL' },
-        transaction: t,
-      });
+      const pendingMaintenance = await EmployeeRepository.findPendingMaintenance(employeeId, t);
 
       if (pendingMaintenance) {
         throw ApiError.conflict(
@@ -146,7 +137,7 @@ export class EmployeeService {
 
       const previousStatus = employeeExistingData.status;
       if (previousStatus !== 'SUSPENDED') {
-        await employeeExistingData.update({ status: 'PENDING_APPROVAL' }, { silent: true, transaction: t });
+        await EmployeeRepository.markPending(employeeExistingData, t);
       }
 
       const shouldUpdateExitDate = previousStatus?.toUpperCase() !== 'EXITED' && payload?.status?.toUpperCase() === 'EXITED';
@@ -155,16 +146,16 @@ export class EmployeeService {
         payload = { ...payload, exitDate: new Date() };
       }
 
-      const request = await EmployeeChangeRequest.create(
+      const request = await EmployeeRepository.createModificationRequest(
         {
           employeeId,
           requestedBy: makerId,
           actionType: 'UPDATE',
         },
-        { transaction: t },
+        t,
       );
 
-      await EmployeeDraft.create(
+      await EmployeeRepository.createDraft(
         {
           ...employeeExistingData.get({ plain: true }),
           status: previousStatus,
@@ -173,7 +164,7 @@ export class EmployeeService {
           requestId: request.id,
           previousStatus,
         },
-        { transaction: t },
+        t,
       );
 
       NotificationService.notifyAfterCommit(t, 'EMPLOYEE_MANAGEMENT_AUTHORIZATION', {
@@ -190,7 +181,7 @@ export class EmployeeService {
       throw ApiError.notFound('Request ID not provided');
     }
 
-    const request = await EmployeeChangeRequest.findByPk(requestId);
+    const request = await EmployeeRepository.findChangeRequest(requestId);
 
     if (!request || request.status !== 'PENDING_APPROVAL') {
       throw ApiError.notFound('Modification request not found or already processed.');
@@ -200,8 +191,7 @@ export class EmployeeService {
       throw ApiError.badRequest('Maker-Checker violation: You cannot approve/reject your own request.');
     }
 
-    const suspensionRequest =
-      request.actionType === 'UPDATE' && (await EmployeeSuspensionRequest.findOne({ where: { requestId } }));
+    const suspensionRequest = request.actionType === 'UPDATE' && (await EmployeeRepository.findSuspensionRequest(requestId));
     if (suspensionRequest) {
       return EmployeeSuspensionService.decide(requestId, checkerId, true, reason);
     }
@@ -212,12 +202,12 @@ export class EmployeeService {
 
     await db.transaction(async (t) => {
       // D19: covers amendments raised before a movement was submitted (pre-existing data or a race).
-      const draft = await EmployeeDraft.findOne({ where: { requestId }, transaction: t });
+      const draft = await EmployeeRepository.findDraft(requestId, t);
       // All approved employee changes serialize with payroll, including historical payroll for their current SBU.
       let lockedCompanies: number[] = [];
       let originalCompanyId: number | null = null;
       if (request.employeeId) {
-        const current = await Employee.findByPk(request.employeeId, { attributes: ['companyId'], transaction: t });
+        const current = await EmployeeRepository.findCompanyForApproval(request.employeeId, t);
         const target = draft?.companyId;
         const lockApprovalCompanies = async () => {
           if (current) {
@@ -237,7 +227,7 @@ export class EmployeeService {
         throw ApiError.internalServerError('Unable to process the request. Kindly contact the system administrator');
       }
 
-      const employeeBefore = await Employee.findByPk(request.employeeId, { transaction: t, lock: t.LOCK.UPDATE });
+      const employeeBefore = await EmployeeRepository.lockForApproval(request.employeeId, t);
       if (!employeeBefore) {
         throw ApiError.notFound('Employee not found');
       }
@@ -257,14 +247,13 @@ export class EmployeeService {
         await jobRoleAssignmentService.assertAssignable({ roleId: draft.jobRoleId, transaction: t });
       }
 
-      const [updated] = await EmployeeChangeRequest.update(
-        {
-          status: 'APPROVED',
-          reviewedBy: checkerId,
-          reviewerComment: reason || 'Approved by checker',
-        },
-        { where: { id: requestId, status: 'PENDING_APPROVAL' }, transaction: t },
-      );
+      const [updated] = await EmployeeRepository.decideChangeRequest({
+        requestId,
+        status: 'APPROVED',
+        checkerId,
+        comment: reason || 'Approved by checker',
+        transaction: t,
+      });
       if (updated !== 1) {
         throw ApiError.conflict('Employee request already processed.');
       }
@@ -296,10 +285,7 @@ export class EmployeeService {
 
       // D26: an authorized SBU change moves payroll eligibility automatically, but only at a payroll-safe period;
       // organizational changes are recorded in the shared assignment history.
-      const before =
-        request.actionType === 'UPDATE'
-          ? await Employee.findByPk(request.employeeId, { transaction: t, lock: t.LOCK.UPDATE })
-          : null;
+      const before = request.actionType === 'UPDATE' ? await EmployeeRepository.lockForApproval(request.employeeId, t) : null;
       let sbuPayrollPeriod: string | null = null;
       if (before && fieldsToUpdate.companyId != null && Number(fieldsToUpdate.companyId) !== before.companyId) {
         await EmployeeSuspensionService.assertNoOpenSuspension(before.id, t);
@@ -322,7 +308,7 @@ export class EmployeeService {
       if (isReinstating && request.employeeId) {
         await EmployeeSuspensionService.closeForReinstatement(request.employeeId, t);
       }
-      await Employee.update(fieldsToUpdate, { where: { id: request.employeeId }, silent: true, transaction: t });
+      await EmployeeRepository.applyDraft(request.employeeId, fieldsToUpdate, t);
       if (before) {
         await recordAssignmentChange(
           {
@@ -359,7 +345,7 @@ export class EmployeeService {
           payrollPeriod: sbuPayrollPeriod,
         });
       }
-      const employee = await Employee.findByPk(request.employeeId, { transaction: t });
+      const employee = await EmployeeRepository.findForApproval(request.employeeId, t);
 
       const employeeUserRecord = await userRepository.readByEmployeeId(request.employeeId, t);
       if (request.actionType === 'UPDATE' && employeeUserRecord) {
@@ -368,18 +354,18 @@ export class EmployeeService {
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { id, status, requestId, previousStatus, ...userFieldsToUpdate } = draft.get({ plain: true });
 
-        await employeeUserRecord.update(
+        await userRepository.updateEmployeeAccount(
+          employeeUserRecord,
           {
-            ...employeeUserRecord,
             firstName: userFieldsToUpdate.firstName,
             email: userFieldsToUpdate.email,
             lastName: userFieldsToUpdate.lastName,
             ...(deactivatingForExit ? { status: 'INACTIVE', accessVersion: employeeUserRecord.accessVersion + 1 } : {}),
           },
-          { transaction: t },
+          t,
         );
         if (deactivatingForExit) {
-          await AuditLog.create(
+          await EmployeeRepository.recordAudit(
             {
               userId: checkerId,
               action: 'UPDATE',
@@ -387,7 +373,7 @@ export class EmployeeService {
               entityId: String(employeeUserRecord.id),
               description: 'Account deactivated after employee exit status approval',
             },
-            { transaction: t },
+            t,
           );
         }
       }
@@ -440,7 +426,7 @@ export class EmployeeService {
       throw ApiError.notFound('Request ID not provided');
     }
 
-    const request = await EmployeeChangeRequest.findByPk(requestId);
+    const request = await EmployeeRepository.findChangeRequest(requestId);
 
     if (!request || request.status !== 'PENDING_APPROVAL') {
       throw ApiError.notFound('Modification request not found or already processed.');
@@ -450,22 +436,20 @@ export class EmployeeService {
       throw ApiError.badRequest('Maker-Checker violation: You cannot approve/reject your own request.');
     }
 
-    const suspensionRequest =
-      request.actionType === 'UPDATE' && (await EmployeeSuspensionRequest.findOne({ where: { requestId } }));
+    const suspensionRequest = request.actionType === 'UPDATE' && (await EmployeeRepository.findSuspensionRequest(requestId));
     if (suspensionRequest) {
       return EmployeeSuspensionService.decide(requestId, checkerId, false, reason);
     }
 
     const rejectionNote = ApprovalUtil.requireRejectionNote(reason);
     return await db.transaction(async (t) => {
-      const [updated] = await EmployeeChangeRequest.update(
-        {
-          status: 'REJECTED',
-          reviewedBy: checkerId,
-          reviewerComment: rejectionNote,
-        },
-        { where: { id: requestId, status: 'PENDING_APPROVAL' }, transaction: t },
-      );
+      const [updated] = await EmployeeRepository.decideChangeRequest({
+        requestId,
+        status: 'REJECTED',
+        checkerId,
+        comment: rejectionNote,
+        transaction: t,
+      });
       if (updated !== 1) {
         throw ApiError.conflict('Employee request already processed.');
       }
@@ -474,17 +458,14 @@ export class EmployeeService {
         userId: request.requestedBy,
       });
 
-      const draft = await EmployeeDraft.findOne({ where: { requestId }, transaction: t });
+      const draft = await EmployeeRepository.findDraft(requestId, t);
 
       if (!draft?.previousStatus) {
         throw ApiError.internalServerError('Could not complete this request. Kindly contact the system administrator');
       }
 
       if (draft.previousStatus !== 'SUSPENDED') {
-        await Employee.update(
-          { status: draft.previousStatus },
-          { where: { id: request.employeeId, status: 'PENDING_APPROVAL' }, fields: ['status'], silent: true, transaction: t },
-        );
+        await EmployeeRepository.restorePendingStatus(request.employeeId, draft.previousStatus, t);
       }
     });
   };
@@ -506,7 +487,7 @@ export class EmployeeService {
 
     this.checkEmployeeEligibility({ employee });
 
-    const loanTypeConfiguration = await LoanType.findByPk(loan.loanTypeId);
+    const loanTypeConfiguration = await LoanRepository.findType(loan.loanTypeId);
 
     if (!loanTypeConfiguration) {
       throw ApiError.badRequest('Missing configuration for the loan type selected. Kindly contact the system administrator');
@@ -526,7 +507,7 @@ export class EmployeeService {
         { ...loan, employeeId, interestRate: loanTypeConfiguration.interestRate },
         { transaction },
       );
-      await AuditLog.create(
+      await EmployeeRepository.recordAudit(
         {
           action: 'CREATE',
           entity: 'loan',
@@ -534,7 +515,7 @@ export class EmployeeService {
           userId,
           description: `LOAN REQUEST: ${JSON.stringify(loanRecord.get({ plain: true }))} `,
         },
-        { transaction },
+        transaction,
       );
 
       NotificationService.notifyAfterCommit(transaction, 'LOAN_APPLIED', {
@@ -578,7 +559,7 @@ export class EmployeeService {
 
     this.checkEmployeeEligibility({ employee });
 
-    const loanTypeConfiguration = await LoanType.findByPk(loan.loanTypeId);
+    const loanTypeConfiguration = await LoanRepository.findType(loan.loanTypeId);
 
     if (!loanTypeConfiguration) {
       throw ApiError.badRequest('Missing configuration for the loan type selected. Kindly contact the system administrator');
@@ -595,7 +576,7 @@ export class EmployeeService {
 
     return await db.transaction(async (transaction) => {
       const loanRecord = await LoanRepository.update(loanId, loan, { transaction });
-      await AuditLog.create(
+      await EmployeeRepository.recordAudit(
         {
           action: 'UPDATE',
           entity: 'LOAN',
@@ -603,7 +584,7 @@ export class EmployeeService {
           userId,
           description: `LOAN REQUEST UPDATE: ${JSON.stringify(loan)}`,
         },
-        { transaction },
+        transaction,
       );
 
       return loanRecord;
@@ -678,10 +659,7 @@ export class EmployeeService {
       throw ApiError.forbidden('You are not permitted to perform this activity');
     }
 
-    const [updated] = await Loan.update(
-      { status: 'CANCELLED' },
-      { where: { id: loanId, employeeId, status: ['PENDING_APPROVAL', 'PENDING_REVIEW'] } },
-    );
+    const [updated] = await LoanRepository.cancelPending({ employeeId, loanId });
     if (updated !== 1) {
       throw ApiError.conflict('This loan cannot be cancelled.');
     }

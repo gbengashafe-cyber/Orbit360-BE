@@ -1,9 +1,12 @@
 import { CreationAttributes, InferAttributes, InferCreationAttributes, literal, Op, Transaction } from 'sequelize';
 import { db } from '../../db';
+import { AuditLog } from '../../audit-log/audit-log.model';
 import { Company } from '../company/company.model';
 import { Department } from '../department/department.model';
 import { JobRole } from '../job-role/job-role.model';
 import { changeRequestStatus, EmployeeChangeRequest } from './employee-change-request.model';
+import { EmployeeDraft } from './employee-draft.model';
+import { EmployeeSuspensionRequest } from './employee-suspension.model';
 import { employeeStatus } from './employee-schema';
 import { Employee } from './employee.model';
 
@@ -21,6 +24,61 @@ export const DEFAULT_EMPLOYEE_INCLUDE_FIELDS = ['id', 'firstName', 'lastName', '
 export type ReadAllPropsWithNoCompany = Omit<ReadAllProps, 'companyId'>;
 
 export class EmployeeRepository {
+  static readonly findPendingMaintenance = (employeeId: number, transaction: Transaction) =>
+    EmployeeChangeRequest.findOne({ where: { employeeId, status: 'PENDING_APPROVAL' }, transaction });
+
+  static readonly findChangeRequest = (requestId: number) => EmployeeChangeRequest.findByPk(requestId);
+
+  static readonly findSuspensionRequest = (requestId: number) => EmployeeSuspensionRequest.findOne({ where: { requestId } });
+
+  static readonly createDraft = (draft: CreationAttributes<EmployeeDraft>, transaction: Transaction) =>
+    EmployeeDraft.create(draft, { transaction });
+
+  static readonly findDraft = (requestId: number, transaction: Transaction) =>
+    EmployeeDraft.findOne({ where: { requestId }, transaction });
+
+  static readonly markPending = (employee: Employee, transaction: Transaction) =>
+    employee.update({ status: 'PENDING_APPROVAL' }, { silent: true, transaction });
+
+  static readonly findCompanyForApproval = (employeeId: number, transaction: Transaction) =>
+    Employee.findByPk(employeeId, { attributes: ['companyId'], transaction });
+
+  static readonly lockForApproval = (employeeId: number, transaction: Transaction) =>
+    Employee.findByPk(employeeId, { transaction, lock: transaction.LOCK.UPDATE });
+
+  static readonly findForApproval = (employeeId: number, transaction: Transaction) =>
+    Employee.findByPk(employeeId, { transaction });
+
+  static readonly decideChangeRequest = ({
+    requestId,
+    status,
+    checkerId,
+    comment,
+    transaction,
+  }: {
+    requestId: number;
+    status: 'APPROVED' | 'REJECTED';
+    checkerId: number;
+    comment: string;
+    transaction: Transaction;
+  }) =>
+    EmployeeChangeRequest.update(
+      { status, reviewedBy: checkerId, reviewerComment: comment },
+      { where: { id: requestId, status: 'PENDING_APPROVAL' }, transaction },
+    );
+
+  static readonly applyDraft = (employeeId: number, fields: Partial<InferAttributes<Employee>>, transaction: Transaction) =>
+    Employee.update(fields, { where: { id: employeeId }, silent: true, transaction });
+
+  static readonly restorePendingStatus = (employeeId: number, status: Employee['status'], transaction: Transaction) =>
+    Employee.update(
+      { status },
+      { where: { id: employeeId, status: 'PENDING_APPROVAL' }, fields: ['status'], silent: true, transaction },
+    );
+
+  static readonly recordAudit = (entry: CreationAttributes<AuditLog>, transaction: Transaction) =>
+    AuditLog.create(entry, { transaction });
+
   static readonly findAuditDirectory = ({ page, rows, filters }: ReadAllPropsWithNoCompany) => {
     const where: any = { status: { [Op.notIn]: ['EXITED', 'PENDING_APPROVAL', 'CANCELLED'] } };
     if (filters.search) {

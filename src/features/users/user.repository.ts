@@ -83,6 +83,9 @@ export class UserRepository implements IUserRepository {
     });
   };
 
+  readonly updateEmployeeAccount = (user: User, values: Partial<InferAttributes<User>>, transaction: Transaction) =>
+    user.update({ ...user, ...values }, { transaction });
+
   readonly update = async (
     id: string | number,
     user: Partial<InferAttributes<User>>,

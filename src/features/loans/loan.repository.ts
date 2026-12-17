@@ -11,6 +11,11 @@ interface ActiveLoanAggregate {
 }
 
 export class LoanRepository {
+  static readonly findType = (id: number | undefined) => LoanType.findByPk(id);
+
+  static readonly cancelPending = ({ employeeId, loanId }: { employeeId: number; loanId: number }) =>
+    Loan.update({ status: 'CANCELLED' }, { where: { id: loanId, employeeId, status: ['PENDING_APPROVAL', 'PENDING_REVIEW'] } });
+
   static readonly getDashboard = async () => {
     const result = (await Loan.findOne({
       attributes: [
