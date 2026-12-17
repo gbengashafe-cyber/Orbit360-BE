@@ -1,8 +1,8 @@
 import { NextFunction, Request, Response } from 'express';
-import { JobPosting } from './job-posting.model';
-import { ApiResponse } from '../../utils/api-response';
-import { logger } from '../../utils/logger';
 import { ApiError } from '../../utils/api-error';
+import { apiResponse } from '../../utils/api-response';
+import { logger } from '../../utils/logger';
+import { JobPosting } from './job-posting.model';
 
 export class JobPostingController {
   static async getAll(req: Request, res: Response) {
@@ -23,7 +23,7 @@ export class JobPostingController {
     });
 
     res.json(
-      ApiResponse({
+      apiResponse({
         data: postings,
         message: '',
         pagination: {
@@ -52,7 +52,7 @@ export class JobPostingController {
         throw ApiError.notFound('Job posting not found');
       }
 
-      res.json(ApiResponse({ data: posting, message: '' }));
+      res.json(apiResponse({ data: posting, message: '' }));
     } catch (error) {
       logger.error(`Error fetching job posting: ${error}`);
       next(error);
@@ -88,7 +88,7 @@ export class JobPostingController {
       });
 
       res.status(201).json(
-        ApiResponse({
+        apiResponse({
           data: posting,
           message: 'Job posting created successfully',
         }),
@@ -122,7 +122,7 @@ export class JobPostingController {
       });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: posting,
           message: 'Job posting updated successfully',
         }),
@@ -150,7 +150,7 @@ export class JobPostingController {
       });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: posting,
           message: 'Job posting approved',
         }),
@@ -173,7 +173,7 @@ export class JobPostingController {
       await posting.update({ status: 'REJECTED' });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: posting,
           message: 'Job posting rejected',
         }),
@@ -199,7 +199,7 @@ export class JobPostingController {
       });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: posting,
           message: 'Job role closed',
         }),
@@ -221,7 +221,7 @@ export class JobPostingController {
 
       await posting.destroy();
 
-      res.json(ApiResponse({ data: {}, message: 'Job posting deleted successfully' }));
+      res.json(apiResponse({ data: {}, message: 'Job posting deleted successfully' }));
     } catch (error) {
       logger.error(`Error deleting job posting: ${error}`);
       next(error);

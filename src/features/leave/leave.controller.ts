@@ -2,18 +2,18 @@ import { NextFunction, Request, Response } from 'express';
 import { Op } from 'sequelize';
 import { db } from '../../db';
 import { ApiError } from '../../utils/api-error';
+import { apiResponse } from '../../utils/api-response';
 import { ApprovalUtil } from '../../utils/approval.util';
-import { ApiResponse } from '../../utils/api-response';
 import { Employee } from '../employee/employee.model';
+import { NotificationService } from '../notifications/notification.service';
+import { leaveAccessService } from './leave-access.provider';
 import { LeaveBalance } from './leave-balance.model';
+import { LeaveBalanceService } from './leave-balance.service';
+import { leaveDecisionService } from './leave-decision.provider';
+import { leaveDocumentService } from './leave-document.provider';
 import { LeaveType } from './leave-type.model';
 import { Leave } from './leave.model';
-import { NotificationService } from '../notifications/notification.service';
 import { calculateLeaveDays, validateLeaveDates } from './leave.utils';
-import { LeaveBalanceService } from './leave-balance.service';
-import { leaveAccessService } from './leave-access.provider';
-import { leaveDocumentService } from './leave-document.provider';
-import { leaveDecisionService } from './leave-decision.provider';
 
 export class LeaveController {
   static async create(req: Request, res: Response) {
@@ -117,7 +117,7 @@ export class LeaveController {
 
     // Get leave balance for this employee and leave type
     res.status(201).json(
-      ApiResponse({
+      apiResponse({
         data: createdLeave,
         message: 'Leave request created successfully',
         leaveInfo: {
@@ -151,7 +151,7 @@ export class LeaveController {
     });
 
     res.json(
-      ApiResponse({
+      apiResponse({
         message: 'Leave days calculated successfully',
         data: {
           calculatedDays: workingDays,
@@ -206,7 +206,7 @@ export class LeaveController {
     });
 
     res.json(
-      ApiResponse({
+      apiResponse({
         data: leaves,
         pagination: {
           total: count,
@@ -253,7 +253,7 @@ export class LeaveController {
     });
 
     res.json(
-      ApiResponse({
+      apiResponse({
         data: leaves,
         pagination: {
           total: count,
@@ -303,7 +303,7 @@ export class LeaveController {
     if (!leave) {
       throw ApiError.notFound('Leave request not found');
     }
-    res.json(ApiResponse({ data: leave }));
+    res.json(apiResponse({ data: leave }));
   }
 
   static async getLeaveBalance(req: Request, res: Response) {
@@ -318,7 +318,7 @@ export class LeaveController {
       order: [['leaveType', 'ASC']],
     });
 
-    res.json(ApiResponse({ data: balances }));
+    res.json(apiResponse({ data: balances }));
   }
 
   static async downloadDocument(req: Request, res: Response, next: NextFunction) {
@@ -347,7 +347,7 @@ export class LeaveController {
       order: [['name', 'ASC']],
     });
 
-    res.json(ApiResponse({ data: leaveTypes }));
+    res.json(apiResponse({ data: leaveTypes }));
   }
 
   static async approve(req: Request, res: Response) {
@@ -369,7 +369,7 @@ export class LeaveController {
       actorUserId: req.user?.id,
     });
 
-    res.json(ApiResponse({ data: updatedLeave, message: `Leave request ${action}` }));
+    res.json(apiResponse({ data: updatedLeave, message: `Leave request ${action}` }));
   }
 
   static async cancel(req: Request, res: Response) {
@@ -413,6 +413,6 @@ export class LeaveController {
       ...leaveDocumentService.parse(leave.handover_documents),
     ]);
 
-    res.json(ApiResponse({ data: {}, message: 'Leave request cancelled successfully' }));
+    res.json(apiResponse({ data: {}, message: 'Leave request cancelled successfully' }));
   }
 }

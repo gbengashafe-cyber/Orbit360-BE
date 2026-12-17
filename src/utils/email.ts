@@ -6,7 +6,3 @@ import { EmailOptions, emailService } from './email.service';
 export async function sendEmail(options: EmailOptions) {
   return emailService.sendEmail(options);
 }
-
-export default {
-  sendEmail,
-};

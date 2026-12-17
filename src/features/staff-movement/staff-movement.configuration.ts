@@ -1,7 +1,7 @@
-import { Router, Request, Response, NextFunction } from 'express';
+import { NextFunction, Request, Response, Router } from 'express';
 import { z } from 'zod';
 import { ApiError } from '../../utils/api-error';
-import { ApiResponse } from '../../utils/api-response';
+import { apiResponse } from '../../utils/api-response';
 import { validateAuthToken } from '../authentication/auth.middleware';
 import { StaffMovementService } from './staff-movement.service';
 
@@ -105,7 +105,7 @@ const run =
         throw ApiError.unauthenticated('Authentication required');
       }
       const data = await StaffMovementService.configure(req.user.id, (service) => action(req, service));
-      res.json(ApiResponse({ data: data as object }));
+      res.json(apiResponse({ data: data as object }));
     } catch (error) {
       next(error);
     }

@@ -1,18 +1,18 @@
 import { NextFunction, Request, Response } from 'express';
 import { InferAttributes } from 'sequelize';
 import { AuditLog } from '../../audit-log/audit-log.model';
-import { db } from '../../db';
 import { env } from '../../config/env';
+import { db } from '../../db';
 import { ApiError } from '../../utils/api-error';
-import { ApiResponse } from '../../utils/api-response';
+import { apiResponse } from '../../utils/api-response';
 import { logger } from '../../utils/logger';
 import { EmployeeRepository } from '../employee/employee.repository';
+import { exitAccountDeactivationService } from '../exit/exit-account-deactivation.provider';
 import { User } from '../users/user.model';
 import { userRepository } from '../users/user.repository.provider';
 import { AuthUtil, REFRESH_TOKEN_COOKIE_NAME, TOKEN_FINGERPRINT_COOKIE_NAME } from './auth.utils';
 import { loginAttemptService } from './login-attempt.provider';
 import { RefreshTokenRepository } from './refresh-token.repository';
-import { exitAccountDeactivationService } from '../exit/exit-account-deactivation.provider';
 import { REFRESH_TOKEN_EXPIRY, RefreshTokenPayload, TokenUtil } from './token.util';
 
 export class AuthController {
@@ -95,7 +95,7 @@ export class AuthController {
     const decoded = TokenUtil.decodeToken(accessToken);
 
     return res.json(
-      ApiResponse({
+      apiResponse({
         message: 'Login successful',
         data: { accessToken, expiresAt: decoded?.exp ?? 0 * 1000 },
       }),
@@ -145,7 +145,7 @@ export class AuthController {
         isSupervisor: !!isSupervisorSearchResult?.rows?.[0],
         permissions: req.user?.permissions || [],
       };
-      res.json(ApiResponse({ data: userData, message: 'Fetched current user successfully' }));
+      res.json(apiResponse({ data: userData, message: 'Fetched current user successfully' }));
     } catch (error) {
       logger.error(`Error fetching user: ${error}`);
       next(error);
@@ -173,7 +173,7 @@ export class AuthController {
         secure: true,
         sameSite: 'strict',
       });
-      res.status(204).json(ApiResponse({ message: 'Logged out successfully', data: {} }));
+      res.status(204).json(apiResponse({ message: 'Logged out successfully', data: {} }));
     } catch (error) {
       logger.error(`Error during logout: ${error}`);
       next(error);

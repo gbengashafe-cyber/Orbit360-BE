@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { ApiResponse } from '../../utils/api-response';
+import { apiResponse } from '../../utils/api-response';
 import type { AuditLeaveService } from './audit-leave.service';
 
 export class AuditLeaveController {
@@ -9,7 +9,7 @@ export class AuditLeaveController {
     const { page, rows } = req.pagination;
     const result = await this.service.list({ page, rows });
     return res.json(
-      ApiResponse({
+      apiResponse({
         data: result.rows,
         message: 'Restricted leave requests fetched successfully',
         pagination: { total: result.count, page, rows, pages: Math.ceil(result.count / rows) },

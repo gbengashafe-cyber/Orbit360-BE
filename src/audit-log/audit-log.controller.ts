@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { ApiResponse } from '../utils/api-response';
+import { apiResponse } from '../utils/api-response';
 import { AuditLogRepository } from './audit-log.repository';
 
 export class AuditLogController {
@@ -9,7 +9,7 @@ export class AuditLogController {
     const { page, rows } = req.pagination;
     const result = await this.auditLogRepository.getMetadata({ page, rows });
     return res.json(
-      ApiResponse({
+      apiResponse({
         data: result.rows,
         message: 'Audit events fetched successfully',
         pagination: { total: result.count, page, rows, pages: Math.ceil(result.count / rows) },

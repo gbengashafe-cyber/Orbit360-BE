@@ -1,13 +1,13 @@
 import { Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error';
+import { apiResponse } from '../../utils/api-response';
 import { ApprovalUtil } from '../../utils/approval.util';
-import { ApiResponse } from '../../utils/api-response';
 import { requireUser } from '../authentication/authenticated-user';
 import { PayrollRepository } from '../payroll/payroll.repository';
 import { TrainingRequestService } from '../training/training-request.service';
+import { EmployeeSuspensionService } from './employee-suspension.service';
 import { EmployeeRepository } from './employee.repository';
 import { EmployeeService } from './employee.service';
-import { EmployeeSuspensionService } from './employee-suspension.service';
 
 export class EmployeeController {
   static readonly getSuspensions = async (req: Request, res: Response) => {
@@ -16,14 +16,14 @@ export class EmployeeController {
       throw ApiError.badRequest('Invalid employee ID');
     }
     const suspensions = await EmployeeSuspensionService.list(employeeId, requireUser(req).id);
-    return res.json(ApiResponse({ data: suspensions, message: 'Employee suspensions fetched successfully' }));
+    return res.json(apiResponse({ data: suspensions, message: 'Employee suspensions fetched successfully' }));
   };
   static readonly getAuditDirectory = async (req: Request, res: Response) => {
     const { page, rows } = req.pagination;
     const result = await EmployeeRepository.findAuditDirectory({ page, rows, filters: req.parsedQuery });
 
     return res.json(
-      ApiResponse({
+      apiResponse({
         data: result.rows,
         message: 'Employee directory fetched successfully',
         pagination: { total: result.count, page, rows, pages: Math.ceil(result.count / rows) },
@@ -41,7 +41,7 @@ export class EmployeeController {
     });
 
     res.json(
-      ApiResponse({
+      apiResponse({
         message: 'Employees fetched successfully',
         data: employees,
         pagination: {
@@ -59,7 +59,7 @@ export class EmployeeController {
       throw ApiError.notFound('No employee record found for user');
     }
 
-    res.json(ApiResponse({ data: req.user?.employeeRecord, message: 'Employee fetched successfully' }));
+    res.json(apiResponse({ data: req.user?.employeeRecord, message: 'Employee fetched successfully' }));
   }
 
   static async getEmployeePayrollRecords(req: Request, res: Response) {
@@ -74,7 +74,7 @@ export class EmployeeController {
     });
 
     return res.json(
-      ApiResponse({
+      apiResponse({
         data: payrolls,
         message: 'Payroll record(s) fetched successfully',
         pagination: {
@@ -98,7 +98,7 @@ export class EmployeeController {
 
     const response = await EmployeeService.createLoanRequest({ employeeId: Number(employeeId), loan, userId: Number(userId) });
 
-    res.status(201).json(ApiResponse({ message: 'Loan request initiated successfully', data: { id: response.id } }));
+    res.status(201).json(apiResponse({ message: 'Loan request initiated successfully', data: { id: response.id } }));
   };
 
   static readonly updateLoanRequest = async (req: Request, res: Response) => {
@@ -117,7 +117,7 @@ export class EmployeeController {
       loanId: Number(loanId),
     });
 
-    res.status(201).json(ApiResponse({ message: 'Loan request updated successfully', data: {} }));
+    res.status(201).json(apiResponse({ message: 'Loan request updated successfully', data: {} }));
   };
 
   static readonly cancelLoanRequest = async (req: Request, res: Response) => {
@@ -126,7 +126,7 @@ export class EmployeeController {
 
     await EmployeeService.cancelLoanRequest({ employeeId: Number(employeeId), loanId: Number(loanId) });
 
-    res.status(201).json(ApiResponse({ message: 'Loan request initiated successfully', data: {} }));
+    res.status(201).json(apiResponse({ message: 'Loan request initiated successfully', data: {} }));
   };
 
   static async getTrainingRequests(req: Request, res: Response) {
@@ -136,7 +136,7 @@ export class EmployeeController {
     const requests = await TrainingRequestService.getRequestsByEmployee({ employeeId, page, rows });
 
     res.json(
-      ApiResponse({
+      apiResponse({
         data: requests,
         message: 'Training requests fetched successfully',
       }),
@@ -158,7 +158,7 @@ export class EmployeeController {
     });
 
     res.json(
-      ApiResponse({
+      apiResponse({
         data: loans,
         message: 'Loan record(s) fetched successfully',
         pagination: {
@@ -180,7 +180,7 @@ export class EmployeeController {
       throw ApiError.notFound('Employee not found');
     }
 
-    return res.json(ApiResponse({ data: employee, message: 'Employee fetched successfully' }));
+    return res.json(apiResponse({ data: employee, message: 'Employee fetched successfully' }));
   }
 
   static readonly createCreationRequest = async (req: Request, res: Response) => {
@@ -190,7 +190,7 @@ export class EmployeeController {
     const requestId = await EmployeeService.initiateEmployeeCreation(payload, makerId);
 
     res.status(201).json(
-      ApiResponse({
+      apiResponse({
         message: 'New employee request submitted for authorization.',
         data: { requestId },
       }),
@@ -219,7 +219,7 @@ export class EmployeeController {
     await EmployeeService.approveMaintenance(Number(id), checkerId, comment ?? '');
 
     res.status(200).json(
-      ApiResponse({
+      apiResponse({
         data: {},
         message: 'Employee modification approved and data updated successfully.',
       }),
@@ -234,7 +234,7 @@ export class EmployeeController {
     await EmployeeService.rejectMaintenance(Number(id), checkerId, comment!);
 
     res.status(200).json(
-      ApiResponse({
+      apiResponse({
         data: {},
         message: 'Employee modification rejected.',
       }),
@@ -247,7 +247,7 @@ export class EmployeeController {
     const result = await EmployeeService.getDirectory({ page, rows, filters: req.parsedQuery });
 
     return res.json(
-      ApiResponse({
+      apiResponse({
         message: 'Active employee directory retrieved',
         ...result,
       }),

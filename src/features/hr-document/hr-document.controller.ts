@@ -1,14 +1,14 @@
-import { NotificationService } from '../notifications/notification.service';
 import { NextFunction, Request, Response } from 'express';
 import path from 'node:path';
 import { ApiError } from '../../utils/api-error';
-import { ApiResponse } from '../../utils/api-response';
+import { apiResponse } from '../../utils/api-response';
 import { logger } from '../../utils/logger';
-import { HRDocumentService } from './hr-document.service';
-import { HRFolderService } from './hr-folder.service';
-import { HRDocumentDeletionRequestRepository } from './hr-document-deletion-request.repository';
-import { HRFolder } from './hr-folder.model';
+import { NotificationService } from '../notifications/notification.service';
 import { Onboarding } from '../onboarding/onboarding.model';
+import { HRDocumentDeletionRequestRepository } from './hr-document-deletion-request.repository';
+import { HRDocumentService } from './hr-document.service';
+import { HRFolder } from './hr-folder.model';
+import { HRFolderService } from './hr-folder.service';
 
 const DEFAULT_FOLDERS = [
   'Employee Contracts',
@@ -63,7 +63,7 @@ export class HRDocumentController {
       if (existingFolders && existingFolders.length > 0) {
         logger.info(`[initializeDefaultFolders] Folders already exist (${existingFolders.length})`);
         return res.json(
-          ApiResponse({
+          apiResponse({
             data: existingFolders,
             message: 'Default folders already exist',
           }),
@@ -80,7 +80,7 @@ export class HRDocumentController {
       logger.info(`[initializeDefaultFolders] Created ${createdFolders.length} default folders`);
 
       res.status(201).json(
-        ApiResponse({
+        apiResponse({
           data: createdFolders,
           message: `${createdFolders.length} default folders created successfully`,
         }),
@@ -147,7 +147,7 @@ export class HRDocumentController {
       );
 
       res.status(201).json(
-        ApiResponse({
+        apiResponse({
           data: document,
           message: 'Document created successfully',
         }),
@@ -226,7 +226,7 @@ export class HRDocumentController {
       );
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: allDocuments || [],
           message: 'Documents fetched successfully',
         }),
@@ -249,7 +249,7 @@ export class HRDocumentController {
         throw ApiError.forbidden('You do not have permission to access this document');
       }
 
-      res.json(ApiResponse({ data: document, message: 'Document fetched successfully' }));
+      res.json(apiResponse({ data: document, message: 'Document fetched successfully' }));
     } catch (error) {
       logger.error(`Error fetching document: ${error}`);
       next(error);
@@ -264,7 +264,7 @@ export class HRDocumentController {
       const document = await HRDocumentService.updateDocument(id, updates);
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: document,
           message: 'Document updated successfully',
         }),
@@ -289,7 +289,7 @@ export class HRDocumentController {
       const deletionRequest = await HRDocumentService.requestDocumentDeletion(id, userId, requesterComment);
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: deletionRequest,
           message: 'Document deletion request submitted for HR manager approval',
         }),
@@ -313,7 +313,7 @@ export class HRDocumentController {
       const folder = await HRFolderService.createFolder(name, parent_folder_id);
 
       res.status(201).json(
-        ApiResponse({
+        apiResponse({
           data: folder,
           message: 'Folder created successfully',
         }),
@@ -372,7 +372,7 @@ export class HRDocumentController {
       logger.info(`[getFolders] Returning ${folders?.length || 0} folders`);
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: folders,
           message: 'Folders fetched successfully',
         }),
@@ -388,7 +388,7 @@ export class HRDocumentController {
       const { id } = req.params;
       const folder = await HRFolderService.getFolderById(id);
 
-      res.json(ApiResponse({ data: folder, message: 'Folder fetched successfully' }));
+      res.json(apiResponse({ data: folder, message: 'Folder fetched successfully' }));
     } catch (error) {
       logger.error(`Error fetching folder: ${error}`);
       next(error);
@@ -403,7 +403,7 @@ export class HRDocumentController {
       const folder = await HRFolderService.updateFolder(id, updates);
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: folder,
           message: 'Folder updated successfully',
         }),
@@ -428,7 +428,7 @@ export class HRDocumentController {
       const deletionRequest = await HRFolderService.requestFolderDeletion(id, userId, requesterComment);
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: deletionRequest,
           message: 'Folder deletion request submitted for HR manager approval',
         }),
@@ -447,7 +447,7 @@ export class HRDocumentController {
       const { deletions, count } = await HRDocumentDeletionRequestRepository.getPendingDeletions(Number(page), Number(rows));
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: deletions,
           pagination: {
             total: count,
@@ -494,7 +494,7 @@ export class HRDocumentController {
       );
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: approved,
           message: `${approved.deletionType.toLowerCase()} deletion approved and deleted successfully`,
         }),
@@ -531,7 +531,7 @@ export class HRDocumentController {
       logger.info(`[rejectDeletion] ${rejected.deletionType} deletion rejected by user ${userId}. Reason: ${reviewerComment}`);
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: rejected,
           message: `${rejected.deletionType.toLowerCase()} deletion request rejected`,
         }),

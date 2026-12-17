@@ -4,7 +4,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { z } from 'zod';
 import { ApiError } from '../../../utils/api-error';
-import { ApiResponse } from '../../../utils/api-response';
+import { apiResponse } from '../../../utils/api-response';
 import { logger } from '../../../utils/logger';
 import { PayrollReportRepository } from './payroll-report.repository';
 
@@ -38,7 +38,7 @@ export class PayrollReportController {
     };
 
     const report = await PayrollReportRepository.create(fullData);
-    res.status(201).json(ApiResponse({ data: report.id, message: 'Payroll report uploaded successfully' }));
+    res.status(201).json(apiResponse({ data: report.id, message: 'Payroll report uploaded successfully' }));
   }
 
   static async getAll(req: Request, res: Response) {
@@ -46,7 +46,7 @@ export class PayrollReportController {
     const { count, rows: payrollReports } = await PayrollReportRepository.findAll({ rows, page });
 
     res.json(
-      ApiResponse({
+      apiResponse({
         data: payrollReports,
         message: 'Payroll report(s) fetched successfully',
         pagination: {
@@ -75,6 +75,6 @@ export class PayrollReportController {
 
     await PayrollReportRepository.delete(id);
 
-    res.json(ApiResponse({ data: {}, message: 'Payroll report deleted successfully' }));
+    res.json(apiResponse({ data: {}, message: 'Payroll report deleted successfully' }));
   }
 }

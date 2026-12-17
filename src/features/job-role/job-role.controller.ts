@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error';
-import { ApiResponse } from '../../utils/api-response';
+import { apiResponse } from '../../utils/api-response';
 import { JobRole } from './job-role.model';
 import { JobRoleRepository } from './job-role.repository';
 
@@ -32,7 +32,7 @@ export class JobRoleController {
     });
 
     res.json(
-      ApiResponse({
+      apiResponse({
         data: jobRoles,
         pagination: {
           total: count,
@@ -52,6 +52,6 @@ export class JobRoleController {
       throw ApiError.notFound('Job role not found');
     }
 
-    res.json(ApiResponse({ data: jobRole }));
+    res.json(apiResponse({ data: jobRole }));
   }
 }

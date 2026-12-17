@@ -11,7 +11,7 @@ interface ApiResponseDataType {
   [key: string]: any;
 }
 
-const ApiResponse = ({ message, data, ...meta }: ApiResponseDataType) => {
+const apiResponse = ({ message, data, ...meta }: ApiResponseDataType) => {
   if (typeof data === 'object' && !Array.isArray(data)) {
     // Ensures password prop is not sent to frontend
     if (data?.password) {
@@ -26,4 +26,4 @@ const ApiResponse = ({ message, data, ...meta }: ApiResponseDataType) => {
   return { success: true, message, data, ...meta };
 };
 
-export { ApiResponse };
+export { apiResponse };

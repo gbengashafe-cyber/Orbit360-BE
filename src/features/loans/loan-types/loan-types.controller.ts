@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { CreationAttributes } from 'sequelize';
 import { ApiError } from '../../../utils/api-error';
-import { ApiResponse } from '../../../utils/api-response';
+import { apiResponse } from '../../../utils/api-response';
 import { LoanService } from '../loan-service';
 import { LoanRepository } from '../loan.repository';
 import { LoanTypeService } from './loan-type-service';
@@ -12,7 +12,7 @@ export class LoanTypeController {
     const result = await LoanTypeService.getLoanTypes();
 
     res.json(
-      ApiResponse({
+      apiResponse({
         data: result,
         message: 'Fetched loan types successfully',
       }),
@@ -27,7 +27,7 @@ export class LoanTypeController {
       throw ApiError.notFound('Loan record not found');
     }
 
-    res.json(ApiResponse({ data: loan, message: 'Loan record fetched successfully' }));
+    res.json(apiResponse({ data: loan, message: 'Loan record fetched successfully' }));
   };
 
   static readonly create = async (req: Request, res: Response) => {
@@ -35,7 +35,7 @@ export class LoanTypeController {
 
     const loanType = await LoanTypeService.createLoanType(loanTypePayload);
 
-    res.status(201).json(ApiResponse({ data: { id: loanType.id }, message: 'Loan type created successfully' }));
+    res.status(201).json(apiResponse({ data: { id: loanType.id }, message: 'Loan type created successfully' }));
   };
 
   static readonly update = async (req: Request, res: Response) => {
@@ -44,6 +44,6 @@ export class LoanTypeController {
 
     const updatedLoan = await LoanService.editLoan(Number(id), loanRequest);
 
-    res.json(ApiResponse({ data: updatedLoan, message: 'Payroll updated successfully' }));
+    res.json(apiResponse({ data: updatedLoan, message: 'Payroll updated successfully' }));
   };
 }

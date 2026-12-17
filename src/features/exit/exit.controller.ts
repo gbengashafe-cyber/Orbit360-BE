@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error';
-import { ApiResponse } from '../../utils/api-response';
+import { apiResponse } from '../../utils/api-response';
 import { ApprovalUtil } from '../../utils/approval.util';
 import { emailService } from '../../utils/email.service';
 import { logger } from '../../utils/logger';
@@ -95,7 +95,7 @@ export class ExitController {
       });
 
       res.status(201).json(
-        ApiResponse({
+        apiResponse({
           data: exit,
           message: 'Exit request created successfully',
         }),
@@ -118,7 +118,7 @@ export class ExitController {
       });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: exits,
           pagination: {
             total: count,
@@ -150,7 +150,7 @@ export class ExitController {
       });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: exits,
           pagination: {
             total: count,
@@ -175,7 +175,7 @@ export class ExitController {
         throw ApiError.notFound('Exit request not found');
       }
 
-      res.json(ApiResponse({ data: exit }));
+      res.json(apiResponse({ data: exit }));
     } catch (error) {
       logger.error(`Error fetching exit: ${error}`);
       next(error);
@@ -218,7 +218,7 @@ export class ExitController {
       const updatedExit = await Exit.findByPk(id);
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: updatedExit,
           message: 'Exit request updated successfully',
         }),
@@ -241,7 +241,7 @@ export class ExitController {
       await exit.destroy();
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: { id },
           message: 'Exit request deleted successfully',
         }),
@@ -282,7 +282,7 @@ export class ExitController {
     }
 
     res.json(
-      ApiResponse({
+      apiResponse({
         data: updatedExit,
         message: `Exit request ${action}`,
       }),
@@ -320,7 +320,7 @@ export class ExitController {
     }
 
     res.json(
-      ApiResponse({
+      apiResponse({
         data: updatedExit,
         message: `Exit request ${action}`,
       }),

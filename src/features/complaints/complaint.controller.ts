@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { ApiResponse } from '../../utils/api-response';
+import { apiResponse } from '../../utils/api-response';
 import { requireUser } from '../authentication/authenticated-user';
 import { ComplaintStatus } from './complaint.model';
 import { ComplaintService, ReviewerFilters } from './complaint.service';
@@ -18,38 +18,38 @@ const readReviewerFilters = (req: Request): ReviewerFilters => {
 export class ComplaintController {
   static readonly create = async (req: Request, res: Response) => {
     const data = await ComplaintService.submit(requireUser(req), req.validatedBody);
-    res.status(201).json(ApiResponse({ data, message: 'Complaint submitted successfully' }));
+    res.status(201).json(apiResponse({ data, message: 'Complaint submitted successfully' }));
   };
 
   static readonly getMine = async (req: Request, res: Response) => {
     const { page, rows } = req.pagination;
     const result = await ComplaintService.listOwn(requireUser(req), { page, rows });
-    res.json(ApiResponse({ ...result, message: 'Complaints fetched successfully' }));
+    res.json(apiResponse({ ...result, message: 'Complaints fetched successfully' }));
   };
 
   static readonly getAll = async (req: Request, res: Response) => {
     const { page, rows } = req.pagination;
     const result = await ComplaintService.listForReviewers(requireUser(req), readReviewerFilters(req), { page, rows });
-    res.json(ApiResponse({ ...result, message: 'Complaints fetched successfully' }));
+    res.json(apiResponse({ ...result, message: 'Complaints fetched successfully' }));
   };
 
   static readonly getCounts = async (req: Request, res: Response) => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { status, ...filters } = readReviewerFilters(req);
     const data = await ComplaintService.countsForReviewers(filters);
-    res.json(ApiResponse({ data, message: 'Complaint counts fetched successfully' }));
+    res.json(apiResponse({ data, message: 'Complaint counts fetched successfully' }));
   };
 
   static readonly getById = async (req: Request, res: Response) => {
     const data = await ComplaintService.getById(requireUser(req), Number(req.params.id));
-    res.json(ApiResponse({ data, message: 'Complaint fetched successfully' }));
+    res.json(apiResponse({ data, message: 'Complaint fetched successfully' }));
   };
 
   static readonly review = async (req: Request, res: Response) => {
     const { decision, note } = req.validatedBody;
     const data = await ComplaintService.review(requireUser(req), Number(req.params.id), { decision, note });
     res.json(
-      ApiResponse({
+      apiResponse({
         data,
         message: decision === 'APPROVE' ? 'Complaint sent for HR Manager authorization' : 'Complaint rejected',
       }),
@@ -61,7 +61,7 @@ export class ComplaintController {
       decision: 'APPROVE',
       note: req.validatedBody?.note,
     });
-    res.json(ApiResponse({ data, message: 'Complaint approved' }));
+    res.json(apiResponse({ data, message: 'Complaint approved' }));
   };
 
   static readonly reject = async (req: Request, res: Response) => {
@@ -69,6 +69,6 @@ export class ComplaintController {
       decision: 'REJECT',
       note: req.validatedBody?.note,
     });
-    res.json(ApiResponse({ data, message: 'Complaint rejected' }));
+    res.json(apiResponse({ data, message: 'Complaint rejected' }));
   };
 }

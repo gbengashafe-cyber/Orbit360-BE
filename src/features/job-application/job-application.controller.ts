@@ -1,9 +1,9 @@
-import { Request, Response, NextFunction } from 'express';
+import { NextFunction, Request, Response } from 'express';
+import { ApiError } from '../../utils/api-error';
+import { apiResponse } from '../../utils/api-response';
+import { logger } from '../../utils/logger';
 import { JobApplication } from './job-application.model';
 import { JobPosting } from './job-posting.model';
-import { ApiResponse } from '../../utils/api-response';
-import { logger } from '../../utils/logger';
-import { ApiError } from '../../utils/api-error';
 
 export class JobApplicationController {
   static async getAll(req: Request, res: Response, next: NextFunction) {
@@ -35,7 +35,7 @@ export class JobApplicationController {
       });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: applications,
           message: '',
           pagination: {
@@ -69,7 +69,7 @@ export class JobApplicationController {
         throw ApiError.notFound('Job application not found');
       }
 
-      res.json(ApiResponse({ data: application, message: '' }));
+      res.json(apiResponse({ data: application, message: '' }));
     } catch (error) {
       logger.error(`Error fetching job application: ${error}`);
       next(error);
@@ -90,7 +90,7 @@ export class JobApplicationController {
       });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: applications,
           message: '',
           pagination: {
@@ -129,7 +129,7 @@ export class JobApplicationController {
       });
 
       res.status(201).json(
-        ApiResponse({
+        apiResponse({
           data: application,
           message: 'Job application submitted successfully',
         }),
@@ -158,7 +158,7 @@ export class JobApplicationController {
       });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: application,
           message: 'Job application updated successfully',
         }),
@@ -186,7 +186,7 @@ export class JobApplicationController {
       });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: application,
           message: 'Interview scheduled successfully',
         }),
@@ -209,7 +209,7 @@ export class JobApplicationController {
       await application.update({ status: 'offered' });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: application,
           message: 'Offer sent successfully',
         }),
@@ -232,7 +232,7 @@ export class JobApplicationController {
       await application.update({ status: 'hired' });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: application,
           message: 'Applicant hired successfully',
         }),
@@ -255,7 +255,7 @@ export class JobApplicationController {
       await application.update({ status: 'rejected' });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: application,
           message: 'Applicant rejected',
         }),
@@ -277,7 +277,7 @@ export class JobApplicationController {
 
       await application.destroy();
 
-      res.json(ApiResponse({ message: 'Job application deleted successfully', data: {} }));
+      res.json(apiResponse({ message: 'Job application deleted successfully', data: {} }));
     } catch (error) {
       logger.error(`Error deleting job application: ${error}`);
       next(error);

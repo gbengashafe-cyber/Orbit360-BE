@@ -1,10 +1,10 @@
-import { NotificationService } from '../notifications/notification.service';
 import { NextFunction, Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error';
+import { apiResponse } from '../../utils/api-response';
 import { ApprovalUtil } from '../../utils/approval.util';
-import { ApiResponse } from '../../utils/api-response';
 import { logger } from '../../utils/logger';
 import { JobApplication } from '../job-application/job-application.model';
+import { NotificationService } from '../notifications/notification.service';
 import { Applicant } from './applicant.model';
 import { JobPosting } from './job-posting.model';
 import { createJobPostingSchema, jobPostingIdParamSchema } from './recruitment.validators';
@@ -34,7 +34,7 @@ export class JobPostingController {
       });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: postings,
           message: '',
           pagination: { total: count, page, rows, pages: Math.ceil(count / (rows as number)) },
@@ -59,7 +59,7 @@ export class JobPostingController {
       if (!posting) {
         throw ApiError.notFound(`Job posting with ID ${id} not found`);
       }
-      res.json(ApiResponse({ data: posting, message: '' }));
+      res.json(apiResponse({ data: posting, message: '' }));
     } catch (error) {
       logger.error(`Error fetching job posting: ${error}`);
       next(error);
@@ -84,7 +84,7 @@ export class JobPostingController {
     res
       .status(201)
       .json(
-        ApiResponse({ data: posting, message: `Job posting '${payload.title}' created successfully and is pending approval` }),
+        apiResponse({ data: posting, message: `Job posting '${payload.title}' created successfully and is pending approval` }),
       );
   }
 
@@ -113,7 +113,7 @@ export class JobPostingController {
           'requirements',
         ],
       });
-      res.json(ApiResponse({ data: posting, message: `Job posting '${oldTitle}' updated successfully` }));
+      res.json(apiResponse({ data: posting, message: `Job posting '${oldTitle}' updated successfully` }));
     } catch (error) {
       logger.error(`Error updating job posting: ${error}`);
       next(error);
@@ -152,7 +152,7 @@ export class JobPostingController {
         await NotificationService.notify('RECRUITMENT_APPROVED', { recordId: posting.id, userId: posting.created_by });
       }
 
-      res.json(ApiResponse({ data: posting, message: `Job posting '${posting.title}' approved and is now active` }));
+      res.json(apiResponse({ data: posting, message: `Job posting '${posting.title}' approved and is now active` }));
     } catch (error) {
       logger.error(`Error approving job posting: ${error}`);
       next(error);
@@ -185,7 +185,7 @@ export class JobPostingController {
           await NotificationService.notify('RECRUITMENT_REJECTED', { recordId: posting.id, userId: posting.created_by });
         }
       }
-      res.json(ApiResponse({ data: posting, message: `Job posting '${posting.title}' rejected successfully` }));
+      res.json(apiResponse({ data: posting, message: `Job posting '${posting.title}' rejected successfully` }));
     } catch (error) {
       logger.error(`Error rejecting job posting: ${error}`);
       next(error);
@@ -205,7 +205,7 @@ export class JobPostingController {
       }
 
       await posting.update({ status: 'CLOSED', closedDate: new Date() });
-      res.json(ApiResponse({ data: posting, message: `Job posting '${posting.title}' closed successfully` }));
+      res.json(apiResponse({ data: posting, message: `Job posting '${posting.title}' closed successfully` }));
     } catch (error) {
       logger.error(`Error closing job role: ${error}`);
       next(error);
@@ -226,7 +226,7 @@ export class JobPostingController {
 
       const postingTitle = posting.title;
       await posting.destroy();
-      res.json(ApiResponse({ message: `Job posting '${postingTitle}' deleted successfully`, data: {} }));
+      res.json(apiResponse({ message: `Job posting '${postingTitle}' deleted successfully`, data: {} }));
     } catch (error) {
       logger.error(`Error deleting job posting: ${error}`);
       next(error);
@@ -256,7 +256,7 @@ export class JobPostingController {
       const hireRate = totalApplications > 0 ? Math.round((hiredCount / totalApplications) * 100) : 0;
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: {
             activeJobs,
             totalApplications,
@@ -298,7 +298,7 @@ export class JobApplicationController {
       });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: applications,
           message: '',
           pagination: { total: count, page, rows, pages: Math.ceil(count / (rows as number)) },
@@ -317,7 +317,7 @@ export class JobApplicationController {
       if (!application) {
         throw ApiError.notFound('Job application not found');
       }
-      res.json(ApiResponse({ data: application, message: '' }));
+      res.json(apiResponse({ data: application, message: '' }));
     } catch (error) {
       logger.error(`Error fetching job application: ${error}`);
       next(error);
@@ -339,7 +339,7 @@ export class JobApplicationController {
       });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: applications,
           message: '',
           pagination: { total: count, page, rows, pages: Math.ceil(count / (rows as number)) },
@@ -454,7 +454,7 @@ export class JobApplicationController {
       });
 
       res.status(201).json(
-        ApiResponse({
+        apiResponse({
           data: { ...application.toJSON(), applicant },
           message: 'Applicant added successfully',
         }),
@@ -488,7 +488,7 @@ export class JobApplicationController {
       await application.update({ status });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: application,
           message: `Applicant status updated from '${oldStatus}' to '${status}' successfully`,
         }),
@@ -519,7 +519,7 @@ export class JobApplicationController {
 
       await application.update({ status: 'interview_scheduled', interview_date, interview_notes });
       res.json(
-        ApiResponse({
+        apiResponse({
           data: application,
           message: `Interview scheduled for ${new Date(interview_date).toLocaleDateString()} successfully`,
         }),
@@ -544,7 +544,7 @@ export class JobApplicationController {
 
       await application.update({ status: 'offered' });
       res.json(
-        ApiResponse({
+        apiResponse({
           data: application,
           message: `Offer sent to ${application.applicant_name} successfully`,
         }),
@@ -569,7 +569,7 @@ export class JobApplicationController {
 
       await application.update({ status: 'hired' });
       res.json(
-        ApiResponse({
+        apiResponse({
           data: application,
           message: `${application.applicant_name} hired successfully`,
         }),
@@ -594,7 +594,7 @@ export class JobApplicationController {
 
       await application.update({ status: 'rejected' });
       res.json(
-        ApiResponse({
+        apiResponse({
           data: application,
           message: `${application.applicant_name} rejected successfully`,
         }),
@@ -620,7 +620,7 @@ export class JobApplicationController {
       const applicantName = application.applicant_name;
       await application.destroy();
       res.json(
-        ApiResponse({
+        apiResponse({
           message: `Application for ${applicantName} deleted successfully`,
           data: {},
         }),
@@ -660,7 +660,7 @@ export class JobApplicationController {
       };
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: {
             jobPosting: {
               id: jobPosting.id,

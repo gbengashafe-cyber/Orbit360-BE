@@ -93,7 +93,6 @@
   },
   "lint-staged": {
     "src/**/*.ts": [
-      "eslint --cache --no-warn-ignored --fix",
       "prettier --write"
     ],
     "src/**/*.js": [

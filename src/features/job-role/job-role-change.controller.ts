@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import { ApiResponse } from '../../utils/api-response';
+import { apiResponse } from '../../utils/api-response';
 import type { JobRoleChangeService } from './job-role-change.service';
 
 const idSchema = z.coerce.number().int().positive();
@@ -11,7 +11,7 @@ export class JobRoleChangeController {
 
   readonly create = async (req: Request, res: Response) => {
     const result = await this.service.submit({ makerId: idSchema.parse(req.user?.id), input: req.body });
-    return res.status(201).json(ApiResponse({ data: result, message: 'Job role request submitted for approval' }));
+    return res.status(201).json(apiResponse({ data: result, message: 'Job role request submitted for approval' }));
   };
 
   readonly update = async (req: Request, res: Response) => {
@@ -20,14 +20,14 @@ export class JobRoleChangeController {
       makerId: idSchema.parse(req.user?.id),
       input: req.body,
     });
-    return res.status(201).json(ApiResponse({ data: result, message: 'Job role change submitted for approval' }));
+    return res.status(201).json(apiResponse({ data: result, message: 'Job role change submitted for approval' }));
   };
 
   readonly list = async (req: Request, res: Response) => {
     const { page, rows } = req.pagination;
     const result = await this.service.list({ page, rows });
     return res.json(
-      ApiResponse({ data: result.rows, pagination: { total: result.count, page, rows, pages: Math.ceil(result.count / rows) } }),
+      apiResponse({ data: result.rows, pagination: { total: result.count, page, rows, pages: Math.ceil(result.count / rows) } }),
     );
   };
 
@@ -42,6 +42,6 @@ export class JobRoleChangeController {
       decision,
       comment: comment ?? null,
     });
-    return res.json(ApiResponse({ data: result, message: `Job role request ${decision.toLowerCase()}` }));
+    return res.json(apiResponse({ data: result, message: `Job role request ${decision.toLowerCase()}` }));
   };
 }

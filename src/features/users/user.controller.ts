@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { ApiResponse } from '../../utils/api-response';
+import { apiResponse } from '../../utils/api-response';
 import type { IUserService } from './user.service';
 
 class UserController {
@@ -15,7 +15,7 @@ class UserController {
     });
 
     res.json(
-      ApiResponse({
+      apiResponse({
         data: users,
         message: 'User(s) fetched successfully',
         pagination: {
@@ -34,7 +34,7 @@ class UserController {
     const user = await this.userService.getById(id);
 
     res.json(
-      ApiResponse({
+      apiResponse({
         data: user,
         message: 'User fetched successfully',
       }),
@@ -46,7 +46,7 @@ class UserController {
     const user = await this.userService.getJobRoles({ page, rows });
 
     res.json(
-      ApiResponse({
+      apiResponse({
         data: user,
         message: 'User fetched successfully',
       }),

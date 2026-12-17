@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { env } from '../../config/env';
 import { ApiError } from '../../utils/api-error';
-import { ApiResponse } from '../../utils/api-response';
+import { apiResponse } from '../../utils/api-response';
 import type { PasswordSetupService } from './password-setup.service';
 
 const requestSchema = z.object({ email: z.email().max(100) });
@@ -16,7 +16,7 @@ export class PasswordSetupController {
     if (env.AUTH_METHOD === 'LOCAL') {
       await this.service.request(email);
     }
-    return res.json(ApiResponse({ data: {}, message: 'If the account is eligible, a password link will be sent.' }));
+    return res.json(apiResponse({ data: {}, message: 'If the account is eligible, a password link will be sent.' }));
   };
 
   readonly complete = async (req: Request, res: Response) => {
@@ -25,6 +25,6 @@ export class PasswordSetupController {
     }
     const input = completeSchema.parse(req.body);
     await this.service.complete(input);
-    return res.json(ApiResponse({ data: {}, message: 'Password set successfully. You can now sign in.' }));
+    return res.json(apiResponse({ data: {}, message: 'Password set successfully. You can now sign in.' }));
   };
 }

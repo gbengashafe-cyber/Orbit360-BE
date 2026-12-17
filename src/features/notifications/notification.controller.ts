@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error';
-import { ApiResponse } from '../../utils/api-response';
+import { apiResponse } from '../../utils/api-response';
 import { encodeCursor } from './notification.cursor';
 import { Notification, NOTIFICATION_CATEGORIES, NotificationCategory } from './notification.model';
 import { NotificationRepository } from './notification.repository';
@@ -55,7 +55,7 @@ export class NotificationController {
     const last = page[page.length - 1];
 
     res.json(
-      ApiResponse({
+      apiResponse({
         data: page.map(toNotificationView),
         pagination: {
           rows,
@@ -80,7 +80,7 @@ export class NotificationController {
     });
     const total = Object.values(byCategory).reduce((sum, count) => sum + count, 0);
 
-    res.json(ApiResponse({ data: { total, byCategory }, message: 'Unread notification count fetched successfully' }));
+    res.json(apiResponse({ data: { total, byCategory }, message: 'Unread notification count fetched successfully' }));
   };
 
   private static readonly setReadState = async (req: Request, res: Response, read: boolean) => {
@@ -95,7 +95,7 @@ export class NotificationController {
     }
 
     res.json(
-      ApiResponse({
+      apiResponse({
         data: toNotificationView(notification),
         message: read ? 'Notification marked as read' : 'Notification marked as unread',
       }),
@@ -109,6 +109,6 @@ export class NotificationController {
   static readonly markAllRead = async (req: Request, res: Response) => {
     const { category } = res.locals.readAllQuery as { category?: NotificationCategory };
     const updated = await NotificationRepository.markAllRead(sessionUserId(req), category);
-    res.json(ApiResponse({ data: { updated }, message: 'Notifications marked as read' }));
+    res.json(apiResponse({ data: { updated }, message: 'Notifications marked as read' }));
   };
 }

@@ -1,10 +1,10 @@
 import { Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error';
-import { ApiResponse } from '../../utils/api-response';
-import { NotificationCategory } from './notification.model';
+import { apiResponse } from '../../utils/api-response';
 import { NotificationPreferenceService, NotificationPreferenceUser } from './notification-preference.service';
-import { NotificationRepository } from './notification.repository';
 import { toNotificationView } from './notification.controller';
+import { NotificationCategory } from './notification.model';
+import { NotificationRepository } from './notification.repository';
 
 const currentUser = (req: Request): NotificationPreferenceUser => {
   if (!req.user?.id || !req.user.email) {
@@ -16,7 +16,7 @@ const currentUser = (req: Request): NotificationPreferenceUser => {
 export class NotificationPreferenceController {
   static readonly getPreferences = async (req: Request, res: Response) => {
     const data = await NotificationPreferenceService.list(currentUser(req));
-    res.json(ApiResponse({ data, message: 'Notification preferences fetched successfully' }));
+    res.json(apiResponse({ data, message: 'Notification preferences fetched successfully' }));
   };
 
   static readonly updatePreference = async (req: Request, res: Response) => {
@@ -26,7 +26,7 @@ export class NotificationPreferenceController {
       realtimeEnabled?: boolean;
     };
     const data = await NotificationPreferenceService.update(currentUser(req), category as NotificationCategory, values);
-    res.json(ApiResponse({ data, message: 'Notification preference updated successfully' }));
+    res.json(apiResponse({ data, message: 'Notification preference updated successfully' }));
   };
 
   static readonly getRealtimePending = async (req: Request, res: Response) => {
@@ -35,7 +35,7 @@ export class NotificationPreferenceController {
     const hasMore = pending.length > rows;
     const page = hasMore ? pending.slice(0, rows) : pending;
     res.json(
-      ApiResponse({
+      apiResponse({
         data: page.map(toNotificationView),
         pagination: { rows, hasMore },
         message: 'Pending real-time notifications fetched successfully',
@@ -46,6 +46,6 @@ export class NotificationPreferenceController {
   static readonly acknowledgeRealtime = async (req: Request, res: Response) => {
     const { ids } = res.locals.realtimeAcknowledge as { ids: number[] };
     const acknowledged = await NotificationRepository.acknowledgeRealtime(Number(req.user?.id), ids);
-    res.json(ApiResponse({ data: { acknowledged }, message: 'Real-time notifications acknowledged successfully' }));
+    res.json(apiResponse({ data: { acknowledged }, message: 'Real-time notifications acknowledged successfully' }));
   };
 }

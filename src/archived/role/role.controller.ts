@@ -1,12 +1,12 @@
 import { Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error';
-import { ApiResponse } from '../../utils/api-response';
+import { apiResponse } from '../../utils/api-response';
 import { RoleRepository } from './role.repository';
 
 class RoleController {
   static readonly create = async (req: Request, res: Response) => {
     const result = await RoleRepository.create(req.body.role);
-    return res.send(ApiResponse({ message: 'Role created successfully', data: { id: result.id } }));
+    return res.send(apiResponse({ message: 'Role created successfully', data: { id: result.id } }));
   };
 
   static async get(req: Request, res: Response) {
@@ -24,7 +24,7 @@ class RoleController {
     }
 
     res.json(
-      ApiResponse({
+      apiResponse({
         data: roles,
         message: 'Role(s) fetched successfully',
         pagination: {
@@ -47,7 +47,7 @@ class RoleController {
     }
 
     res.json(
-      ApiResponse({
+      apiResponse({
         data: role,
         message: 'Role fetched successfully',
       }),
@@ -60,7 +60,7 @@ class RoleController {
     await RoleRepository.update(id, req.body.role);
 
     res.json(
-      ApiResponse({
+      apiResponse({
         data: { ...req.body.role, id },
         message: 'Role updated successfully',
       }),

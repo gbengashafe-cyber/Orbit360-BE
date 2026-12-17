@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error';
-import { ApiResponse } from '../../utils/api-response';
+import { apiResponse } from '../../utils/api-response';
 import { CompanyRepository } from './company.repository';
 
 class CompanyController {
@@ -22,7 +22,7 @@ class CompanyController {
     });
 
     res.json(
-      ApiResponse({
+      apiResponse({
         data: companies,
         message: 'Companies fetched successfully',
         pagination: {
@@ -44,7 +44,7 @@ class CompanyController {
     }
 
     res.json(
-      ApiResponse({
+      apiResponse({
         data: company,
         message: 'Company fetched successfully',
       }),
@@ -61,7 +61,7 @@ class CompanyController {
     }
 
     res.json(
-      ApiResponse({
+      apiResponse({
         data: company,
         message: 'Company fetched successfully',
       }),

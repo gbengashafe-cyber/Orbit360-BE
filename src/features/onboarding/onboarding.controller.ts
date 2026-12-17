@@ -1,9 +1,9 @@
-import { NotificationService } from '../notifications/notification.service';
 import { NextFunction, Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error';
-import { ApiResponse } from '../../utils/api-response';
+import { apiResponse } from '../../utils/api-response';
 import { logger } from '../../utils/logger';
 import { Employee } from '../employee/employee.model';
+import { NotificationService } from '../notifications/notification.service';
 import { Onboarding } from './onboarding.model';
 
 export class OnboardingController {
@@ -31,7 +31,7 @@ export class OnboardingController {
         include: [{ model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName', 'email'] }],
       });
 
-      res.status(201).json(ApiResponse({ data: createdOnboarding, message: 'Document uploaded successfully' }));
+      res.status(201).json(apiResponse({ data: createdOnboarding, message: 'Document uploaded successfully' }));
     } catch (error) {
       logger.error(`Error creating onboarding document: ${error}`);
       next(error);
@@ -51,7 +51,7 @@ export class OnboardingController {
       });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: onboardings,
           message: '',
           pagination: {
@@ -85,7 +85,7 @@ export class OnboardingController {
       });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: onboardings,
           message: '',
           pagination: {
@@ -116,7 +116,7 @@ export class OnboardingController {
         throw ApiError.forbidden('You do not have permission to access this onboarding record');
       }
 
-      res.json(ApiResponse({ data: onboarding, message: '' }));
+      res.json(apiResponse({ data: onboarding, message: '' }));
     } catch (error) {
       logger.error(`Error fetching onboarding: ${error}`);
       next(error);
@@ -177,7 +177,7 @@ export class OnboardingController {
         include: [{ model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName', 'email'] }],
       });
 
-      res.json(ApiResponse({ data: updatedOnboarding, message: 'Document updated successfully' }));
+      res.json(apiResponse({ data: updatedOnboarding, message: 'Document updated successfully' }));
     } catch (error) {
       logger.error(`Error updating onboarding document: ${error}`);
       next(error);
@@ -201,7 +201,7 @@ export class OnboardingController {
       });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: onboarding,
           message: 'Document deleted successfully. Status reset to pending.',
         }),

@@ -1,11 +1,11 @@
 import { NextFunction, Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error';
+import { apiResponse } from '../../utils/api-response';
 import { ApprovalUtil } from '../../utils/approval.util';
-import { ApiResponse } from '../../utils/api-response';
 import { logger } from '../../utils/logger';
 import { Employee } from '../employee/employee.model';
-import { Payroll } from './payroll.model';
 import { PayrollBatch } from './payroll-batch.model';
+import { Payroll } from './payroll.model';
 import { PayrollRepository } from './payroll.repository';
 import { PayrollService } from './payroll.service';
 import { PayPeriod } from './payroll.utils';
@@ -19,7 +19,7 @@ export class PayrollController {
 
     const batch = await PayrollRepository.payPeriodExist({ payPeriod, companyId });
 
-    res.json(ApiResponse({ data: batch ?? {} }));
+    res.json(apiResponse({ data: batch ?? {} }));
   };
 
   static async getAll(req: Request, res: Response, next: NextFunction) {
@@ -39,7 +39,7 @@ export class PayrollController {
       });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: payrolls,
           message: 'Payroll record(s) fetched successfully',
           pagination: {
@@ -69,7 +69,7 @@ export class PayrollController {
       });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: payrolls,
           message: 'Payroll record(s) fetched successfully',
           pagination: {
@@ -100,7 +100,7 @@ export class PayrollController {
       throw ApiError.notFound('Payroll record not found');
     }
 
-    res.json(ApiResponse({ data: payroll, message: 'Payroll record fetched successfully' }));
+    res.json(apiResponse({ data: payroll, message: 'Payroll record fetched successfully' }));
   }
 
   static async getByPayPeriod(req: Request, res: Response) {
@@ -120,7 +120,7 @@ export class PayrollController {
     });
 
     res.json(
-      ApiResponse({
+      apiResponse({
         data: payroll,
         message: 'Payroll record(s) fetched successfully',
         pagination: { total: count, page, pages: Math.ceil(count / rows), rows },
@@ -143,7 +143,7 @@ export class PayrollController {
       }
       const result = await PayrollService.generateBatch({ payPeriod, makerId: req.user.id, overwrite, companyId });
 
-      res.status(201).json(ApiResponse({ data: { id: result.id }, message: 'Payroll generated successfully' }));
+      res.status(201).json(apiResponse({ data: { id: result.id }, message: 'Payroll generated successfully' }));
     } catch (error) {
       next(error);
     }
@@ -177,7 +177,7 @@ export class PayrollController {
         ],
       });
 
-      res.json(ApiResponse({ data: updatedPayroll, message: 'Payroll updated successfully' }));
+      res.json(apiResponse({ data: updatedPayroll, message: 'Payroll updated successfully' }));
     } catch (error) {
       logger.error(`Error updating payroll: ${error}`);
       next(error);
@@ -204,7 +204,7 @@ export class PayrollController {
     }
 
     const result = await PayrollService.approveBatch({ id, checkerId, approverNote });
-    res.json(ApiResponse({ data: result, message: 'Payroll marked as approved' }));
+    res.json(apiResponse({ data: result, message: 'Payroll marked as approved' }));
   }
 
   private static async rejectWithComment(req: Request, res: Response, approverNote: string) {
@@ -217,7 +217,7 @@ export class PayrollController {
     }
 
     const result = await PayrollService.rejectBatch({ id, checkerId, approverNote });
-    res.json(ApiResponse({ data: { id: result }, message: 'Payroll marked as rejected' }));
+    res.json(apiResponse({ data: { id: result }, message: 'Payroll marked as rejected' }));
   }
 
   static readonly queueForOverride = async (req: Request, res: Response) => {
@@ -229,13 +229,13 @@ export class PayrollController {
     }
     await PayrollService.requestOverride({ id, requesterId });
 
-    res.json(ApiResponse({ data: {}, message: 'Payroll queued for override approval' }));
+    res.json(apiResponse({ data: {}, message: 'Payroll queued for override approval' }));
   };
 
   static readonly overrideHistory = async (req: Request, res: Response) => {
     const { id } = payrollIdParamSchema.parse(req.params);
     const history = await PayrollService.getOverrideHistory(id);
-    res.json(ApiResponse({ data: history, message: 'Payroll override history retrieved' }));
+    res.json(apiResponse({ data: history, message: 'Payroll override history retrieved' }));
   };
 
   static readonly approveOverride = async (req: Request, res: Response) => {
@@ -249,7 +249,7 @@ export class PayrollController {
       approved: true,
       comment: ApprovalUtil.parseComment(req.body, 'APPROVED'),
     });
-    res.json(ApiResponse({ data: {}, message: 'Payroll override approved' }));
+    res.json(apiResponse({ data: {}, message: 'Payroll override approved' }));
   };
 
   static readonly rejectOverride = async (req: Request, res: Response) => {
@@ -263,6 +263,6 @@ export class PayrollController {
       approved: false,
       comment: ApprovalUtil.parseComment(req.body, 'REJECTED'),
     });
-    res.json(ApiResponse({ data: {}, message: 'Payroll override rejected' }));
+    res.json(apiResponse({ data: {}, message: 'Payroll override rejected' }));
   };
 }

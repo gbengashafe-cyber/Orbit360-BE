@@ -1,10 +1,10 @@
-import { Request, Response, NextFunction } from 'express';
+import { NextFunction, Request, Response } from 'express';
 import { Op } from 'sequelize';
-import { Goal } from './goal.model';
-import { AppraisalCycle, Appraisal } from './appraisal.model';
 import { ApiError } from '../../utils/api-error';
+import { apiResponse } from '../../utils/api-response';
 import { logger } from '../../utils/logger';
-import { ApiResponse } from '../../utils/api-response';
+import { Appraisal, AppraisalCycle } from './appraisal.model';
+import { Goal } from './goal.model';
 
 // ============ Performance Dashboard Controller ============
 export class PerformanceDashboardController {
@@ -80,7 +80,7 @@ export class PerformanceDashboardController {
       const avgAppraisalRating = ratingStats[0]?.['avg_rating'] || 0;
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: {
             activeAppraisalCycles,
             pendingAppraisals,
@@ -122,7 +122,7 @@ export class GoalController {
       });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: goals,
           pagination: { total: count, page, rows, pages: Math.ceil(count / (rows as number)) },
         }),
@@ -141,7 +141,7 @@ export class GoalController {
       if (!goal) {
         throw ApiError.notFound('Goal not found');
       }
-      res.json(ApiResponse({ data: goal }));
+      res.json(apiResponse({ data: goal }));
     } catch (error) {
       logger.error(`Error fetching goal: ${error}`);
       next(error);
@@ -165,7 +165,7 @@ export class GoalController {
         completion_percentage: 0,
       });
 
-      res.status(201).json(ApiResponse({ data: goal, message: 'Goal created successfully' }));
+      res.status(201).json(apiResponse({ data: goal, message: 'Goal created successfully' }));
     } catch (error) {
       logger.error(`Error creating goal: ${error}`);
       next(error);
@@ -182,7 +182,7 @@ export class GoalController {
       }
 
       await goal.update(req.body);
-      res.json(ApiResponse({ data: goal, message: 'Goal updated successfully' }));
+      res.json(apiResponse({ data: goal, message: 'Goal updated successfully' }));
     } catch (error) {
       logger.error(`Error updating goal: ${error}`);
       next(error);
@@ -205,7 +205,7 @@ export class GoalController {
         status: status ?? goal.status,
       });
 
-      res.json(ApiResponse({ data: goal, message: 'Goal progress updated successfully' }));
+      res.json(apiResponse({ data: goal, message: 'Goal progress updated successfully' }));
     } catch (error) {
       logger.error(`Error updating goal progress: ${error}`);
       next(error);
@@ -222,7 +222,7 @@ export class GoalController {
       }
 
       await goal.destroy();
-      res.json(ApiResponse({ data: {}, message: 'Goal deleted successfully' }));
+      res.json(apiResponse({ data: {}, message: 'Goal deleted successfully' }));
     } catch (error) {
       logger.error(`Error deleting goal: ${error}`);
       next(error);
@@ -254,7 +254,7 @@ export class AppraisalController {
       });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: cycles,
           pagination: { total: count, page, rows, pages: Math.ceil(count / (rows as number)) },
         }),
@@ -273,7 +273,7 @@ export class AppraisalController {
       if (!cycle) {
         throw ApiError.notFound('Appraisal cycle not found');
       }
-      res.json(ApiResponse({ data: cycle }));
+      res.json(apiResponse({ data: cycle }));
     } catch (error) {
       logger.error(`Error fetching appraisal cycle: ${error}`);
       next(error);
@@ -295,7 +295,7 @@ export class AppraisalController {
         department,
       });
 
-      res.status(201).json(ApiResponse({ data: cycle, message: 'Appraisal cycle created successfully' }));
+      res.status(201).json(apiResponse({ data: cycle, message: 'Appraisal cycle created successfully' }));
     } catch (error) {
       logger.error(`Error creating appraisal cycle: ${error}`);
       next(error);
@@ -312,7 +312,7 @@ export class AppraisalController {
       }
 
       await cycle.update(req.body);
-      res.json(ApiResponse({ data: cycle, message: 'Appraisal cycle updated successfully' }));
+      res.json(apiResponse({ data: cycle, message: 'Appraisal cycle updated successfully' }));
     } catch (error) {
       logger.error(`Error updating appraisal cycle: ${error}`);
       next(error);
@@ -329,7 +329,7 @@ export class AppraisalController {
       }
 
       await cycle.update({ status: 'active' });
-      res.json(ApiResponse({ data: cycle, message: 'Appraisal cycle activated successfully' }));
+      res.json(apiResponse({ data: cycle, message: 'Appraisal cycle activated successfully' }));
     } catch (error) {
       logger.error(`Error activating appraisal cycle: ${error}`);
       next(error);
@@ -346,7 +346,7 @@ export class AppraisalController {
       }
 
       await cycle.update({ status: 'closed' });
-      res.json(ApiResponse({ data: cycle, message: 'Appraisal cycle closed successfully' }));
+      res.json(apiResponse({ data: cycle, message: 'Appraisal cycle closed successfully' }));
     } catch (error) {
       logger.error(`Error closing appraisal cycle: ${error}`);
       next(error);
@@ -378,7 +378,7 @@ export class AppraisalController {
       });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: appraisals,
           pagination: { total: count, page, rows, pages: Math.ceil(count / (rows as number)) },
         }),
@@ -397,7 +397,7 @@ export class AppraisalController {
       if (!appraisal) {
         throw ApiError.notFound('Appraisal not found');
       }
-      res.json(ApiResponse({ data: appraisal }));
+      res.json(apiResponse({ data: appraisal }));
     } catch (error) {
       logger.error(`Error fetching appraisal: ${error}`);
       next(error);
@@ -419,7 +419,7 @@ export class AppraisalController {
         submitted_date: new Date(),
       });
 
-      res.status(201).json(ApiResponse({ data: appraisal, message: 'Appraisal submitted successfully' }));
+      res.status(201).json(apiResponse({ data: appraisal, message: 'Appraisal submitted successfully' }));
     } catch (error) {
       logger.error(`Error submitting appraisal: ${error}`);
       next(error);
@@ -436,7 +436,7 @@ export class AppraisalController {
       }
 
       await appraisal.update(req.body);
-      res.json(ApiResponse({ data: appraisal, message: 'Appraisal updated successfully' }));
+      res.json(apiResponse({ data: appraisal, message: 'Appraisal updated successfully' }));
     } catch (error) {
       logger.error(`Error updating appraisal: ${error}`);
       next(error);
@@ -453,7 +453,7 @@ export class AppraisalController {
       }
 
       await appraisal.update({ status: 'submitted', submitted_date: new Date() });
-      res.json(ApiResponse({ data: appraisal, message: 'Appraisal submitted for review' }));
+      res.json(apiResponse({ data: appraisal, message: 'Appraisal submitted for review' }));
     } catch (error) {
       logger.error(`Error submitting appraisal for review: ${error}`);
       next(error);
@@ -477,7 +477,7 @@ export class AppraisalController {
         reviewed_date: new Date(),
       });
 
-      res.json(ApiResponse({ data: appraisal, message: 'Appraisal reviewed successfully' }));
+      res.json(apiResponse({ data: appraisal, message: 'Appraisal reviewed successfully' }));
     } catch (error) {
       logger.error(`Error reviewing appraisal: ${error}`);
       next(error);
@@ -494,7 +494,7 @@ export class AppraisalController {
       }
 
       await appraisal.destroy();
-      res.json(ApiResponse({ message: 'Appraisal deleted successfully', data: {} }));
+      res.json(apiResponse({ message: 'Appraisal deleted successfully', data: {} }));
     } catch (error) {
       logger.error(`Error deleting appraisal: ${error}`);
       next(error);

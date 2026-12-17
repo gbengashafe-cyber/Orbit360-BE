@@ -1,8 +1,8 @@
 import { Request, Response } from 'express';
-import { ApiError } from '../../utils/api-error';
-import { ApprovalUtil } from '../../utils/approval.util';
 import { z } from 'zod';
-import { ApiResponse } from '../../utils/api-response';
+import { ApiError } from '../../utils/api-error';
+import { apiResponse } from '../../utils/api-response';
+import { ApprovalUtil } from '../../utils/approval.util';
 import { LoanService } from './loan-service';
 import { LoanRepository } from './loan.repository';
 
@@ -17,7 +17,7 @@ export class LoanController {
       eventType,
       effectiveDate,
     });
-    return res.status(201).json(ApiResponse({ data: request, message: 'Loan event submitted for approval' }));
+    return res.status(201).json(apiResponse({ data: request, message: 'Loan event submitted for approval' }));
   };
 
   static readonly decideEvent = async (req: Request, res: Response) => {
@@ -35,14 +35,14 @@ export class LoanController {
       approved,
       comment,
     });
-    return res.json(ApiResponse({ data: request, message: 'Loan event reviewed' }));
+    return res.json(apiResponse({ data: request, message: 'Loan event reviewed' }));
   };
 
   static readonly getDashboard = async (_req: Request, res: Response) => {
     const result = await LoanRepository.getDashboard();
 
     res.json(
-      ApiResponse({
+      apiResponse({
         data: result,
         message: 'Fetched loan record(s) successfully',
       }),
@@ -61,7 +61,7 @@ export class LoanController {
     });
 
     res.json(
-      ApiResponse({
+      apiResponse({
         data: loans,
         message: 'Fetched loan record(s) successfully',
         pagination: {
@@ -82,7 +82,7 @@ export class LoanController {
       throw ApiError.notFound('Loan record not found');
     }
 
-    res.json(ApiResponse({ data: loan, message: 'Loan record fetched successfully' }));
+    res.json(apiResponse({ data: loan, message: 'Loan record fetched successfully' }));
   };
 
   static readonly update = async (req: Request, res: Response) => {
@@ -91,7 +91,7 @@ export class LoanController {
 
     const updatedLoan = await LoanService.editLoan(Number(id), loanRequest);
 
-    res.json(ApiResponse({ data: updatedLoan, message: 'Payroll updated successfully' }));
+    res.json(apiResponse({ data: updatedLoan, message: 'Payroll updated successfully' }));
   };
 
   static readonly delete = async (req: Request, res: Response) => {
@@ -105,7 +105,7 @@ export class LoanController {
 
     await LoanRepository.delete(Number(id));
 
-    res.json(ApiResponse({ data: { id }, message: 'Loan record deleted successfully' }));
+    res.json(apiResponse({ data: { id }, message: 'Loan record deleted successfully' }));
   };
 
   static readonly reviewLoanRequest = async (req: Request, res: Response) => {
@@ -122,7 +122,7 @@ export class LoanController {
       reviewerId: Number(reviewerId),
     });
 
-    res.status(201).json(ApiResponse({ message: 'Request treated successfully', data: {} }));
+    res.status(201).json(apiResponse({ message: 'Request treated successfully', data: {} }));
   };
 
   static readonly approve = async (req: Request, res: Response) => {
@@ -142,7 +142,7 @@ export class LoanController {
     await LoanService.approveLoanReview({ loanId: Number(loanId), approverId, userEmployeeId, approverNote });
 
     return res.json(
-      ApiResponse({
+      apiResponse({
         data: { id: loanId },
         message: 'Loan review has been approved',
       }),
@@ -166,7 +166,7 @@ export class LoanController {
     await LoanService.rejectLoanReview({ loanId: Number(loanId), approverId, approverNote, userEmployeeId });
 
     return res.json(
-      ApiResponse({
+      apiResponse({
         data: { id: loanId },
         message: 'Loan review returned for further review.',
       }),

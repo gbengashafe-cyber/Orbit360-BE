@@ -1,9 +1,9 @@
 import { Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error';
+import { apiResponse } from '../../utils/api-response';
 import { ApprovalUtil } from '../../utils/approval.util';
-import { ApiResponse } from '../../utils/api-response';
-import { TrainingRequestService } from './training-request.service';
 import { Employee } from '../employee/employee.model';
+import { TrainingRequestService } from './training-request.service';
 
 export class TrainingRequestController {
   static async submitRequest(req: Request, res: Response) {
@@ -16,7 +16,7 @@ export class TrainingRequestController {
     const request = await TrainingRequestService.createRequest(req.body, employeeId);
 
     return res.status(201).json(
-      ApiResponse({
+      apiResponse({
         data: request,
         message: 'Training request submitted successfully. It is now pending supervisor approval.',
       }),
@@ -29,7 +29,7 @@ export class TrainingRequestController {
     const requests = await TrainingRequestService.getRequests({ page, rows });
 
     return res.json(
-      ApiResponse({
+      apiResponse({
         data: requests,
         message: 'Training requests fetched successfully',
       }),
@@ -53,7 +53,7 @@ export class TrainingRequestController {
     }
 
     return res.json(
-      ApiResponse({
+      apiResponse({
         data: request,
         message: 'Training request fetched successfully',
       }),
@@ -90,7 +90,7 @@ export class TrainingRequestController {
       : `Training request rejected by supervisor`;
 
     return res.json(
-      ApiResponse({
+      apiResponse({
         data: request,
         message,
       }),
@@ -124,7 +124,7 @@ export class TrainingRequestController {
     const request = await TrainingRequestService.hrReview(id, hrOfficerId, reviewerDecision, hrReviewerNote ?? undefined);
 
     return res.json(
-      ApiResponse({
+      apiResponse({
         data: request,
         message: 'Training request reviewed by HR.',
       }),
@@ -160,7 +160,7 @@ export class TrainingRequestController {
       : `Training request rejected. Reason: ${finalNote}`;
 
     return res.json(
-      ApiResponse({
+      apiResponse({
         data: request,
         message,
       }),
@@ -178,7 +178,7 @@ export class TrainingRequestController {
     await TrainingRequestService.deleteRequest({ employeeId, requestId: id });
 
     return res.json(
-      ApiResponse({
+      apiResponse({
         data: {},
         message: 'Training request deleted successfully',
       }),

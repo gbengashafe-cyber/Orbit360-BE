@@ -1,7 +1,7 @@
-import { listRequests } from '../features/staff-movement/staff-movement.requests';
 import { Request, Response } from 'express';
-import { ApiResponse } from '../utils/api-response';
+import { listRequests } from '../features/staff-movement/staff-movement.requests';
 import { ApiError } from '../utils/api-error';
+import { apiResponse } from '../utils/api-response';
 import { AuthorizationService } from './pending-authorization.service';
 
 export class AuthorizationController {
@@ -15,7 +15,7 @@ export class AuthorizationController {
       userId: req.user?.id as number,
       employeeId: req.user?.employeeRecord?.id,
     });
-    res.json(ApiResponse({ ...result, message: '' }));
+    res.json(apiResponse({ ...result, message: '' }));
   };
 
   static readonly getCounts = async (req: Request, res: Response) => {
@@ -37,7 +37,7 @@ export class AuthorizationController {
         }
       }
     }
-    return res.json(ApiResponse({ data }));
+    return res.json(apiResponse({ data }));
   };
 
   static readonly getModulePending = async (req: Request, res: Response) => {
@@ -49,7 +49,7 @@ export class AuthorizationController {
     if (moduleName.toUpperCase() === 'STAFF MOVEMENT') {
       const result = await listRequests(userId, { view: 'assigned', page, rows });
       return res.json(
-        ApiResponse({
+        apiResponse({
           data: result.rows,
           pagination: { page, rows, total: result.total, pages: Math.ceil(result.total / rows) },
         }),
@@ -68,7 +68,7 @@ export class AuthorizationController {
     });
 
     return res.json(
-      ApiResponse({
+      apiResponse({
         message: `Pending ${moduleName} items retrieved`,
         ...result,
       }),

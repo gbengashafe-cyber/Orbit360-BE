@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import { ApiError } from '../../utils/api-error';
-import { ApiResponse } from '../../utils/api-response';
+import { apiResponse } from '../../utils/api-response';
 import { logger } from '../../utils/logger';
 import { Department } from './department.model';
 import { DepartmentRepository } from './department.repository';
@@ -28,7 +28,7 @@ export class DepartmentController {
       });
 
       res.json(
-        ApiResponse({
+        apiResponse({
           data: departments,
           message: '',
           pagination: {
@@ -56,7 +56,7 @@ export class DepartmentController {
         throw ApiError.notFound('Department not found');
       }
 
-      res.json(ApiResponse({ data: department, message: '' }));
+      res.json(apiResponse({ data: department, message: '' }));
     } catch (error) {
       logger.error(`Error fetching department: ${error}`);
       next(error);
@@ -71,7 +71,7 @@ export class DepartmentController {
 
     const responsePayload = departmentEmployees ? departmentEmployees : { employees: [] };
 
-    res.json(ApiResponse({ data: responsePayload, message: '' }));
+    res.json(apiResponse({ data: responsePayload, message: '' }));
   };
 
   static readonly getDepartmentJobRoles = async (req: Request, res: Response) => {
@@ -80,6 +80,6 @@ export class DepartmentController {
 
     const departmentJobRoles = await DepartmentRepository.getJobRoles(id, { page, rows, filters: req.parsedQuery });
 
-    res.json(ApiResponse({ data: departmentJobRoles || [], message: '' }));
+    res.json(apiResponse({ data: departmentJobRoles || [], message: '' }));
   };
 }
