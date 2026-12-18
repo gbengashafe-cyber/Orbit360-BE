@@ -1,6 +1,6 @@
 # HR Analytics Dashboard
 
-**Status:** Approved decisions D1–D5 implemented and development-verified on 7 Dec 2026. Product-owner acceptance remains separate from development completion.
+**Status:** Approved decisions D1–D5 implemented and development-verified on 7 Dec 2026. The approved UX1 corrections were implemented and development-verified on 18 Dec 2026. Product-owner acceptance remains pending Amelia's confirmation.
 
 ## Delivered scope
 
@@ -40,7 +40,7 @@ Fresh database seed definitions grant `VIEW_HR_ANALYTICS` to HR Operations and H
 
 The local-only `seed:hr-analytics:test-access` command provisions isolated acceptance accounts and scopes. `--remove` deletes its scope rows, permission grants and disposable unscoped account. The retained live screenshots were produced before cleanup; no isolated acceptance-fixture analytics assignments remain in `orbit360_dev`.
 
-The local `seed:staff-movement:test-access` provisioner also prepares the ordinary manual test logins: `test-hr@gmail.com` receives an explicit assignment for the SBU on its employee record, and `test-hr-manager@gmail.com` receives an explicit group-wide assignment. This is persisted test provisioning, not an implicit runtime grant based on job title.
+The local `seed:staff-movement:test-access` provisioner also prepares the retained manual-review logins: `test-hr@gmail.com` receives an explicit assignment for the SBU on its employee record, and `test-hr-manager@gmail.com` receives an explicit group-wide assignment. Both accounts were verified after disposable-fixture cleanup on 18 Dec 2026 and use the locally configured `TEST_PASSWORD`. This is persisted test provisioning, not an implicit runtime grant based on job title.
 
 ## Metric contract
 
@@ -70,8 +70,12 @@ The page uses the approved application shell, shared system components and desig
 
 - a locked current-SBU control for HR Officers and selectable all-SBU/SBU controls for group-wide HR Managers;
 - employee-backed department options for the effective SBU;
-- reporting-period selection and reset;
+- a required default reporting period with no clear action, plus Reset Filters restoration;
 - four equal summary cards per desktop row, with the fifth card wrapping at the same dimensions;
+- operational backlogs immediately after the summary cards, before analytical charts;
+- labelled visible data summaries for hiring and tenure charts, gender values and a concise missing-gender completeness note while preserving `Unknown` values;
+- decorative chart SVGs removed from sequential keyboard focus, zero-result hiring rendered with the shared empty state, and compact mobile month labels backed by discoverable monthly values;
+- an explicit explanation that department filtering requires one selected SBU because each department belongs to one SBU;
 - summary and chart cards without explanatory subtext, manager-only workforce-by-SBU, tenure bars and a scoped hiring trend;
 - Authorization Center in its own HR navigation group rather than under Employee Portal;
 - loading skeletons, empty states, explicit unavailable states, fail-closed access states and error/retry;
@@ -96,14 +100,13 @@ No notification event was added. Viewing analytics and administering an authoriz
 
 ## Verification evidence
 
-- Six focused HR analytics service tests cover missing scope, officer SBU locking, manipulated SBU denial, group and scoped hiring with zero months, workforce status semantics, leave overlap and loan maker/checker exclusions.
-- The full backend regression suite passes: 227 tests across 27 suites, with zero failures.
-- TypeScript compilation passes.
-- Focused frontend lint passes for the dashboard, layout and live test.
+- Seven focused HR analytics tests cover missing scope, officer SBU locking, manipulated SBU denial, group and scoped hiring with zero months, workforce status semantics, leave overlap, loan maker/checker exclusions and the registered training-request employee alias.
+- The current backend regression passes with zero failures: 68 CommonJS checks followed by 233 TypeScript/database tests across 28 suites. TypeScript production compilation also passes.
+- Focused frontend lint passes for the dashboard, shared date-range picker and live test. Full frontend lint passes with zero errors and 20 inherited warnings.
 - Frontend production build passes; existing large-chunk and stale Browserslist warnings remain.
-- Full frontend lint remains red on the pre-existing repository baseline (123 errors, 22 warnings); the changed files are clean.
 - Live Microsoft Edge acceptance passed against the real frontend, backend and local MySQL database: unauthenticated/unauthorized/unscoped denial; locked current-SBU officer, mismatched-officer denial and group-wide manager; employee-backed department options; scoped/group hiring reconciliation; four-card wrapping and equal dimensions; no card hints; tenure bars; manager-only SBU distribution; Authorization Center placement; manipulated filters; employment versus account suspension; immediate revocation; operational cards; account switching; five responsive widths; and absence of compensation fields.
-- Screenshots: `orbit360-FE/test-results/hr-analytics/officer-desktop-1440.png`, `desktop-1440.png` (manager) and `mobile-390.png`.
+- The UX1 live suite additionally verifies the required period, department guidance, backlog ordering, zero-hiring empty state, labelled chart summaries, gender completeness note, absence of chart keyboard-focus targets and 1440/1024/768/390/320 layouts. After exact disposable-fixture cleanup, retained HR Officer and HR Manager accounts both authenticated and rendered their correct role-specific dashboards.
+- Screenshots: `orbit360-FE/test-results/hr-analytics/officer-desktop-1440.png`, `officer-mobile-390.png`, `desktop-1440.png` (manager) and `mobile-390.png` (manager).
 
 ## Production prerequisites
 

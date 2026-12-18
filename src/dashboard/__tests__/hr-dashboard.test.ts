@@ -5,6 +5,7 @@ import { Company } from '../../features/company/company.model';
 import { Employee } from '../../features/employee/employee.model';
 import { Leave } from '../../features/leave/leave.model';
 import { Loan } from '../../features/loans/loan.model';
+import { TrainingRequest } from '../../features/training/training-request.model';
 import { DashboardRepository } from '../dashboard.repository';
 import { DashboardService } from '../dashboard.service';
 import { HrOrganizationalScope } from '../hr-dashboard/hr-organizational-scope.model';
@@ -140,6 +141,20 @@ describe('HR analytics authorization and metrics', () => {
     assert.equal(
       await DashboardRepository.getPendingLoans({ groupWide: false, companyIds: [4] }, filters, 'PENDING_APPROVAL', 99, 44),
       1,
+    );
+  });
+
+  it('counts training backlogs through the registered employee association alias', async () => {
+    mock.method(TrainingRequest, 'count', async (options: any) => {
+      assert.equal(options.where.status, 'PENDING_HR_REVIEW');
+      assert.equal(options.include[0].as, 'employee');
+      assert.deepEqual(options.include[0].where.companyId[Op.in], [4]);
+      return 3;
+    });
+
+    assert.equal(
+      await DashboardRepository.getPendingTraining({ groupWide: false, companyIds: [4] }, filters, 'PENDING_HR_REVIEW'),
+      3,
     );
   });
 });

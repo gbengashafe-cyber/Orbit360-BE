@@ -236,6 +236,7 @@ export class DashboardRepository {
       include: [
         {
           model: Employee,
+          as: 'employee',
           attributes: [],
           required: true,
           where: this.organizationalWhere(scope, filters),
