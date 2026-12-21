@@ -1,6 +1,6 @@
 # HR Analytics Dashboard
 
-**Status:** Approved decisions D1–D5 implemented and development-verified on 7 Dec 2026. The approved UX1 corrections were implemented and development-verified on 18 Dec 2026. Product-owner acceptance remains pending Amelia's confirmation.
+**Status:** Approved decisions D1–D5 implemented and development-verified on 7 Dec 2026. The approved UX1 corrections were implemented, development-verified and accepted by Amelia after manual product review on 18 Dec 2026. Non-local deployment and the architectural dependencies below remain separate.
 
 ## Delivered scope
 
@@ -77,7 +77,7 @@ The page uses the approved application shell, shared system components and desig
 - decorative chart SVGs removed from sequential keyboard focus, zero-result hiring rendered with the shared empty state, and compact mobile month labels backed by discoverable monthly values;
 - an explicit explanation that department filtering requires one selected SBU because each department belongs to one SBU;
 - summary and chart cards without explanatory subtext, manager-only workforce-by-SBU, tenure bars and a scoped hiring trend;
-- Authorization Center in its own HR navigation group rather than under Employee Portal;
+- Authorization Center navigation restricted to the HR Manager in its own group; HR Officer review queues remain under HR Resources;
 - loading skeletons, empty states, explicit unavailable states, fail-closed access states and error/retry;
 - responsive layouts verified at 1440, 1024, 768, 390 and 320 pixels without horizontal overflow;
 - textual values and legends alongside charts, keyboard-operable filters and non-colour-only status meaning;
@@ -104,9 +104,11 @@ No notification event was added. Viewing analytics and administering an authoriz
 - The current backend regression passes with zero failures: 68 CommonJS checks followed by 233 TypeScript/database tests across 28 suites. TypeScript production compilation also passes.
 - Focused frontend lint passes for the dashboard, shared date-range picker and live test. Full frontend lint passes with zero errors and 20 inherited warnings.
 - Frontend production build passes; existing large-chunk and stale Browserslist warnings remain.
-- Live Microsoft Edge acceptance passed against the real frontend, backend and local MySQL database: unauthenticated/unauthorized/unscoped denial; locked current-SBU officer, mismatched-officer denial and group-wide manager; employee-backed department options; scoped/group hiring reconciliation; four-card wrapping and equal dimensions; no card hints; tenure bars; manager-only SBU distribution; Authorization Center placement; manipulated filters; employment versus account suspension; immediate revocation; operational cards; account switching; five responsive widths; and absence of compensation fields.
+- Live Microsoft Edge acceptance passed against the real frontend, backend and local MySQL database: unauthenticated/unauthorized/unscoped denial; locked current-SBU officer, mismatched-officer denial and group-wide manager; employee-backed department options; scoped/group hiring reconciliation; four-card wrapping and equal dimensions; no card hints; tenure bars; manager-only SBU distribution; HR Manager-only Authorization navigation; manipulated filters; employment versus account suspension; immediate revocation; operational cards; account switching; five responsive widths; and absence of compensation fields.
 - The UX1 live suite additionally verifies the required period, department guidance, backlog ordering, zero-hiring empty state, labelled chart summaries, gender completeness note, absence of chart keyboard-focus targets and 1440/1024/768/390/320 layouts. After exact disposable-fixture cleanup, retained HR Officer and HR Manager accounts both authenticated and rendered their correct role-specific dashboards.
 - Screenshots: `orbit360-FE/test-results/hr-analytics/officer-desktop-1440.png`, `officer-mobile-390.png`, `desktop-1440.png` (manager) and `mobile-390.png` (manager).
+
+**Product-owner acceptance:** Amelia manually reviewed and accepted the HR Analytics Dashboard on 18 Dec 2026. Acceptance preserves the verification evidence above and does not imply that Amelia independently repeated every automated or live scenario, or that non-local deployment prerequisites are complete.
 
 ## Production prerequisites
 
@@ -114,5 +116,5 @@ No notification event was added. Viewing analytics and administering an authoriz
 - Confirm the approved HR Analytics job-role grants, then provision explicit SBU or group-wide assignments through the admin API. Do not copy local fixture grants.
 - Verify representative production-like accounts for current-SBU officer, current-SBU assignment mismatch, group-wide manager, unscoped, unauthorized and admin-without-analytics cases.
 - Validate authoritative companies/departments and keep assignment grants current when HR responsibilities change.
-- Obtain Amelia's product-owner review of metric wording, hierarchy and screenshots. Development verification is not product acceptance.
+- Amelia's product-owner review of metric wording, hierarchy and screenshots is complete; preserve that acceptance independently of non-local deployment readiness.
 - Keep exit, attrition, historical headcount, scoped hiring history, employment type and compensation analytics disabled until their documented data/security prerequisites are approved and implemented.

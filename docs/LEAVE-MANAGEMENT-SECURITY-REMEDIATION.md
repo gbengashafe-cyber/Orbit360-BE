@@ -46,6 +46,12 @@ The focused isolated Edge rerun against the actual frontend, backend and `orbit3
 
 Focused frontend lint and the production build passed. The build retained the existing stale Browserslist-data and large-chunk warnings. Screenshots are under ignored `Orbit360-FE/test-results/leave-hr-authorization/`.
 
+## UX2 navigation and personal-workspace correction
+
+On 18 Dec 2026, personal Leave Management was corrected to show only the signed-in employee's page header and request action, leave balance summary and personal leave history. The permission-dependent **My Leave**, **Employee Leave** and embedded approval tabs were removed. HR Officer and HR Manager employee review remains under **HR resources → Leave Approvals**; supervisor direct-report decisions remain available through the existing secured route and notifications.
+
+This is a navigation and presentation correction only. The ownership, direct-report authorization and record-level rules above remain authoritative. No backend route, permission, migration or database data changed. The focused installed-Edge/MySQL rerun preserves the existing authorized cancellation and supervisor-decision evidence and adds role/navigation, responsive and loading/empty-state coverage.
+
 ## Remaining security ownership
 
 Performance Management route authentication and record-level authorization remain urgent and are owned by Gbenga. This assignment did not modify Performance, KPI, Appraisal or Disciplinary Action code. Deployment environments still require their ordinary configuration and regression validation before release.

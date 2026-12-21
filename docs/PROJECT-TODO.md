@@ -6,7 +6,7 @@
 
 **Employee Dashboard closeout (5 Dec 2026):** development is complete for the approved scope, and Amelia has accepted the existing implementation following her visual and product-owner review. Existing automated and live verification remains authoritative; this acceptance does not claim that Amelia independently repeated every recorded scenario. Evidence: [employee dashboard specification](EMPLOYEE-DASHBOARD-UX.md).
 
-**HR Analytics Dashboard development closeout (7 Dec 2026; UX1 corrections verified 18 Dec 2026):** approved D1–D5 and the approved UX1 corrections are implemented and live-verified against the real frontend, backend, Edge and local MySQL database. The corrections retain fail-closed organizational scope and metric semantics while improving hierarchy, required-period behavior, chart accessibility, data-completeness context, dependent-filter guidance, zero states and mobile readability. Amelia's product-owner acceptance remains pending; non-local deployment remains separate. Evidence: [HR Analytics Dashboard specification](HR-ANALYTICS-DASHBOARD.md).
+**HR Analytics Dashboard closeout (7 Dec 2026; UX1 accepted 18 Dec 2026):** approved D1–D5 and the approved UX1 corrections are implemented and live-verified against the real frontend, backend, Edge and local MySQL database. The corrections retain fail-closed organizational scope and metric semantics while improving hierarchy, required-period behavior, chart accessibility, data-completeness context, dependent-filter guidance, zero states and mobile readability. Amelia manually reviewed and accepted the product experience on 18 Dec 2026; existing verification evidence remains authoritative, and non-local deployment remains separate. Evidence: [HR Analytics Dashboard specification](HR-ANALYTICS-DASHBOARD.md).
 
 **Staff Movement closeout (4 Dec 2026):** the product owner has accepted the restored Revision 6 workflow and user experience. Staff Movement development is complete for the approved scope. Existing automated and live evidence remains authoritative; final acceptance was a product review, not a repeat of every recorded scenario. Production deployment, organization data, statutory decisions and the documented limitations below remain separate. Evidence: [Revision 6](STAFF-MOVEMENT-REVISION-6.md), [revision plan](STAFF-MOVEMENT-REVISION-PLAN.md) and [handover](STAFF-MOVEMENT-CODEX-HANDOVER.md).
 
@@ -33,14 +33,18 @@ The three workstreams below run in coordination. Sequence indicates current prio
 
 `Orbit360-FE/DESIGN.md` remains the authoritative design-system reference. Design-system completion does not mean product UX work is complete.
 
-- [ ] **UX1 — HR Analytics product acceptance:** approved corrections are implemented and development-verified; Amelia's confirmation remains pending. The work did not adopt the paused shared-authorization review implementation.
-- [ ] **UX2 — Comprehensive application-wide UI/UX audit:** cover navigation, information architecture, visual hierarchy, forms, tables, dashboards, interaction patterns, feedback states, accessibility, responsiveness, microcopy and perceived performance.
-- [ ] **UX3 — Design-system refinement and component completeness:** address approved reusable gaps centrally while preserving `DESIGN.md` authority.
-- [ ] **UX4 — Workflow usability, forms, approvals and employee self-service improvements:** prioritize verified issues and approved improvements; do not silently change accepted workflows.
-- [ ] **UX5 — Responsive design and accessibility:** complete role-aware keyboard, focus, semantic, narrow-width and assistive-technology review.
+- [x] **UX1 — HR Analytics product acceptance:** approved corrections are implemented, development-verified and manually accepted by Amelia. The work did not adopt the paused shared-authorization review implementation.
+- [ ] **UX2 — Comprehensive application-wide UI/UX audit:** in progress. The 18 Dec role/workspace pass corrected Authorization and Leave information architecture and audited equivalent personal/HR destinations; remaining implemented modules and state-changing journeys still require prioritized owner-aware review.
+- [ ] **UX3 — Design-system refinement and component completeness:** in progress. Personal Leave now uses shared header, statistic and data-panel states; legacy loading, form, table and action patterns remain across older modules.
+- [ ] **UX4 — Workflow usability, forms, approvals and employee self-service improvements:** in progress. Personal Leave is separated from HR review, attachment removal is corrected and supervisor/HR review workflows are preserved; broader workflow corrections remain evidence-led and owner-coordinated.
+- [ ] **UX5 — Responsive design and accessibility:** in progress. Affected navigation and Leave views have role, focus/state and 390px coverage; application-wide keyboard, assistive-technology and narrow-width verification remains incomplete.
 - [ ] **UX6 — Enterprise employee registration assessment:** assess bulk registration, progressive onboarding, secure account activation and payroll configuration; this does not authorize implementation.
 - [ ] **UX7 — Product and design review of other developers' modules:** coordinate with module owners; review does not transfer implementation ownership.
 - [ ] **UX8 — Final product-wide experience acceptance:** conclude after integration, staging and outstanding workflow evidence are complete.
+
+**UX2-UX5 cycle evidence (18 Dec 2026):** installed Microsoft Edge against the real frontend, backend and local `orbit360_dev` verified Employee, Supervisor, HR Officer and HR Manager navigation and personal Leave Management; the supervisor direct Authorization route remained available, HR Officer review stayed under HR Resources, HR Manager-only Authorization navigation passed, and the affected 1440px/390px layouts had no page-level horizontal overflow. The Leave security suite re-proved `401/403/400` denial cases, a persisted direct-supervisor decision and an eligible owner cancellation through rendered UI that survived reload. The 15-group HR Analytics suite covered the shared date picker and role navigation; seven focused backend dashboard tests covered the training employee-association query. Frontend lint passed with zero errors and 19 inherited warnings; frontend and backend production builds passed. All exact disposable fixtures and owned Leave rows were removed. Before/after evidence is under frontend `test-results/ux2-ux5/`; Amelia's UX2-UX5 acceptance remains pending.
+
+**Remaining prioritized findings:** legacy modules still mix bespoke spinners/loading copy, native date inputs, inline multi-action tables and page-local error/empty treatments. Address these through shared components only when the affected workflow and module owner can be verified. Employee Management, Onboarding, Document Management and Payroll/Payslips retain their recorded state-changing live-acceptance gaps; Recruitment, User Management and Gbenga-owned modules require developer coordination rather than unilateral redesign. Application-wide screen-reader/assistive-technology validation and non-local role/configuration checks remain incomplete.
 
 ### C. Functional Verification and Integration
 
@@ -54,7 +58,7 @@ The three workstreams below run in coordination. Sequence indicates current prio
 
 ### Flexible execution sequence
 
-Current sequence: **G1 -> UX1 -> G2 -> UX2 -> G3 -> prioritized UX3-UX5 -> G4 -> UX6**. Coordinate UX7 and functional regression with developer availability and architectural dependencies. Conclude with G5, UX8 and full system acceptance. This is a flexible priority order, not a rigid dependency chain or authorization to start the next item automatically.
+Current sequence: **UX2-UX5 coordinated cycle -> G2 -> G3 -> G4 -> UX6**. G1 and UX1 are complete; engineering-governance milestones remain unstarted during the active UX cycle. Coordinate UX7 and functional regression with developer availability and architectural dependencies. Conclude with G5, UX8 and full system acceptance. This is a flexible priority order, not a rigid dependency chain or authorization to start the next item automatically.
 
 ## Phase 2 integration closeout and next workstreams
 
@@ -108,7 +112,7 @@ This mapping preserves earlier references; the coordinated three-workstream road
 
 Both repositories remain on `amelia/phase-2`; this ownership reconciliation does not rename or create branches. There is no separate Phase 2 feature-development assignment for Amelia.
 
-**Amelia:** Staff Movement (completed and product-owner accepted), Notification Center (completed for approved scope), Design System foundation (completed), Employee Dashboard (development-complete and product-owner accepted), HR Analytics Dashboard (development-complete; awaiting product-owner acceptance), existing functional bug fixes, cross-module UI/UX consistency, navigation and responsive improvements, and product acceptance/integration oversight.
+**Amelia:** Staff Movement (completed and product-owner accepted), Notification Center (completed for approved scope), Design System foundation (completed), Employee Dashboard (development-complete and product-owner accepted), HR Analytics Dashboard (development-complete and product-owner accepted), existing functional bug fixes, cross-module UI/UX consistency, navigation and responsive improvements, and product acceptance/integration oversight.
 
 **Gbenga:** Disciplinary Action, KPI Management, Performance Management and Appraisals. Gbenga reports that his latest local merge reconciliation is complete, but it has not been pushed and its commit state is not independently confirmed. Disciplinary Action has substantial reported local implementation; KPI, Performance and Appraisals remain under development. None is centrally integrated or accepted. The urgent Performance authentication and record-level authorization findings remain assigned to Gbenga and must not be remediated through Amelia's implementation scope.
 
@@ -126,11 +130,11 @@ Both repositories remain on `amelia/phase-2`; this ownership reconciliation does
 
 ### UI/UX improvements
 
-- [ ] Amelia: complete cross-module consistency, navigation and responsive improvements using the approved Design System.
+- [ ] Amelia: complete cross-module consistency, navigation and responsive improvements using the approved Design System. The 18 Dec UX2-UX5 cycle corrected Authorization placement and personal/HR Leave separation, shared Leave states and attachment removal; broader legacy-module review remains active.
 - [x] Complete Employee Dashboard development and product-owner acceptance; Amelia's visual/product review relies on the recorded technical evidence and did not independently repeat every automated or live scenario.
 - [x] Amelia: assess the HR Analytics Dashboard, current calculations, available data and access risks without implementing the enhancement.
 - [x] Approve D1–D5 and implement the HR Analytics scope, metric and security decisions.
-- [ ] Amelia: complete product-owner acceptance of the development-verified HR Analytics Dashboard.
+- [x] Amelia: HR Analytics Dashboard product-owner acceptance completed on 18 Dec 2026; non-local deployment remains separate.
 
 ### Parallel developer completion
 
@@ -189,9 +193,9 @@ Implemented: personal dashboard summary endpoint, owner-scoped request counts an
 
 ## HR Analytics dashboard
 
-**Status:** Development-complete with UX1 corrections verified on 18 Dec 2026; awaiting Amelia's product-owner confirmation. **Owner:** Amelia. **Priority:** Acceptance/deployment. **Dependencies:** migration, approved role grants and explicit organizational assignments in each environment. **Documentation:** [specification](HR-ANALYTICS-DASHBOARD.md), frontend `src/pages/hr-portal/dashboard/Dashboard.jsx`, backend `src/dashboard`, frontend `tests/hr-analytics.live.mjs`, frontend `DESIGN.md`.
+**Status:** Completed for the approved development and UX1 product-acceptance scope on 18 Dec 2026. **Owner:** Amelia. **Priority:** Deployment readiness. **Dependencies:** migration, approved role grants and explicit organizational assignments in each environment; paused shared organizational authorization remains subject to lead-developer coordination, D2 and dedicated database-isolation decisions. **Documentation:** [specification](HR-ANALYTICS-DASHBOARD.md), frontend `src/pages/hr-portal/dashboard/Dashboard.jsx`, backend `src/dashboard`, frontend `tests/hr-analytics.live.mjs`, frontend `DESIGN.md`.
 
-Implemented: explicit `VIEW_HR_ANALYTICS` plus effective-dated group/SBU assignments; current-SBU-locked HR Officer analytics; group-wide and cross-SBU HR Manager filtering; current total/active/suspended/on-leave snapshots; scoped/group hiring and zero-filled trend; gender, manager-only SBU, employee-backed department and tenure distributions; tenure bars; four-card wrapping; actionable leave, loan, training, onboarding and Staff Movement cards; department/date/reset filters; responsive/error/access states; corrected Authorization Center placement; and the directly related department, loan, training and onboarding security remediation. Exit, attrition, historical headcount, assignment-at-hire history, employment type and compensation remain deferred.
+Implemented: explicit `VIEW_HR_ANALYTICS` plus effective-dated group/SBU assignments; current-SBU-locked HR Officer analytics; group-wide and cross-SBU HR Manager filtering; current total/active/suspended/on-leave snapshots; scoped/group hiring and zero-filled trend; gender, manager-only SBU, employee-backed department and tenure distributions; tenure bars; four-card wrapping; actionable leave, loan, training, onboarding and Staff Movement cards; department/date/reset filters; responsive/error/access states; HR Manager-only Authorization Center navigation; and the directly related department, loan, training and onboarding security remediation. Exit, attrition, historical headcount, assignment-at-hire history, employment type and compensation remain deferred.
 
 UX1 corrections: the reporting period cannot be cleared; operational backlogs precede analytical charts; hiring and tenure values have labelled summaries; chart SVGs no longer create sequential keyboard stops; missing gender remains `Unknown` with concise completeness context; all-SBU department dependency is explained; zero hiring uses the shared empty state; and mobile hiring labels remain readable with every monthly value discoverable. The registered training-request employee alias was also restored so real HR Officer/Manager permissions cannot break operational backlog loading.
 
@@ -201,7 +205,7 @@ UX1 corrections: the reporting period cannot be cleared; operational backlogs pr
 - [x] Implement reliable current-assignment metrics and clearly bounded scoped/group hiring while preserving the accepted Employee Dashboard and Staff Movement workflow.
 - [x] Pass six focused analytics tests, the complete 227-test backend regression suite, TypeScript, targeted frontend lint/build and real Edge/MySQL role/scope acceptance at 1440/1024/768/390/320.
 - [x] Implement and verify the approved UX1 corrections with seven focused HR Analytics tests, current full backend regression, backend/frontend builds, full and focused frontend lint, installed-Edge role/security checks, retained-account verification and updated desktop/mobile evidence.
-- [ ] Amelia: product-owner review and acceptance of wording, hierarchy and retained desktop/mobile evidence.
+- [x] Amelia: product-owner review and acceptance of wording, hierarchy and retained desktop/mobile evidence completed on 18 Dec 2026; existing technical evidence remains authoritative and was not independently rerun as part of acceptance.
 - [ ] Other environments: apply the migration, grant the permission to approved job roles and provision explicit assignments through the admin API.
 
 **Schema/permission impact:** migration `20261205120000-hr-organizational-scopes.cjs` and permission `VIEW_HR_ANALYTICS` are implemented. Fresh seed definitions grant the capability to HR Operations and HR Manager roles but create no implicit data scope. Administrators provision effective-dated assignments separately.
@@ -299,10 +303,13 @@ Implemented: backend cycle and appraisal create/update/submit/review routes. Emp
 
 ## Navigation and information architecture
 
-**Status:** Partially implemented (implemented on `amelia/phase-2`; awaiting product review). **Owner:** Amelia. **Priority:** High. **Documentation:** frontend [`docs/NAVIGATION-RESTRUCTURE.md`](../../orbit360-FE/docs/NAVIGATION-RESTRUCTURE.md), `DESIGN.md` §10.
+**Status:** UX2 corrections implemented and development-verified on `amelia/phase-2`; awaiting Amelia's product acceptance. **Owner:** Amelia. **Priority:** High. **Documentation:** frontend [`docs/NAVIGATION-RESTRUCTURE.md`](../../orbit360-FE/docs/NAVIGATION-RESTRUCTURE.md), `DESIGN.md` §10.
 
 - [x] Audit existing navigation, routes and visibility rules for employee, supervisor, HR Officer, HR Manager and admin.
 - [x] Restructure `Layout.jsx`: Dashboard first, section headings, Staff Movement relocated, HR Manager title detection fixed, nested-route active state.
+- [x] Restrict Authorization Center navigation to HR Managers; preserve supervisor direct-report behavior through notifications/secured routes and HR Officer review work through HR Resources.
+- [x] Remove personal Leave Management approval/employee-wide tabs; retain the page header, request action, balance and personal history, with HR employee review under **HR resources → Leave Approvals**.
+- [x] Audit employee/HR pairs for loans, training, documents, complaints, exits and payslips; no equivalent cross-workspace tab duplication was found, so their separated routes were preserved.
 - [ ] Product review of the hierarchy and of the kept existing labels (Leave Management, My Payslips, Document Hub, Exit Management, Exit Review, Leave Approvals, Payrolls, Training Requests Review).
 - [ ] Decide whether Install App keeps its link: `/installapp` has no route (pre-existing).
 - [x] HR Managers manage onboarding (product decision, 29 Nov 2026). Every onboarding endpoint requires `MANAGE_ONBOARDING`, which only the HR Officer job role held, so HR Managers received 403 errors. `MANAGE_ONBOARDING` was added to the Chief Human Resource Manager job role in local `orbit360_dev` (`INSERT IGNORE`, 31 → 32 rows) and in both seed scripts for fresh databases. Other environments need the same row added. The sidebar shows Onboarding only with this permission; without it the page shows "Access denied" (admins still lack it).
@@ -359,13 +366,14 @@ Known prior results: frontend focused lint reported existing unused imports/vari
 
 ## Design system compliance
 
-**Status:** Completed for product designer's visual sign-off on Steps 1–4; **Requires verification** for automated and comprehensive browser testing. **Owner:** Amelia. **Priority:** Ongoing. **Dependencies:** frontend `DESIGN.md` and shared components. **Documentation:** frontend `DESIGN.md`, `AGENTS.md`.
+**Status:** Completed for product designer's visual sign-off on Steps 1–4; UX2-UX5 verification and legacy adoption are in progress. **Owner:** Amelia. **Priority:** Ongoing. **Dependencies:** frontend `DESIGN.md` and shared components. **Documentation:** frontend `DESIGN.md`, `AGENTS.md`.
 
 Implemented: tokens, shared patterns and documented designer sign-off. Sign-off is not evidence that every interaction has been automated or browser-tested.
 
 - [ ] Follow `DESIGN.md` for every future frontend feature; reuse tokens, components and formatting.
 - [ ] Create a Markdown implementation plan only for genuinely new or unresolved feature/UX scope; reuse approved specifications and include design-system compliance in verification.
 - [ ] Document reusable pattern additions centrally and verify responsive and role-specific behavior.
+- [x] Adopt shared page-header, statistic and data-panel loading/empty/error patterns in personal Leave Management; add labelled balance progress values and correct selected-attachment removal.
 
 **Product decisions:** approve new patterns or departures where requirements are unclear.
 
@@ -373,7 +381,7 @@ Implemented: tokens, shared patterns and documented designer sign-off. Sign-off 
 
 1. Gbenga: remediate the Performance route authentication and record-authorization exposure before release. Leave authorization remediation is complete.
 2. Verify required migrations, role grants, HR scopes and onboarding permission deployment in each non-local environment.
-3. Amelia: complete product-owner acceptance of the development-verified HR Analytics Dashboard; deploy its migration, role grants and explicit assignments separately in each environment.
+3. HR Analytics product-owner acceptance is complete; deploy its migration, role grants and explicit assignments separately in each environment.
 4. Resolve Staff Movement production data, legal/statutory and confidential-document prerequisites without reopening the accepted workflow.
 5. Other developers: continue Recruitment and User Management completion as their policy decisions are resolved.
 6. Gbenga: continue KPI, Performance/Appraisal and Disciplinary Action only after their specifications and security dependencies are approved.
