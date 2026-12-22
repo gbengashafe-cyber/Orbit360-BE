@@ -6,6 +6,7 @@ import { logger } from '../../utils/logger';
 import { Employee } from '../employee/employee.model';
 import { Onboarding } from './onboarding.model';
 import { assertEmployeeInHrScope, hrEmployeeWhere } from '../../dashboard/hr-dashboard/hr-workflow-scope';
+import { onboardingDocumentService } from './onboarding-document.service';
 
 const canManage = (req: Request) =>
   (req.user?.permissions ?? []).some((permission) => permission.toUpperCase() === 'MANAGE_ONBOARDING');
@@ -13,7 +14,11 @@ const canManage = (req: Request) =>
 const buildUpdateData = (status: string, documentUrl: string | undefined, notes: string | undefined, reviewerId: number) => {
   const updateData: any = { status, notes };
   if (documentUrl) updateData.documentUrl = documentUrl;
-  if (status === 'submitted') updateData.submittedAt = new Date();
+  if (status === 'submitted') {
+    updateData.submittedAt = new Date();
+    updateData.reviewedBy = null;
+    updateData.reviewedAt = null;
+  }
   if (status === 'approved' || status === 'rejected') {
     updateData.reviewedBy = reviewerId;
     updateData.reviewedAt = new Date();
@@ -31,22 +36,44 @@ const notifyStatusChange = async (
   if (status === 'rejected') await NotificationService.notify('ONBOARDING_REJECTED', payload);
 };
 
+const ALLOWED_TRANSITIONS: Record<string, string[]> = {
+  pending: ['submitted'],
+  submitted: ['approved', 'rejected'],
+  rejected: ['submitted'],
+  approved: [],
+};
+
+export const assertOnboardingTransition = (currentStatus: string, nextStatus: string) => {
+  if (currentStatus === nextStatus) return;
+  if (!ALLOWED_TRANSITIONS[currentStatus]?.includes(nextStatus)) {
+    throw ApiError.conflict(`Onboarding document cannot change from ${currentStatus} to ${nextStatus}.`);
+  }
+};
+
 export class OnboardingController {
   static async create(req: Request, res: Response, next: NextFunction) {
+    let storedDocument: string | undefined;
+    let recordCreated = false;
     try {
       const { employeeId, documentType, documentName, documentUrl, notes } = req.body;
+      const file = (req as Request & { file?: Express.Multer.File }).file;
+
+      if (!file && !documentUrl) throw ApiError.badRequest('Choose a file to upload');
 
       await assertEmployeeInHrScope(req.user!.id, Number(employeeId));
+
+      storedDocument = file ? await onboardingDocumentService.store(file) : documentUrl;
 
       const onboarding = await Onboarding.create({
         employeeId,
         documentType,
         documentName,
-        documentUrl,
+        documentUrl: storedDocument,
         notes,
         status: 'submitted',
         submittedAt: new Date(),
       });
+      recordCreated = true;
 
       await NotificationService.notify('ONBOARDING_REVIEW', {
         recordId: onboarding.id,
@@ -60,7 +87,30 @@ export class OnboardingController {
 
       res.status(201).json(ApiResponse({ data: createdOnboarding, message: 'Document uploaded successfully' }));
     } catch (error) {
+      if (!recordCreated && storedDocument && onboardingDocumentService.isManaged(storedDocument)) {
+        await onboardingDocumentService.remove(storedDocument).catch(() => undefined);
+      }
       logger.error(`Error creating onboarding document: ${error}`);
+      next(error);
+    }
+  }
+
+  static async download(req: Request, res: Response, next: NextFunction) {
+    try {
+      const onboarding = await Onboarding.findByPk(req.params.id);
+      if (!onboarding) throw ApiError.notFound('Onboarding not found');
+
+      const isOwner = req.user?.employeeRecord?.id === onboarding.employeeId;
+      if (!isOwner) {
+        if (!canManage(req)) throw ApiError.notFound('Onboarding not found');
+        await assertEmployeeInHrScope(req.user!.id, onboarding.employeeId);
+      }
+
+      const filePath = onboardingDocumentService.resolve(onboarding.documentUrl);
+      return res.download(filePath, onboarding.documentName, (error) => {
+        if (error) next(error);
+      });
+    } catch (error) {
       next(error);
     }
   }
@@ -177,6 +227,8 @@ export class OnboardingController {
       }
       await assertEmployeeInHrScope(req.user!.id, onboarding.employeeId);
 
+      assertOnboardingTransition(onboarding.status, status);
+
       const updateData = buildUpdateData(status, documentUrl, notes, req.user!.id);
 
       if (status && status !== onboarding.status) {
@@ -217,12 +269,18 @@ export class OnboardingController {
       }
       await assertEmployeeInHrScope(req.user!.id, onboarding.employeeId);
 
-      // Change status to pending instead of deleting
+      const documentUrl = onboarding.documentUrl;
+      // Preserve the checklist record while removing its uploaded content.
       await onboarding.update({
         status: 'pending',
-        documentUrl: '', // Set to empty string instead of null
-        submittedAt: undefined, // Set to undefined instead of null
-      });
+        documentUrl: '',
+        submittedAt: null,
+        reviewedBy: null,
+        reviewedAt: null,
+      } as any);
+      await onboardingDocumentService
+        .remove(documentUrl)
+        .catch((error) => logger.error(`Could not remove onboarding document content for ${onboarding.id}: ${error}`));
 
       res.json(
         ApiResponse({

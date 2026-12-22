@@ -1,6 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
 import { Op } from 'sequelize';
-import { db } from '../../db';
 import { ApiError } from '../../utils/api-error';
 import { ApprovalUtil } from '../../utils/approval.util';
 import { ApiResponse } from '../../utils/api-response';
@@ -35,13 +34,12 @@ export class LeaveController {
       throw ApiError.unauthenticated('User not authenticated');
     }
 
-    // Get employee record for current user
-    const employee = await Employee.findOne({
-      where: { email: user.email },
-    });
+    const employeeId = user.employeeRecord?.id;
+    if (!employeeId) throw ApiError.forbidden('An employee record is required to submit leave');
+    const employee = await Employee.findByPk(employeeId);
 
     if (!employee) {
-      throw ApiError.badRequest('Employee record not found for this user');
+      throw ApiError.forbidden('Employee record not found for this user');
     }
 
     // Validate leave dates

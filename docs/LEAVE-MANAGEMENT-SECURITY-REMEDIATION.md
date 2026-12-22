@@ -9,7 +9,7 @@
 
 The endpoint remains behind the existing token/fingerprint middleware and now also rejects missing controller user context. Cancellation is limited to the authenticated user's employee record. Supervisor and HR permissions do not imply cancellation authority. The existing status rule is unchanged: an owner may delete a non-approved request, while an approved request remains protected. The delete itself rechecks owner and non-approved status atomically so a concurrent approval cannot be deleted.
 
-The related Leave mutations were reviewed. Creation derives the employee from the authenticated user's email, and approval/rejection already requires the employee's current reporting supervisor and a pending request. No other mutation with the same missing owner/authority check was found.
+The related Leave mutations were reviewed. As of 22 Dec 2026, creation derives the employee exclusively from the authenticated user's verified `employeeRecord.id`/`users.employee_id` relationship; there is no email fallback. Approval/rejection requires the employee's current reporting supervisor and a pending request. No other mutation with the same missing owner/authority check was found.
 
 The review also confirmed the same record-authorization pattern in Leave reads. The list endpoint exposed all employees' leave rows, and employee history, balance and day-calculation endpoints accepted an arbitrary employee ID. They now reuse the existing Leave visibility rule: the authenticated employee may read their own information and a current supervisor may read a direct report's information. HR roles receive no implicit access. Leave types remain available to every authenticated user.
 
@@ -51,6 +51,10 @@ Focused frontend lint and the production build passed. The build retained the ex
 On 18 Dec 2026, personal Leave Management was corrected to show only the signed-in employee's page header and request action, leave balance summary and personal leave history. The permission-dependent **My Leave**, **Employee Leave** and embedded approval tabs were removed. HR Officer and HR Manager employee review remains under **HR resources → Leave Approvals**; supervisor direct-report decisions remain available through the existing secured route and notifications.
 
 This is a navigation and presentation correction only. The ownership, direct-report authorization and record-level rules above remain authoritative. No backend route, permission, migration or database data changed. The focused installed-Edge/MySQL rerun preserves the existing authorized cancellation and supervisor-decision evidence and adds role/navigation, responsive and loading/empty-state coverage.
+
+## Employee/Onboarding stabilization follow-up
+
+On 22 Dec 2026, supervisors with persisted direct reports gained **Team management → Leave Approvals**, so pending decisions are discoverable without relying only on a notification link. The review page now renders the already server-authorized leave collection and its embedded limited employee summary instead of calling the HR-only employee directory. It shows decision actions only when the signed-in employee is the requester's persisted supervisor; backend record authorization remains decisive. Installed Edge/MySQL verification approved an exact direct-report fixture through the rendered 390px view and removed the leave and notifications afterward. This introduced no permission, migration or organizational-scope mechanism.
 
 ## Remaining security ownership
 

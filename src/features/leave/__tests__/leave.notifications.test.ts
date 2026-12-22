@@ -60,7 +60,7 @@ describe('leave notification integration', () => {
     const employee = { id: 21, email: 'ada@example.com' };
     const created = leaveRecord({ id: 501, createdAt: SUBMITTED_AT });
     const notifyCalls: { eventType: string; payload: unknown }[] = [];
-    mock.method(Employee, 'findOne', async () => employee as any);
+    mock.method(Employee, 'findByPk', async (id) => (id === employee.id ? employee : null) as any);
     mock.method(Leave, 'create', async () => created as any);
     mock.method(Leave, 'findByPk', async () => created as any);
     mock.method(LeaveBalance, 'findOne', async () => null);
@@ -77,7 +77,7 @@ describe('leave notification integration', () => {
         covering_employee_id: 33,
       },
       files: [],
-      user: { id: 91, email: employee.email },
+      user: { id: 91, email: employee.email, employeeRecord: { id: employee.id } },
     } as any;
     const res = response();
 

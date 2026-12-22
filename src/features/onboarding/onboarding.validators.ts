@@ -2,7 +2,7 @@ import { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 
 const createOnboardingSchema = z.object({
-  employeeId: z.number().int('Employee ID must be an integer').min(1, 'Employee ID is required'),
+  employeeId: z.coerce.number().int('Employee ID must be an integer').min(1, 'Employee ID is required'),
   documentType: z.string().min(1, 'Document type is required'),
   documentName: z.string().min(1, 'Document name is required'),
   documentUrl: z.url('Invalid document URL').optional().nullable(),
@@ -32,7 +32,8 @@ const employeeIdParamSchema = z.object({
 const validate =
   (schema: z.ZodObject<any>, source: 'body' | 'params' | 'query' = 'body') =>
   (req: Request, res: Response, next: NextFunction) => {
-    schema.parse(req[source]);
+    const parsed = schema.parse(req[source]);
+    req[source] = parsed;
     next();
   };
 
