@@ -1,3 +1,5 @@
+import { Transaction } from 'sequelize';
+import { ApiError } from '../../utils/api-error';
 import { NotificationService } from '../notifications/notification.service';
 import { HRDocumentDeletionRequest } from './hr-document-deletion-request.model';
 
@@ -45,42 +47,21 @@ export class HRDocumentDeletionRequestRepository {
     return { deletions, count, page, rows };
   }
 
-  static async approve(id: number, reviewedBy: number, reviewerComment?: string) {
-    const deletion = await HRDocumentDeletionRequest.findByPk(id);
-    if (!deletion) {
-      return null;
-    }
-
-    const changes = {
-      status: 'APPROVED',
-      reviewedBy,
-      reviewerComment,
-      reviewedDate: new Date(),
-    } as const;
-    const [updated] = await HRDocumentDeletionRequest.update(changes, { where: { id, status: 'PENDING_APPROVAL' } });
-    if (!updated) return null;
-    deletion.set(changes);
-
-    return deletion;
+  static async findPendingItemIds() {
+    const requests = await HRDocumentDeletionRequest.findAll({
+      where: { status: 'PENDING_APPROVAL' },
+      attributes: ['documentOrFolderId'],
+    });
+    return new Set(requests.map((request) => request.documentOrFolderId));
   }
 
-  static async reject(id: number, reviewedBy: number, reviewerComment?: string) {
-    const deletion = await HRDocumentDeletionRequest.findByPk(id);
-    if (!deletion) {
-      return null;
-    }
-
-    const changes = {
-      status: 'REJECTED',
-      reviewedBy,
-      reviewerComment,
-      reviewedDate: new Date(),
-    } as const;
-    const [updated] = await HRDocumentDeletionRequest.update(changes, { where: { id, status: 'PENDING_APPROVAL' } });
-    if (!updated) return null;
-    deletion.set(changes);
-
-    return deletion;
+  /** Lock a pending request for a decision by someone other than its requester. */
+  static async lockForReview(id: number, reviewerId: number, transaction: Transaction) {
+    const request = await HRDocumentDeletionRequest.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!request) throw ApiError.notFound('Deletion request not found');
+    if (request.status !== 'PENDING_APPROVAL') throw ApiError.conflict('This deletion request has already been reviewed');
+    if (request.requestedBy === reviewerId) throw ApiError.forbidden('You cannot review your own deletion request');
+    return request;
   }
 
   static async delete(id: number) {

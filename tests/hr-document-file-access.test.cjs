@@ -15,23 +15,29 @@ require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: {
 const { HRDocumentController } = require('../src/features/hr-document/hr-document.controller');
 const { HRDocumentService } = require('../src/features/hr-document/hr-document.service');
 
-test('public file access requires every document associated with the file to be public', async () => {
+test('legacy file links require a public record, or document-management permission', async () => {
   let allowed = false;
   HRDocumentService.getFileAccessLevels = async () => [{ access_level: 'public' }];
-  await HRDocumentController.allowPublicFile({ path: '/handbook.pdf' }, {}, () => { allowed = true; });
+  const user = { permissions: [] };
+  await HRDocumentController.allowLegacyFile({ path: '/handbook.pdf', user }, {}, () => { allowed = true; });
   assert.equal(allowed, true);
   HRDocumentService.getFileAccessLevels = async () => [{ access_level: 'public' }, { access_level: 'private' }];
-  await assert.rejects(HRDocumentController.allowPublicFile({ path: '/handbook.pdf' }, {}, () => {}), { code: 404 });
+  await assert.rejects(HRDocumentController.allowLegacyFile({ path: '/handbook.pdf', user }, {}, () => {}), { code: 404 });
+  allowed = false;
+  const manager = { permissions: ['MANAGE_DOCUMENTS'] };
+  await HRDocumentController.allowLegacyFile({ path: '/handbook.pdf', user: manager }, {}, () => { allowed = true; });
+  assert.equal(allowed, true);
   HRDocumentService.getFileAccessLevels = async () => [];
-  await assert.rejects(HRDocumentController.allowPublicFile({ path: '/unknown.pdf' }, {}, () => {}), { code: 404 });
+  await assert.rejects(HRDocumentController.allowLegacyFile({ path: '/unknown.pdf', user: manager }, {}, () => {}), { code: 404 });
+  await assert.rejects(HRDocumentController.allowLegacyFile({ path: '/..%2Fsecret.pdf', user: manager }, {}, () => {}), { code: 404 });
 });
 
 test('private file download requires document-management permission', async () => {
-  HRDocumentService.getDocumentById = async () => ({ access_level: 'private', file_url: '/documents/contract.pdf' });
+  HRDocumentService.getDocumentById = async () => ({ name: 'Contract', access_level: 'private', file_url: '/documents/contract.pdf' });
   const req = { params: { id: '1' }, user: { permissions: ['VIEW_AUDIT_LOGS'] } };
   await assert.rejects(HRDocumentController.downloadDocument(req, {}, () => {}), { code: 403 });
   req.user.permissions = ['MANAGE_DOCUMENTS'];
   let fileName;
   await HRDocumentController.downloadDocument(req, { download: (_file, name) => { fileName = name; } }, () => {});
-  assert.equal(fileName, 'contract.pdf');
+  assert.equal(fileName, 'Contract.pdf');
 });

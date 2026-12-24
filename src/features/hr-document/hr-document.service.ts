@@ -1,13 +1,19 @@
-import { HRDocument } from './hr-document.model';
-import { HRFolder } from './hr-folder.model';
-import { HRDocumentDeletionRequest } from './hr-document-deletion-request.model';
+import { Op, Transaction, WhereOptions } from 'sequelize';
+import { db } from '../../db';
+import { NotificationService } from '../notifications/notification.service';
+import { HRDocument, HRDocumentAttributes } from './hr-document.model';
+import { hrDocumentStorage } from './hr-document.storage';
+import { HRFolderService } from './hr-folder.service';
 import { HRDocumentDeletionRequestRepository } from './hr-document-deletion-request.repository';
 import { ApiError } from '../../utils/api-error';
 import { logger } from '../../utils/logger';
 
 export class HRDocumentService {
-  static readonly getFileAccessLevels = (fileUrl: string) =>
-    HRDocument.findAll({ where: { file_url: fileUrl }, attributes: ['access_level'] });
+  /** MySQL ignores case and accents when comparing, so keep only exact matches: a similar name is a different file. */
+  static readonly getFileAccessLevels = async (fileUrl: string) => {
+    const documents = await HRDocument.findAll({ where: { file_url: fileUrl }, attributes: ['file_url', 'access_level'] });
+    return documents.filter((document) => document.file_url === fileUrl);
+  };
 
   /**
    * Create a document
@@ -37,20 +43,22 @@ export class HRDocumentService {
   }
 
   /**
-   * Get all documents with optional folder filter
+   * Get documents, optionally narrowed by folder, type, name and visibility
    */
-  static async getDocuments(folder_id?: string) {
+  static async getDocuments({
+    folderId,
+    documentType,
+    search,
+    publicOnly = false,
+  }: { folderId?: string; documentType?: string; search?: string; publicOnly?: boolean } = {}) {
     try {
-      const where: any = {};
-      if (folder_id) {
-        where.folder_id = folder_id;
-      }
-
-      const documents = await HRDocument.findAll({
-        where,
-        order: [['created_at', 'DESC']],
-      });
-      return documents;
+      const where: WhereOptions = {
+        ...(folderId ? { folder_id: folderId } : {}),
+        ...(documentType ? { document_type: documentType } : {}),
+        ...(search ? { name: { [Op.like]: `%${search}%` } } : {}),
+        ...(publicOnly ? { access_level: 'public' } : {}),
+      };
+      return await HRDocument.findAll({ where, order: [['created_at', 'DESC']] });
     } catch (error) {
       logger.error(`Error fetching documents: ${error}`);
       throw error;
@@ -102,13 +110,17 @@ export class HRDocumentService {
   /**
    * Update document
    */
-  static async updateDocument(id: string, updates: any) {
+  static async updateDocument(
+    id: string,
+    updates: Partial<Pick<HRDocumentAttributes, 'name' | 'document_type' | 'access_level' | 'folder_id'>>,
+  ) {
     try {
       const document = await HRDocument.findByPk(id);
       if (!document) {
         throw ApiError.notFound('Document not found');
       }
 
+      if (updates.folder_id) await HRFolderService.getFolderById(updates.folder_id);
       await document.update(updates);
       return document;
     } catch (error) {
@@ -150,57 +162,49 @@ export class HRDocumentService {
   }
 
   /**
-   * Delete document (only after approval)
+   * Record the decision and remove the item in one transaction, so a request is never approved without its deletion.
+   * Stored files are removed only after the commit.
    */
-  static async deleteDocument(id: string) {
-    try {
-      const document = await HRDocument.findByPk(id);
-      if (!document) {
-        throw ApiError.notFound('Document not found');
-      }
+  static async approveDeletion(id: number, reviewerId: number, reviewerComment?: string) {
+    const { request, fileUrls } = await db.transaction(async (transaction) => {
+      const pending = await HRDocumentDeletionRequestRepository.lockForReview(id, reviewerId, transaction);
+      const removed =
+        pending.deletionType === 'FOLDER'
+          ? await HRFolderService.destroyFolder(pending.documentOrFolderId, transaction)
+          : await this.destroyDocument(pending.documentOrFolderId, transaction);
+      await pending.update({ status: 'APPROVED', reviewedBy: reviewerId, reviewerComment }, { transaction });
+      NotificationService.notifyAfterCommit(transaction, 'DOCUMENTS_APPROVED', {
+        recordId: pending.id,
+        userId: pending.requestedBy,
+      });
+      return { request: pending, fileUrls: removed };
+    });
 
-      await document.destroy();
-      return { id };
-    } catch (error) {
-      logger.error(`Error deleting document: ${error}`);
-      throw error;
+    for (const fileUrl of fileUrls) {
+      await hrDocumentStorage
+        .remove(fileUrl)
+        .catch((error) => logger.error(`Could not remove stored content for deletion request ${id}: ${error}`));
     }
+    return request;
   }
 
-  /**
-   * Search documents by name
-   */
-  static async searchDocuments(search_term: string) {
-    try {
-      const { Op } = await import('sequelize');
-      const documents = await HRDocument.findAll({
-        where: {
-          name: {
-            [Op.like]: `%${search_term}%`,
-          },
-        },
-        order: [['created_at', 'DESC']],
+  static async rejectDeletion(id: number, reviewerId: number, reviewerComment: string) {
+    return db.transaction(async (transaction) => {
+      const pending = await HRDocumentDeletionRequestRepository.lockForReview(id, reviewerId, transaction);
+      await pending.update({ status: 'REJECTED', reviewedBy: reviewerId, reviewerComment }, { transaction });
+      NotificationService.notifyAfterCommit(transaction, 'DOCUMENTS_REJECTED', {
+        recordId: pending.id,
+        userId: pending.requestedBy,
       });
-      return documents;
-    } catch (error) {
-      logger.error(`Error searching documents: ${error}`);
-      throw error;
-    }
+      return pending;
+    });
   }
 
-  /**
-   * Get documents by type
-   */
-  static async getDocumentsByType(document_type: string) {
-    try {
-      const documents = await HRDocument.findAll({
-        where: { document_type },
-        order: [['created_at', 'DESC']],
-      });
-      return documents;
-    } catch (error) {
-      logger.error(`Error fetching documents by type: ${error}`);
-      throw error;
-    }
+  /** Returns the stored file references. An item already removed with its parent folder needs no further work. */
+  private static async destroyDocument(id: string, transaction: Transaction) {
+    const document = await HRDocument.findByPk(id, { transaction });
+    if (!document) return [];
+    await document.destroy({ transaction });
+    return [document.file_url];
   }
 }

@@ -47,6 +47,9 @@ const globalErrorHandler: ErrorRequestHandler = (err, req: Request, res: Respons
   logger.debug(serializeError(err));
   enrichErrorWithRequestDetails(err, req);
 
+  // Clients get a generic message, so keep the database error's identity (never its SQL) for diagnosis.
+  const cause = err instanceof BaseError ? { name: err.name, code: (err as any).parent?.code } : undefined;
+
   if (err instanceof BaseError) {
     err = handleSequelizeError(err);
   } else if (err instanceof ZodError) {
@@ -63,6 +66,7 @@ const globalErrorHandler: ErrorRequestHandler = (err, req: Request, res: Respons
     requestId: req?.requestId,
     message: err.message,
     name: err.name,
+    ...(cause ? { cause } : {}),
   });
 
   return res.status(err.code || 500).json({ success: false, message: err.message, data: {} });

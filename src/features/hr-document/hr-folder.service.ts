@@ -1,14 +1,28 @@
+import { Transaction } from 'sequelize';
 import { HRFolder } from './hr-folder.model';
 import { HRDocument } from './hr-document.model';
 import { HRDocumentDeletionRequestRepository } from './hr-document-deletion-request.repository';
 import { ApiError } from '../../utils/api-error';
 import { logger } from '../../utils/logger';
 
+export const DEFAULT_FOLDERS = [
+  'Employee Contracts',
+  'Company Policies',
+  'Performance Reviews',
+  'Onboarding Documents',
+  'Memos & Announcements',
+  'Templates',
+];
+
+type FolderNode = Record<string, unknown> & { id: string; children: FolderNode[] };
+
+const isDefaultFolder = (folder: HRFolder) => !folder.parent_folder_id && DEFAULT_FOLDERS.includes(folder.name);
+
 export class HRFolderService {
   /**
    * Create a folder
    */
-  static async createFolder(name: string, parent_folder_id?: string) {
+  static async createFolder(name: string, parent_folder_id?: string | null) {
     try {
       // Check if parent folder exists (if provided)
       if (parent_folder_id) {
@@ -17,6 +31,8 @@ export class HRFolderService {
           throw ApiError.notFound('Parent folder not found');
         }
       }
+
+      await this.assertNameAvailable(name, parent_folder_id ?? null);
 
       const folder = await HRFolder.create({
         name,
@@ -93,42 +109,60 @@ export class HRFolderService {
   }
 
   /**
-   * Get folder hierarchy
+   * Folders a user without document-management permission may see: root folders, plus any folder on the path to a
+   * public document.
    */
-  static async getFolderHierarchy(parent_folder_id?: string) {
-    try {
-      const folders = await HRFolder.findAll({
-        where: { parent_folder_id: parent_folder_id || undefined },
-        order: [['created_at', 'ASC']],
-      });
+  static filterToPublic(folders: HRFolder[], publicFolderIds: Set<string>) {
+    const byId = new Map(folders.map((folder) => [folder.id, folder]));
+    const visible = new Set<string>();
+    for (const folderId of publicFolderIds) {
+      let folder = byId.get(folderId);
+      while (folder && !visible.has(folder.id)) {
+        visible.add(folder.id);
+        folder = byId.get(folder.parent_folder_id);
+      }
+    }
+    return folders.filter((folder) => !folder.parent_folder_id || visible.has(folder.id));
+  }
 
-      // Recursively get subfolders
-      const hierarchyPromises = folders.map(async (folder) => {
-        const subfolders = await this.getFolderHierarchy(folder.id);
-        return {
-          ...folder.toJSON(),
-          children: subfolders,
-        };
-      });
+  /**
+   * Nest a flat folder list below the given parent (or the root)
+   */
+  static buildHierarchy(folders: HRFolder[], parentId: string | null = null): FolderNode[] {
+    return folders
+      .filter((folder) => (folder.parent_folder_id ?? null) === parentId)
+      .map((folder) => ({ ...folder.toJSON(), id: folder.id, children: this.buildHierarchy(folders, folder.id) }));
+  }
 
-      return Promise.all(hierarchyPromises);
-    } catch (error) {
-      logger.error(`Error fetching folder hierarchy: ${error}`);
-      throw error;
+  private static async assertNameAvailable(name: string, parentId: string | null, exceptId?: string) {
+    const existing = await HRFolder.findOne({ where: { name, parent_folder_id: parentId } as any });
+    if (existing && existing.id !== exceptId) throw ApiError.conflict('A folder with this name already exists here');
+  }
+
+  private static async assertValidParent(id: string, parentId: string) {
+    const parents = new Map((await this.getFolders()).map((folder) => [folder.id, folder.parent_folder_id]));
+    if (!parents.has(parentId)) throw ApiError.notFound('Parent folder not found');
+    for (let current: string | null | undefined = parentId; current; current = parents.get(current)) {
+      if (current === id) throw ApiError.badRequest('A folder cannot be moved inside itself');
     }
   }
 
   /**
    * Update folder
    */
-  static async updateFolder(id: string, updates: any) {
+  static async updateFolder(id: string, updates: { name?: string; parent_folder_id?: string | null }) {
     try {
       const folder = await HRFolder.findByPk(id);
       if (!folder) {
         throw ApiError.notFound('Folder not found');
       }
 
-      await folder.update(updates);
+      if (isDefaultFolder(folder)) throw ApiError.conflict('Default folders cannot be renamed or moved');
+      const parentId = updates.parent_folder_id === undefined ? folder.parent_folder_id : updates.parent_folder_id;
+      if (parentId) await this.assertValidParent(id, parentId);
+      await this.assertNameAvailable(updates.name ?? folder.name, parentId, id);
+
+      await folder.update(updates as { name?: string; parent_folder_id?: string });
       return folder;
     } catch (error) {
       logger.error(`Error updating folder: ${error}`);
@@ -145,6 +179,8 @@ export class HRFolderService {
       if (!folder) {
         throw ApiError.notFound('Folder not found');
       }
+
+      if (isDefaultFolder(folder)) throw ApiError.conflict('Default folders cannot be deleted');
 
       // Check if there's already a pending deletion request
       const existingRequest = await HRDocumentDeletionRequestRepository.findPendingByItemId(id);
@@ -169,30 +205,23 @@ export class HRFolderService {
   }
 
   /**
-   * Delete folder (only after approval)
+   * Delete a folder, its subfolders and their documents (only after approval). Returns the stored file references.
    */
-  static async deleteFolder(id: string) {
-    try {
-      const folder = await HRFolder.findByPk(id);
-      if (!folder) {
-        throw ApiError.notFound('Folder not found');
-      }
+  static async destroyFolder(id: string, transaction: Transaction): Promise<string[]> {
+    const folder = await HRFolder.findByPk(id, { transaction });
+    if (!folder) return [];
 
-      // Delete all documents in this folder
-      await HRDocument.destroy({ where: { folder_id: id } });
+    const documents = await HRDocument.findAll({ where: { folder_id: id }, attributes: ['id', 'file_url'], transaction });
+    const fileUrls = documents.map((document) => document.file_url);
+    await HRDocument.destroy({ where: { folder_id: id }, transaction });
 
-      // Recursively delete subfolders
-      const subfolders = await this.getSubfolders(id);
-      for (const subfolder of subfolders) {
-        await this.deleteFolder(subfolder.id);
-      }
-
-      await folder.destroy();
-      return { id };
-    } catch (error) {
-      logger.error(`Error deleting folder: ${error}`);
-      throw error;
+    const subfolders = await HRFolder.findAll({ where: { parent_folder_id: id }, transaction });
+    for (const subfolder of subfolders) {
+      fileUrls.push(...(await this.destroyFolder(subfolder.id, transaction)));
     }
+
+    await folder.destroy({ transaction });
+    return fileUrls;
   }
 
   /**

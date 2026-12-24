@@ -3015,7 +3015,9 @@ paths:
     post:
       tags: [HR Documents]
       summary: Upload a document
-      description: Requires MANAGE_DOCUMENTS permission. Supports multipart uploads.
+      description: >-
+        Requires MANAGE_DOCUMENTS permission. Accepts one PDF, Word, Excel, PowerPoint, text, CSV, PNG or JPEG file up to
+        50 MB; the content must match the file extension.
       requestBody:
         required: true
         content:
@@ -3026,15 +3028,24 @@ paths:
                 file:
                   type: string
                   format: binary
-                folderId:
-                  type: integer
-                title:
+                name:
                   type: string
+                document_type:
+                  type: string
+                  enum: [contract, policy, memo, performance_review, other]
+                folder_id:
+                  type: string
+                  format: uuid
                 access_level:
                   type: string
+                  enum: [private, public]
       responses:
         '201':
           description: Document created
+        '400':
+          description: Missing, empty, unsupported or mismatched file, or invalid details
+        '413':
+          description: File is larger than 50 MB
 
   /hr-documents/documents/{id}:
     get:

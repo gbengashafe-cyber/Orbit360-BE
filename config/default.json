@@ -13,5 +13,7 @@
     "storageServer": "/"
   },
   "leaveDocuments": { "storagePath": "storage/leave-documents" },
+  "hrDocuments": { "storagePath": "storage/hr-documents" },
+  "onboardingDocuments": { "storagePath": "storage/onboarding" },
   "ldapsUrl": "ldaps:\\domain.com:639"
 }

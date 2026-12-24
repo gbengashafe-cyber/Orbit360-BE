@@ -1,30 +1,85 @@
-import { NotificationService } from '../notifications/notification.service';
 import { NextFunction, Request, Response } from 'express';
 import path from 'node:path';
+import { Op } from 'sequelize';
 import { ApiError } from '../../utils/api-error';
 import { ApiResponse } from '../../utils/api-response';
 import { logger } from '../../utils/logger';
 import { HRDocumentService } from './hr-document.service';
-import { HRFolderService } from './hr-folder.service';
+import { DEFAULT_FOLDERS, HRFolderService } from './hr-folder.service';
+import { hrDocumentStorage } from './hr-document.storage';
 import { HRDocumentDeletionRequestRepository } from './hr-document-deletion-request.repository';
 import { HRFolder } from './hr-folder.model';
 import { Onboarding } from '../onboarding/onboarding.model';
+import { Employee } from '../employee/employee.model';
+import { optionalHrEmployeeWhere } from '../../dashboard/hr-dashboard/hr-workflow-scope';
 
-const DEFAULT_FOLDERS = [
-  'Employee Contracts',
-  'Company Policies',
-  'Performance Reviews',
-  'Onboarding Documents',
-  'Memos & Announcements',
-  'Templates',
-];
+const hasPermission = (req: Request, permission: string) => Boolean(req.user?.permissions?.includes(permission));
+const queryText = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined);
+
+/** Document uploads predating private storage live in public/documents; everything newer uses an opaque private key. */
+const resolveStoredFile = (fileUrl: string) => {
+  if (hrDocumentStorage.isManaged(fileUrl)) return hrDocumentStorage.resolve(fileUrl);
+  if (!fileUrl.startsWith('/documents/')) throw ApiError.badRequest('This document is not stored locally');
+  const fileName = decodeURIComponent(fileUrl.slice('/documents/'.length));
+  if (!fileName || path.basename(fileName) !== fileName) throw ApiError.notFound('Document not found');
+  return path.resolve('public/documents', fileName);
+};
+
+const downloadName = (name: string, filePath: string) => {
+  const extension = path.extname(filePath);
+  return extension && !name.toLowerCase().endsWith(extension.toLowerCase()) ? `${name}${extension}` : name;
+};
+
+/**
+ * Submitted and approved onboarding files appear beside HR documents only for users who may also open them through the
+ * onboarding API: MANAGE_ONBOARDING within their effective HR organizational scope. Onboarding still owns the records.
+ */
+const findOnboardingDocuments = async (
+  req: Request,
+  { folderId, documentType, search }: { folderId?: string; documentType?: string; search?: string },
+) => {
+  if (!hasPermission(req, 'MANAGE_DOCUMENTS') || !hasPermission(req, 'MANAGE_ONBOARDING') || documentType) return [];
+  const folder = await HRFolder.findOne({ where: { name: 'Onboarding Documents', parent_folder_id: null } as any });
+  if (folderId && folderId !== folder?.id) return [];
+  const employeeWhere = await optionalHrEmployeeWhere(req.user!.id);
+  if (!employeeWhere) return [];
+
+  const records: any[] = await Onboarding.findAll({
+    where: { status: ['submitted', 'approved'], documentUrl: { [Op.ne]: '' } } as any,
+    attributes: ['id', 'documentType', 'documentName', 'documentUrl', 'status', 'submittedAt'],
+    include: [
+      { model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName'], required: true, where: employeeWhere },
+    ],
+    order: [['submittedAt', 'DESC']],
+  });
+  return records
+    .filter((record) => !search || record.documentName.toLowerCase().includes(search.toLowerCase()))
+    .map((record) => ({
+      id: `onboarding_${record.id}`,
+      onboarding_id: record.id,
+      name: record.documentName,
+      employee_name: `${record.employee.firstName} ${record.employee.lastName}`.trim(),
+      document_type: record.documentType.toLowerCase().replace(/\s+/g, '_'),
+      file_url: record.documentUrl,
+      folder_id: folder?.id ?? null,
+      access_level: 'private',
+      created_at: record.submittedAt,
+      source: 'onboarding',
+      onboarding_status: record.status,
+    }));
+};
 
 export class HRDocumentController {
-  static async allowPublicFile(req: Request, _res: Response, next: NextFunction) {
+  /**
+   * Direct /documents links from before private storage. Callers are already signed in: "public" means every employee,
+   * not the internet.
+   */
+  static async allowLegacyFile(req: Request, _res: Response, next: NextFunction) {
     const fileName = decodeURIComponent(req.path.slice(1));
     if (!fileName || path.basename(fileName) !== fileName) throw ApiError.notFound('Document not found');
     const documents = await HRDocumentService.getFileAccessLevels(`/documents/${fileName}`);
-    if (!documents.length || documents.some((document) => document.access_level !== 'public')) {
+    const isPublic = documents.every((document) => document.access_level === 'public');
+    if (!documents.length || (!isPublic && !hasPermission(req, 'MANAGE_DOCUMENTS'))) {
       throw ApiError.notFound('Document not found');
     }
     next();
@@ -35,11 +90,12 @@ export class HRDocumentController {
     if (document.access_level !== 'public' && !req.user?.permissions?.includes('MANAGE_DOCUMENTS')) {
       throw ApiError.forbidden('You do not have permission to access this document');
     }
-    if (!document.file_url.startsWith('/documents/')) throw ApiError.badRequest('This document is not stored locally');
-    const fileName = decodeURIComponent(document.file_url.slice('/documents/'.length));
-    if (!fileName || path.basename(fileName) !== fileName) throw ApiError.notFound('Document not found');
-    return res.download(path.resolve('public/documents', fileName), fileName, (error) => {
-      if (error) next(error);
+    const filePath = resolveStoredFile(document.file_url);
+    return res.download(filePath, downloadName(document.name, filePath), (error) => {
+      if (!error) return;
+      logger.error(`Error downloading document ${document.id}: ${error}`);
+      if (res.headersSent) return;
+      next((error as NodeJS.ErrnoException).code === 'ENOENT' ? ApiError.notFound('The document file is missing') : error);
     });
   }
 
@@ -86,52 +142,17 @@ export class HRDocumentController {
   // ============ DOCUMENTS ============
 
   static async createDocument(req: Request, res: Response, next: NextFunction) {
+    let storedFile: string | undefined;
     try {
-      const { name, document_type, folder_id, access_level } = req.body;
-      const files = (req as any).files || [];
+      const { name, document_type, folder_id, access_level, file_url } = req.body;
+      const file = (req as Request & { file?: Express.Multer.File }).file;
+      if (!file && !file_url) throw ApiError.badRequest('Choose a file to upload');
+      if (folder_id) await HRFolderService.getFolderById(folder_id);
 
-      // Check if file was uploaded or file_url provided
-      let file_url = req.body.file_url;
-
-      if (!name) {
-        throw ApiError.badRequest('Document name is required');
-      }
-
-      // If file is uploaded, save to disk
-      if (files.length > 0) {
-        const file = files[0];
-        // Generate unique filename
-        const timestamp = Date.now();
-        const fileName = `doc_${timestamp}_${file.originalname}`;
-        const uploadDir = 'public/documents';
-
-        // Ensure directory exists
-        const fs = await import('fs');
-        if (!fs.existsSync(uploadDir)) {
-          fs.mkdirSync(uploadDir, { recursive: true });
-        }
-
-        // Write file to disk
-        const filePath = `${uploadDir}/${fileName}`;
-        fs.writeFileSync(filePath, file.buffer);
-
-        // Store relative URL
-        file_url = `/documents/${fileName}`;
-      } else if (!file_url) {
-        throw ApiError.badRequest('Either file upload or file_url is required');
-      }
-
-      // Validate that folder exists if folder_id is provided
-      if (folder_id) {
-        const folder = await HRFolderService.getFolderById(folder_id);
-        if (!folder) {
-          throw ApiError.badRequest('Specified folder does not exist');
-        }
-      }
-
+      storedFile = file ? await hrDocumentStorage.store(file) : undefined;
       const document = await HRDocumentService.createDocument(
         name,
-        file_url,
+        storedFile ?? file_url,
         document_type,
         folder_id,
         access_level,
@@ -145,6 +166,7 @@ export class HRDocumentController {
         }),
       );
     } catch (error) {
+      if (storedFile) await hrDocumentStorage.remove(storedFile).catch(() => undefined);
       logger.error(`Error creating document: ${error}`);
       next(error);
     }
@@ -152,74 +174,25 @@ export class HRDocumentController {
 
   static async getDocuments(req: Request, res: Response, next: NextFunction) {
     try {
-      logger.info(`[getDocuments] Request received. User: ${req.user?.id}, Profile type: ${req.user?.profileType}`);
-
-      const { folder_id, search, document_type } = req.query;
-      const userPermissions = req.user?.permissions || [];
-      const hasManageDocsPermission = userPermissions.includes('MANAGE_DOCUMENTS');
-
-      // Get HR documents
-      let hrDocuments: any;
-
-      if (search) {
-        hrDocuments = await HRDocumentService.searchDocuments(String(search));
-      } else if (document_type) {
-        hrDocuments = await HRDocumentService.getDocumentsByType(String(document_type));
-      } else if (folder_id) {
-        hrDocuments = await HRDocumentService.getDocuments(String(folder_id));
-      } else {
-        hrDocuments = await HRDocumentService.getDocuments();
-      }
-
-      // Filter documents based on user permissions
-      // HR (MANAGE_DOCUMENTS) can see all documents
-      // Employees can only see public documents
-      if (!hasManageDocsPermission) {
-        hrDocuments = (hrDocuments || []).filter((doc: any) => doc.access_level === 'public');
-      }
-
-      // Get Onboarding Documents folder
-      const onboardingFolder = await HRFolder.findOne({
-        where: { name: 'Onboarding Documents' } as any,
-      });
-      // Only use it if it has no parent (is a root folder)
-      const onboardingFolderId =
-        onboardingFolder?.parent_folder_id == null || onboardingFolder?.parent_folder_id == undefined
-          ? onboardingFolder?.id
-          : null;
-
-      // Onboarding records are employee documents, not public company documents.
-      const onboardingDocuments = hasManageDocsPermission
-        ? await Onboarding.findAll({
-            where: { status: 'submitted' },
-            attributes: ['id', 'documentType', 'documentName', 'documentUrl', 'submittedAt'],
-            limit: 100,
-            order: [['submittedAt', 'DESC']],
-          })
-        : [];
-
-      // Transform onboarding documents to match HR document format
-      const transformedOnboardingDocs = onboardingDocuments.map((doc: any) => ({
-        id: `onboarding_${doc.id}`,
-        name: doc.documentName,
-        document_type: doc.documentType.toLowerCase().replace(/\s+/g, '_'),
-        file_url: doc.documentUrl,
-        folder_id: onboardingFolderId || null,
-        access_level: 'private',
-        created_at: doc.submittedAt,
-        source: 'onboarding',
+      const filters = {
+        folderId: queryText(req.query.folder_id),
+        documentType: queryText(req.query.document_type),
+        search: queryText(req.query.search),
+      };
+      const canManage = hasPermission(req, 'MANAGE_DOCUMENTS');
+      const [documents, onboardingDocuments, pendingItemIds] = await Promise.all([
+        HRDocumentService.getDocuments({ ...filters, publicOnly: !canManage }),
+        findOnboardingDocuments(req, filters),
+        canManage ? HRDocumentDeletionRequestRepository.findPendingItemIds() : null,
+      ]);
+      const hrDocuments = documents.map((document) => ({
+        ...document.toJSON(),
+        ...(pendingItemIds ? { pending_deletion: pendingItemIds.has(document.id) } : {}),
       }));
-
-      // Combine both sources
-      const allDocuments = [...(hrDocuments || []), ...transformedOnboardingDocs];
-
-      logger.info(
-        `[getDocuments] Returning ${allDocuments?.length || 0} documents (${hrDocuments?.length || 0} HR + ${transformedOnboardingDocs?.length || 0} onboarding). User has MANAGE_DOCUMENTS permission: ${hasManageDocsPermission}`,
-      );
 
       res.json(
         ApiResponse({
-          data: allDocuments || [],
+          data: [...hrDocuments, ...onboardingDocuments],
           message: 'Documents fetched successfully',
         }),
       );
@@ -318,54 +291,29 @@ export class HRDocumentController {
 
   static async getFolders(req: Request, res: Response, next: NextFunction) {
     try {
-      const userJobRole = req.user?.employeeRecord?.jobRoleId;
-      const userPermissions = req.user?.permissions || [];
-      const hasManageDocsPermission = userPermissions.includes('MANAGE_DOCUMENTS');
-      logger.info(`[getFolders] User jobRoleId: ${userJobRole}, hasManageDocsPermission: ${hasManageDocsPermission}`);
+      const canManage = hasPermission(req, 'MANAGE_DOCUMENTS');
+      const parentId = queryText(req.query.parent_id) ?? null;
 
-      const { hierarchy, parent_id } = req.query;
-
-      let folders: any;
-
-      if (hierarchy === 'true') {
-        // Get full hierarchy
-        folders = await HRFolderService.getFolderHierarchy(parent_id ? String(parent_id) : undefined);
-      } else if (parent_id) {
-        // Get subfolders of a specific folder
-        folders = await HRFolderService.getSubfolders(String(parent_id));
-      } else {
-        // Get only root folders (no parent)
-        folders = await HRFolderService.getRootFolders();
-
-        // Auto-initialize if no folders exist
-        if ((!folders || folders.length === 0) && hasManageDocsPermission) {
-          logger.info('[getFolders] No folders found. Auto-initializing default folders...');
-          for (const folderName of DEFAULT_FOLDERS) {
-            await HRFolderService.createFolder(folderName);
-          }
-          folders = await HRFolderService.getRootFolders();
+      let folders = await HRFolderService.getFolders();
+      if (!folders.length && canManage) {
+        for (const folderName of DEFAULT_FOLDERS) {
+          await HRFolderService.createFolder(folderName);
         }
+        folders = await HRFolderService.getFolders();
       }
-
-      // Filter folders for non-HR users: only show folders with public documents
-      if (!hasManageDocsPermission && folders) {
-        const allDocuments = await HRDocumentService.getDocuments();
-        const publicDocumentFolderIds = new Set(
-          (allDocuments || [])
-            .filter((doc: any) => doc.access_level === 'public')
-            .map((doc: any) => doc.folder_id)
-            .filter(Boolean),
-        );
-
-        // Keep folders that have public documents or are empty (to show folder structure)
-        folders = folders.filter((folder: any) => publicDocumentFolderIds.has(folder.id) || !folder.parent_folder_id);
+      if (canManage) {
+        const pendingItemIds = await HRDocumentDeletionRequestRepository.findPendingItemIds();
+        folders.forEach((folder) => folder.setDataValue('pending_deletion' as any, pendingItemIds.has(folder.id)));
+      } else {
+        folders = await HRDocumentController.visibleFolders(folders);
       }
-
-      logger.info(`[getFolders] Returning ${folders?.length || 0} folders`);
 
       res.json(
         ApiResponse({
-          data: folders,
+          data:
+            req.query.hierarchy === 'true'
+              ? HRFolderService.buildHierarchy(folders, parentId)
+              : folders.filter((folder) => (folder.parent_folder_id ?? null) === parentId),
           message: 'Folders fetched successfully',
         }),
       );
@@ -375,10 +323,19 @@ export class HRDocumentController {
     }
   }
 
+  private static async visibleFolders(folders: HRFolder[]) {
+    const documents = await HRDocumentService.getDocuments({ publicOnly: true });
+    const folderIds = documents.map((document) => document.folder_id).filter((id): id is string => Boolean(id));
+    return HRFolderService.filterToPublic(folders, new Set(folderIds));
+  }
+
   static async getFolderById(req: Request, res: Response, next: NextFunction) {
     try {
-      const { id } = req.params;
-      const folder = await HRFolderService.getFolderById(id);
+      const folder = await HRFolderService.getFolderById(req.params.id);
+      if (!hasPermission(req, 'MANAGE_DOCUMENTS')) {
+        const visible = await HRDocumentController.visibleFolders(await HRFolderService.getFolders());
+        if (!visible.some(({ id }) => id === folder.id)) throw ApiError.notFound('Folder not found');
+      }
 
       res.json(ApiResponse({ data: folder, message: 'Folder fetched successfully' }));
     } catch (error) {
@@ -466,23 +423,9 @@ export class HRDocumentController {
         throw ApiError.unauthenticated('User ID is required');
       }
 
-      // Approve the deletion request
-      const approved = await HRDocumentDeletionRequestRepository.approve(Number(id), userId, reviewerComment);
-
-      if (!approved) {
-        throw ApiError.notFound('Deletion request not found');
-      }
-
-      // Now delete the actual document or folder
-      if (approved.deletionType === 'DOCUMENT') {
-        await HRDocumentService.deleteDocument(approved.documentOrFolderId);
-      } else if (approved.deletionType === 'FOLDER') {
-        await HRFolderService.deleteFolder(approved.documentOrFolderId);
-      }
-
-      await NotificationService.notify('DOCUMENTS_APPROVED', { recordId: approved.id, userId: approved.requestedBy });
+      const approved = await HRDocumentService.approveDeletion(Number(id), userId, reviewerComment);
       logger.info(
-        `[approveDeletion] ${approved.deletionType} (ID: ${approved.documentOrFolderId}) deletion approved by user ${userId}. Comment: ${reviewerComment || 'N/A'}`,
+        `[approveDeletion] ${approved.deletionType} (ID: ${approved.documentOrFolderId}) deletion approved by user ${userId}`,
       );
 
       res.json(
@@ -508,19 +451,12 @@ export class HRDocumentController {
       }
 
       // Validate that rejection reason is provided
-      if (!reviewerComment || reviewerComment.trim() === '') {
+      if (typeof reviewerComment !== 'string' || !reviewerComment.trim()) {
         throw ApiError.badRequest('Rejection reason is required');
       }
 
-      // Reject the deletion request
-      const rejected = await HRDocumentDeletionRequestRepository.reject(Number(id), userId, reviewerComment);
-
-      if (!rejected) {
-        throw ApiError.notFound('Deletion request not found');
-      }
-
-      await NotificationService.notify('DOCUMENTS_REJECTED', { recordId: rejected.id, userId: rejected.requestedBy });
-      logger.info(`[rejectDeletion] ${rejected.deletionType} deletion rejected by user ${userId}. Reason: ${reviewerComment}`);
+      const rejected = await HRDocumentService.rejectDeletion(Number(id), userId, reviewerComment.trim());
+      logger.info(`[rejectDeletion] ${rejected.deletionType} deletion rejected by user ${userId}`);
 
       res.json(
         ApiResponse({

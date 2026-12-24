@@ -35,6 +35,7 @@ import { recruitmentRoutes } from './features/recruitment/recruitment.routes';
 import { trainingRequestRoutes } from './features/training/training-request.routes';
 import { userRoutes } from './features/users/user.router';
 import { authorizationRoutes } from './pending-authorization/pending-authorization.routes';
+import { validateAuthToken } from './features/authentication/auth.middleware';
 import { ApiError } from './utils/api-error';
 import { globalErrorHandler } from './utils/global-error-handler';
 import { logger } from './utils/logger';
@@ -92,7 +93,12 @@ app.use(
 
 app.use(cookieParser());
 
-app.use('/documents', HRDocumentController.allowPublicFile, express.static(path.join(process.cwd(), 'public/documents')));
+app.use(
+  '/documents',
+  validateAuthToken,
+  HRDocumentController.allowLegacyFile,
+  express.static(path.join(process.cwd(), 'public/documents')),
+);
 
 app.use(
   express.json({

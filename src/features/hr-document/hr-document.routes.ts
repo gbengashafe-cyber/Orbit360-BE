@@ -1,20 +1,16 @@
 import { Router } from 'express';
-import multer from 'multer';
 import { validateAuthToken } from '../authentication/auth.middleware';
 import { hasRequiredPermission } from '../../utils/check-permission';
 import { HRDocumentController } from './hr-document.controller';
+import { receiveDocumentFile, validateDocumentContent } from './hr-document.upload';
+import {
+  validateCreateDocument,
+  validateCreateFolder,
+  validateUpdateDocument,
+  validateUpdateFolder,
+} from './hr-document.validators';
 
 const router = Router();
-
-// Configure multer for HR document file uploads
-const storage = multer.memoryStorage();
-const upload = multer({
-  storage,
-  limits: {
-    fileSize: 50 * 1024 * 1024, // 50MB per file
-    files: 10, // max 10 files
-  },
-});
 
 // Initialize default folders - HR only
 router.post(
@@ -29,13 +25,21 @@ router.post(
   '/documents',
   validateAuthToken,
   hasRequiredPermission('MANAGE_DOCUMENTS'),
-  upload.any(),
+  receiveDocumentFile,
+  validateDocumentContent,
+  validateCreateDocument,
   HRDocumentController.createDocument,
 );
 router.get('/documents', validateAuthToken, HRDocumentController.getDocuments); // All users can view (filtered by access_level)
 router.get('/documents/:id/content', validateAuthToken, HRDocumentController.downloadDocument);
 router.get('/documents/:id', validateAuthToken, HRDocumentController.getDocumentById); // All users can view (filtered by access_level)
-router.put('/documents/:id', validateAuthToken, hasRequiredPermission('MANAGE_DOCUMENTS'), HRDocumentController.updateDocument);
+router.put(
+  '/documents/:id',
+  validateAuthToken,
+  hasRequiredPermission('MANAGE_DOCUMENTS'),
+  validateUpdateDocument,
+  HRDocumentController.updateDocument,
+);
 router.delete(
   '/documents/:id',
   validateAuthToken,
@@ -44,10 +48,22 @@ router.delete(
 );
 
 // Folders - Create/Update/Delete require MANAGE_DOCUMENTS permission, but GET is open for all authenticated users
-router.post('/folders', validateAuthToken, hasRequiredPermission('MANAGE_DOCUMENTS'), HRDocumentController.createFolder);
+router.post(
+  '/folders',
+  validateAuthToken,
+  hasRequiredPermission('MANAGE_DOCUMENTS'),
+  validateCreateFolder,
+  HRDocumentController.createFolder,
+);
 router.get('/folders', validateAuthToken, HRDocumentController.getFolders); // All users can view (filtered by public docs)
 router.get('/folders/:id', validateAuthToken, HRDocumentController.getFolderById); // All users can view
-router.put('/folders/:id', validateAuthToken, hasRequiredPermission('MANAGE_DOCUMENTS'), HRDocumentController.updateFolder);
+router.put(
+  '/folders/:id',
+  validateAuthToken,
+  hasRequiredPermission('MANAGE_DOCUMENTS'),
+  validateUpdateFolder,
+  HRDocumentController.updateFolder,
+);
 router.delete('/folders/:id', validateAuthToken, hasRequiredPermission('MANAGE_DOCUMENTS'), HRDocumentController.deleteFolder);
 
 // Deletion Requests - HR managers only

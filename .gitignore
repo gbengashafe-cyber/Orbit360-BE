@@ -148,5 +148,8 @@ create-admin-employee.ts
 create-departments.ts
 
 # Uploaded documents
-public/documents/
+public/documents/*
+!public/documents/.htaccess
 storage/leave-documents/
+storage/onboarding/
+storage/hr-documents/
