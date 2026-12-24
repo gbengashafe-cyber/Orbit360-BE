@@ -2,6 +2,7 @@ import { CreationAttributes, Transaction, WhereOptions } from 'sequelize';
 import { db } from '../../db';
 import { Employee } from '../employee/employee.model';
 import { ReadAllProps } from '../employee/employee.repository';
+import { attachEmployeeDetails } from './payroll-employee-details';
 import { PayrollBatch } from './payroll-batch.model';
 import { Payroll, payrollStatus } from './payroll.model';
 
@@ -66,7 +67,7 @@ export class PayrollRepository {
 
     return {
       count,
-      rows: data,
+      rows: await attachEmployeeDetails(data),
       totalGrossPay: totals?.totalGrossPay || 0,
       totalNetPay: totals?.totalNetPay || 0,
     };
@@ -111,13 +112,18 @@ export class PayrollRepository {
       where.payPeriod = filters.payPeriod;
     }
 
-    return Payroll.findAndCountAll({
+    const { count, rows: payrolls } = await Payroll.findAndCountAll({
       where,
       limit: rows,
       offset,
-      order: [['createdAt', 'DESC']],
+      // One row per employee and period, so this order is stable across pages.
+      order: [
+        ['payPeriod', 'DESC'],
+        ['id', 'DESC'],
+      ],
       include: [{ model: Employee, as: 'employee', attributes: ['id', 'firstName', 'lastName'] }],
     });
+    return { count, rows: await attachEmployeeDetails(payrolls) };
   };
 
   static readonly cancelBatch = async (id: number, transaction: Transaction) => {
