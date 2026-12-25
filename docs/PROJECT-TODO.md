@@ -86,9 +86,9 @@ The three workstreams below run in coordination. Sequence indicates current prio
 | ID | Priority | Finding | Where |
 | --- | --- | --- | --- |
 | S1 | High | A failed load looks like an empty list ("No loans found", "No payslips found", "No pending approvals", ₦0 totals), sometimes with no message at all. Use `DataPanel` with its error and "Try again" state. | Employee and HR loans, training requests and review, Exit Management, Exit Review, Payroll, Employees, Authorization Center. Payslips fixed with F1 |
-| S2 | High | At 390px the shared pagination pushes "Next" about 50px off screen, reachable only by scrolling sideways. Let it wrap. It also gives two controls the same `id`. | `components/shared/pagination.jsx` |
-| S3 | High | Unnamed controls: the shared search box and its clear button, and icon-only refresh buttons. | `debounced-search.jsx`; Employees, complaints, Notifications, loans, training review |
-| S4 | High | Muted text measures 4.0–4.3:1 on grey (table headers, inactive tabs, page captions); WCAG AA needs 4.5:1. Darken `--muted-foreground` once, with designer approval. | `src/index.css`, `DESIGN.md` gray-500 |
+| S2 | Fixed | The shared pagination now wraps, so "Next" stays on screen at 390px and 320px, and its two selects have separate ids and names (B1, 24 Dec 2026). | `components/shared/pagination.jsx` |
+| S3 | Fixed | The shared search box, its clear button and the icon-only refresh buttons have accessible names; clearing by button returns focus to the search box (B1, 24 Dec 2026). | `debounced-search.jsx`; Employees, complaints, Notifications, loans, training review |
+| S4 | Fixed | `--muted-foreground` and `gray-500` darkened from `#6B7689` to `#636D7E`, as approved: 5.2:1 on white, 4.9:1 on gray-50, 4.6:1 on gray-100 (B1, 24 Dec 2026). | `src/index.css`, `DESIGN.md` gray-500 |
 | S5 | Medium | Error toasts stay until dismissed, follow the user to later pages, stack up and cover the title and bell on mobile. Page-load and access errors belong in the page, not a toast. | Recruitment Approvals and most S1 pages |
 | S6 | Medium | Three validation styles: inline messages (correct), browser pop-ups, and one banner at the bottom of the form. Use `FormField` with inline errors. | Browser pop-ups: training, job posting. Banner: leave. Others to confirm during B3 |
 | S7 | Medium | Native date, month and file controls remain. Use `DatePicker` and `FileField`. | Leave, exit, loan, payroll upload, applicant form, Staff Movement forms |
@@ -106,11 +106,12 @@ The three workstreams below run in coordination. Sequence indicates current prio
 | M2 | High | Recruitment, Recruitment Approvals | A server failure is titled "Access Denied". HR Officers see the Recruitment Approvals link, then a denied toast above "No pending approvals". Coloured statistic icons, a gradient button and a browser confirm box also remain. Coordinate with the Recruitment developer. |
 | M3 | Medium | Payroll | Coloured statistic icons, shadows, a purple button, icons in text buttons and two "generate" actions on an empty page. |
 | M4 | Medium | Exit Management | Long form with coloured section icons, a native date field and no step structure; move to the shared `Stepper` or sheet pattern. |
-| M5 | Medium | Notification Preferences | The page scrolls sideways at 390px and hides the real-time column; uses a text link instead of `BackButton` and a bold title. |
+| M5 | Fixed | Notification Preferences | All three columns fit at 390px and 320px; the page uses `BackButton` and `PageHeader` (B1, 24 Dec 2026). |
 | M6 | Fixed | Payslips | The HR employee picker showed "Name -" because it read a field the API does not send. It now shows the staff ID (24 Dec 2026, checked in `payslips.live.mjs`). |
 | M7 | Low | Authorization Center | Refresh sits on its own row, tab counts read as titles, and dialog errors use local colours. |
-| M8 | Low | Training review | Loading text says "Loading Cooperative data...". |
+| M8 | Fixed | Training review | Loading text says "Loading training requests…" (B1, 24 Dec 2026). |
 | M9 | Low | Tax Calculator, Leave requests audit | Fully legacy styling. The calculator has no navigation link; decide whether to keep it before restyling. |
+| M10 | Fixed | Employees | Pagination works with search, clear, SBU filter, tabs and page size (25 Dec 2026). The shared search now reports only when its text changes, so re-renders no longer reset the page. Also fixed on this page: the SBU filter did not return to page 1, and quick paging showed an error for the cancelled request. Complaints and Notifications were checked and did not have the defect. Covered by `employees-pagination.live.mjs`. |
 
 **Functional defects and decisions (separate from UX work)**
 
@@ -135,7 +136,7 @@ The three workstreams below run in coordination. Sequence indicates current prio
 
 **Recommended batches**
 
-- [ ] **B1 — Shared accessibility and mobile fixes:** S2, S3, S4, M5, M8. Small and low risk; benefits every module.
+- [x] **B1 — Shared accessibility and mobile fixes (24 Dec 2026):** S2, S3, S4, M5, M8. Lint and build pass; checked in Edge against the local backend at 1440, 768, 390 and 320px, including keyboard use. M10, found during B1, was fixed on 25 Dec 2026. Product acceptance is outstanding.
 - [ ] **B2 — Honest page states:** S1, S5, S10, S12. Start with loans, exits and training; payslips were completed with F1.
 - [ ] **B3 — Employee forms and tables:** S6, S7, S8, S11, M4, for leave, loans, training, complaints and exits.
 - [ ] **B4 — HR operations:** S9, M3, M6, M7. Payroll needs its outstanding live acceptance alongside.
