@@ -102,8 +102,8 @@ The three workstreams below run in coordination. Sequence indicates current prio
 
 | ID | Priority | Module | Finding |
 | --- | --- | --- | --- |
-| M1 | High | Administration (Companies, Departments, Job Roles, User Management) | Pre-design-system look: gradient icon tiles, 30px bold titles, shadows. The Companies and Departments primary buttons are partly off screen at 390px, and the Job Roles dialog scrolls sideways. Coordinate with the User Management developer. |
-| M2 | High | Recruitment, Recruitment Approvals | A server failure is titled "Access Denied". Coloured statistic icons, a gradient button and a browser confirm box also remain. Coordinate with the Recruitment developer. |
+| M1 | High | Administration (Companies, Departments, Job Roles, User Management) | Pre-design-system look: gradient icon tiles, 30px bold titles, shadows. The Companies and Departments primary buttons are partly off screen at 390px, and the Job Roles dialog scrolls sideways. Coordinate with the User Management developer; see A1–A7 in the B5 handoff. |
+| M2 | High | Recruitment, Recruitment Approvals | A server failure is titled "Access Denied". Coloured statistic icons, a gradient button and a browser confirm box also remain. Coordinate with the Recruitment developer; see R1–R10 in the B5 handoff. |
 | M3 | Fixed | Payroll | Shared header, stat cards and table; one "Generate payroll" button; row click opens the payslip (B4, 26 Dec 2026). |
 | M4 | Fixed | Exit Management | Four-step form in a side sheet with the shared `Stepper`; each step is validated and earlier steps can be revisited. The submitted data is unchanged (B3, 26 Dec 2026). |
 | M5 | Fixed | Notification Preferences | All three columns fit at 390px and 320px; the page uses `BackButton` and `PageHeader` (B1, 24 Dec 2026). |
@@ -116,9 +116,9 @@ The three workstreams below run in coordination. Sequence indicates current prio
 **Functional defects and decisions (separate from UX work)**
 
 - [x] **F1 — High (fixed 24 Dec 2026, awaiting product acceptance):** My Payslips showed "No payslips found" although the API returned an approved payslip and the dashboard showed its period. **Cause:** since `acd0c33`, `payslips.jsx` did not pass the loaded records to the employee view. **Also fixed in the same page:** clicking the sidebar link again cleared the list without reloading it; a failed load looked empty and, in the HR view, could leave the previous employee's payslips on screen. The page now uses the shared `DataPanel` states with "Try again". Frontend only: endpoints, permissions and the `APPROVED`-only rule are unchanged. **Evidence:** installed Edge with the real frontend, backend and `orbit360_dev`: populated (net pay matches MySQL, period matches the dashboard), genuinely empty, slow and failed-then-retried states, employee and HR views, 390px width, and own payslips `200` versus another employee's `403`. The failures were simulated in the browser. Changed-file lint and the production build passed; regression coverage and print checks were added with F5.
-- [ ] **F2 — Decision:** the User Admin sidebar lists ten HR pages; seven were refused by the API, two showed denied messages, and Recruitment opened. Confirm whether User Admin should see HR resources.
+- [ ] **F2 — Decision:** the User Admin sidebar lists ten HR pages; seven were refused by the API, two showed denied messages, and Recruitment opened. Confirm whether User Admin should see HR resources. **Recommendation (not approved):** show each HR page by permission; see the B5 handoff.
 - [x] **F3 — Decided and fixed (26 Dec 2026):** only HR Managers approve job postings, so Recruitment Approvals is shown only with `APPROVE_JOB_POSTINGS`. Opening its address without that permission shows "Access denied".
-- [ ] **F4 — Medium:** Companies "Edit" sends a change request even when nothing changed; User Management blocks this. The request was intercepted, so the backend response is untested.
+- [ ] **F4 — Medium:** Companies "Edit" sends a change request even when nothing changed; User Management blocks this. The request was intercepted, so the backend response is untested. Departments and Job Roles have the same code (review only, 26 Dec 2026). See B5 handoff, A3.
 - [x] **F5 — Payslip details, accuracy and printing (fixed 24 Dec 2026, awaiting product acceptance):** payroll rows do not store staff ID, department or job role. The API now adds `employeeAtPayroll`, worked out for the moment the row was generated from approved employee-change drafts and assignment history. Current details are used only when no change was recorded after that; otherwise an unproven value shows "Not recorded". Also fixed: the NHF line was missing although NHF was in the total; printing put the payslip over the greyed-out app; the payslip dialogs had no title. HR and employee payslips and the Payroll page use the same component. **Evidence:** 5 new unit tests (`tests/payslip-details.test.cjs`), 88/88 backend unit tests, 7/7 Staff Movement completion tests, type-check, changed-file lint and production build passed. Frontend `tests/payslips.live.mjs` passed 8 scenario groups in installed Edge with the real backend and MySQL: the F1 defect, paging, historical details, every amount against MySQL, A4 PDF output, approved-only and own-record access, failed load and retry, and the HR view. Exported PDFs were inspected; a physical printer and other browsers were not tested.
 - [ ] **F5a — Payroll staff-details snapshot. Product design approved 24 Dec 2026; implementation deferred until the payroll owner approves:** store the employee's name, staff ID, department name and job role title on each payroll row when it is generated. Until then, edits made outside the approval flow cannot be detected, renamed departments or job roles show their new name, and employee names are always current.
   - [ ] **Migration:** one additive migration adds four nullable text columns to `payrolls`: `employee_name`, `staff_id`, `department_name`, `job_role_title`. Text rather than foreign keys, so later renames cannot change a payslip. Existing rows stay empty; amounts, statuses and IDs are untouched. Rolling back drops the stored details permanently.
@@ -141,6 +141,11 @@ The three workstreams below run in coordination. Sequence indicates current prio
   - [ ] **Historical reconciliation (required before release):** compare recorded loan deductions with the agreed repayment for every loan that may be affected, including closed ones, and agree how any over-deduction is corrected. Whether any real loan was over-deducted has not been checked.
 - [ ] **F11 — High, payroll owner to decide with F9 (found by code review 26 Dec 2026, not exercised; not changed):** "Regenerate" on the Payroll page does not send the SBU, so the API should refuse it. It was left alone because making it work would let approved payroll be replaced before F9 is decided.
 - [ ] **F12 — Medium, payroll and loan owners (found by code review 26 Dec 2026; not changed):** the employee edit form looks for loans with status `active`, but the database stores `ACTIVE`. Active loans are therefore never listed there and its net salary preview leaves them out. The API's employee record also omits the loan type. Fixing it changes a displayed salary figure, so decide it with F10.
+- [ ] **F13 — RECRUITMENT PRODUCTION RELEASE BLOCKER (security, High; classified 26 Dec 2026): Recruitment must not go live until this is fixed and verified. Recruitment developer to fix, lead developer to review (found 26 Dec 2026; not changed):** in `src/features/recruitment/recruitment.routes.ts`, only creating, approving and rejecting a posting check a permission. Every other route needs only a sign-in: listing, editing, closing and deleting postings, and all applicant routes (read, add, change status, schedule, offer, hire, reject, delete).
+  - Checked on the local API as an ordinary employee: the application list returned 200. Edit, close and delete posting, and status, hire and delete application, returned 404 for an ID that does not exist instead of 403, so nothing stopped the request before the lookup. No record was changed.
+  - Editing is also allowed on an active posting, so an approved posting can be changed without new approval (code review only).
+  - **To decide:** see "Proposed recruitment permissions and scope" in the B5 handoff. It is a proposal, not an approved rule.
+  - **Done when:** each route has an approved permission; employees without it get 403 on every applicant route and posting change; HR Officer and HR Manager flows still work; automated API tests cover allowed and refused cases.
 - [ ] **F6 — Existing:** several sign-ins received no response within 12–40 seconds during parallel sessions, then recovered. This resembles the recorded local connection stall; the cause remains unknown.
 
 **Recommended batches**
@@ -193,8 +198,129 @@ The three workstreams below run in coordination. Sequence indicates current prio
     - [ ] **Low:** uploading an unsupported payroll file type directly to the API returns a general 500 error instead of a clear message.
     - [ ] **Low:** the API stores a payroll report file before checking its name and period, so a refused upload can leave an unused file.
     - [ ] **Low:** the tax and salary sections of the employee form keep legacy colours, and Authorization Center detail labels are still in title case.
-- [ ] **B5 — Developer-owned pages:** M1, M2 and F2–F4, after coordination with their owners.
+- [ ] **B5 — Developer-owned pages:** M1, M2, F2, F4 and F13 (F3 is resolved). **Handoff document: complete (26 Dec 2026). Owner notification: pending. Implementation: not started.** This item stays open until the work below is implemented and accepted.
 - [ ] **B6 — Cleanup:** M9, plus 42 component files not reachable from the app entry point. Confirm ownership before deleting; some are Performance files owned by Gbenga.
+
+#### B5 developer handoff (26 Dec 2026)
+
+**Status**
+
+- [x] Handoff document written: findings, priorities, files, proposals and acceptance criteria.
+- [ ] Owners confirmed by the lead developer.
+- [ ] Owners notified (nobody has been told yet).
+- [ ] Decisions below approved.
+- [ ] Implementation (R1–R10, A1–A7), then verification and product acceptance.
+
+**How to read this section:** "Recommendation" and "proposed" mean not approved; do not implement them until the named owner approves. The approved decision so far is F3: only HR Managers approve job postings.
+
+Paths are in `orbit360-FE` unless they start with `BE:`. Line numbers are as of frontend commit `27cbb0a`. Findings come from code review on that date, except the 390px layout faults, which come from the original audit and were not rechecked. Follow `DESIGN.md` and the shared components used in B1–B4.
+
+**Ownership**
+
+| Area | Provisional owner (not confirmed) | Basis |
+| --- | --- | --- |
+| Recruitment, Recruitment Approvals, applicant forms, recruitment API | Zoe | Most frontend Recruitment commits; Oluwaseun also contributed |
+| Companies, Departments, Job Roles, User Management | Oluwaseun | Frontend commit history |
+| Shared components, navigation and `DESIGN.md` | Orbit 360 UX work (Amelia) | |
+| F2, F13 and other access rules | Lead developer or product owner decides; module developer implements | |
+
+- [ ] **Lead developer to confirm Zoe and Oluwaseun.** Until then, "Recruitment developer" and "User Management developer" below mean these provisional owners.
+- [ ] **Owner notification pending:** send each confirmed owner this section, F13 (Zoe) and F4 (Oluwaseun).
+
+**Resolved: do not redo**
+
+- [x] **F3:** Recruitment Approvals appears in the sidebar only with `APPROVE_JOB_POSTINGS`. Tested in Edge as HR Officer (hidden, direct address shows "Access denied") and HR Manager (shown) by `tests/hr-operations.live.mjs`.
+- [x] **Approval API:** approve and reject require `APPROVE_JOB_POSTINGS`. Rechecked on the local API: Employee and HR Officer get 403; HR Manager passes the check. This does not cover the other recruitment routes (F13).
+- [x] **Administration API:** the management, change-request and user routes require a User Admin (code review). Company management and the user list returned 403 to Employee, HR Officer and HR Manager.
+- [x] **Staff Movement:** filters and table alignment fixed; not part of B5.
+
+**Integration coordination: files already changed on `amelia/phase-2` (frontend commit `27cbb0a`)**
+
+| File | Change | When merging |
+| --- | --- | --- |
+| `src/pages/RecruitmentApprovals.jsx` | A user without the permission gets the shared `AccessDenied` page instead of a toast above an empty list (new `denied` state). Loading and approval requests are unchanged. | Recruitment developer: keep the `denied` state and early return. Do not bring back the toast. |
+| `src/pages/Layout.jsx` | The `recruitmentApprovals` menu item has `permissions: ['APPROVE_JOB_POSTINGS']`. | Shared by every module: keep this line when resolving conflicts, and do not replace the whole file. |
+
+- [ ] Both developers to update from `amelia/phase-2` before starting, then rerun `tests/hr-operations.live.mjs layout` after merging.
+
+**Pending: Recruitment developer**
+
+| ID | Priority | Finding | Files | Done when |
+| --- | --- | --- | --- | --- |
+| R1 | High | API routes without a permission check (F13). | `BE:src/features/recruitment/recruitment.routes.ts` | See F13. |
+| R2 | High | Any load failure is titled "Access Denied" with no retry. In Recruitment Approvals a failed load shows a toast above "No pending approvals". (M2, S5, S12) | `Recruitment.jsx:84-117`, `RecruitmentApprovals.jsx:29-57` | A 403 shows `AccessDenied`; any other failure shows `LoadError` with "Try again"; a failure never looks like an empty list or zero totals. |
+| R3 | High | "Add applicant" accepts a résumé and confirms the file, but never sends it. | `ApplicantForm.jsx:55-73,98-104,138` | The résumé is saved and can be opened from the application, or the field is removed until upload is supported. |
+| R4 | Medium | The `Recruitment` menu item has no permission, so it follows HR status only. | `Layout.jsx` (`NAV.recruitment`) | The item uses the permission approved in F13. Agree the `Layout.jsx` edit with the UX owner. |
+| R5 | Medium | Approve and Reject on the Recruitment page show by job title (`isMD`), while the API checks `APPROVE_JOB_POSTINGS`. | `Recruitment.jsx:49,306,402` | The page matches the approval roles the product owner confirms (see Decisions). No change before then. |
+| R6 | Medium | Job posting errors appear one at a time in a banner; applicant errors are toasts; the applicant form uses the browser file control. (S6, S7) | `JobPostingForm.jsx:38-88`, `ApplicantForm.jsx:35-50,138` | `FormField` errors under each field, focus on the first, values kept after a failure, `FileField` for files. |
+| R7 | Medium | Many buttons per row, with separate share icons; `window.confirm` to close a role; `alert` when moving an applicant fails. (S8) | `Recruitment.jsx:192`, row actions from line 396, `ApplicationPipeline.jsx:102` | One `⋯` menu per row, `ConfirmDialog` for closing, red only in confirmations, no browser pop-ups. |
+| R8 | Medium | The shared job link opens a page whose API call needs a sign-in: without one the API returns 401. | `PublicJobView.jsx`, `Recruitment.jsx:137-150` | As decided below: the link works for its intended audience, or sharing is hidden. |
+| R9 | Low | Coloured statistic icons, shadows, a gradient button, full-page spinners, and approvals as cards rather than a table. (M2, S10) | `Recruitment.jsx:205,257-307,508`, `RecruitmentApprovals.jsx:92-180` | `StatCard`, `DataPanel` with skeleton rows, shared table; no sideways page scroll at 1440, 768, 390 and 320px. |
+| R10 | Low | Salaries in Recruitment Approvals show "$", and the summary rounds to millions. | `RecruitmentApprovals.jsx:164,229` | Amounts use the shared `formatCurrency` (₦). |
+
+**Pending: User Management developer**
+
+| ID | Priority | Finding | Files (`src/pages/user-management/`) | Done when |
+| --- | --- | --- | --- | --- |
+| A1 | High | At 390px the Companies and Departments primary buttons are partly off screen, and the Job Roles dialog scrolls sideways. (M1) | `companies.jsx:109-122`, `departments.jsx` and `job-roles.jsx` (same header), `job-roles.jsx:306` | All buttons and dialogs fit at 390 and 320px. |
+| A2 | High | A failed load shows an error above "No … found" (in Job Roles, only in the requests table), with no retry. (S5, S10) | All four pages | `DataPanel` with skeleton rows, `LoadError` and retry; a failure never looks like an empty list. |
+| A3 | Medium | Edit sends a change request when nothing changed. (F4) | `companies.jsx:84`, `departments.jsx:118`, `job-roles.jsx:123` | Unchanged forms send nothing and say so, as User Management does, with a test. Check whether the API should refuse them too. |
+| A4 | Medium | Gradient icon tiles, 30px titles, shadows and separate local pagination controls. (M1) | All four pages | `PageHeader`, `DataPanel`, shared table and pagination. |
+| A5 | Medium | Raw codes and "Maker ID" numbers instead of readable labels and names. (S11) | All four pages | `StatusBadge`, readable labels and the requester's name. The API may need to send the name. |
+| A6 | Medium | Errors sit in a page banner and the dialog, not by the field; the permission list in Job Roles is long, shows raw codes and has no search. | All four pages, `job-roles.jsx` | Inline field errors with focus on the first; permissions grouped or searchable with readable names. Reserved permissions stay locked. |
+| A7 | Low | Access denied uses a local layout and talks about "users and roles" on every page. (S12) | `user-access-denied.tsx` | Shared `AccessDenied` with text for each page. |
+
+**Proposed recruitment permissions and scope (recommendation for F13, R1 and R4; not approved)**
+
+Uses permissions already in `BE:src/features/permissions/index.ts` and the existing `hasRequiredPermission` / `hasAnyRequiredPermission` checks. No new permission is needed.
+
+| Action | Routes under `/recruitment` | Proposed permission | Today |
+| --- | --- | --- | --- |
+| Read postings and dashboard figures | `GET /postings`, `/postings/:id`, `/dashboard/stats` | Any of `MANAGE_JOB_POSTINGS`, `APPROVE_JOB_POSTINGS`, `MANAGE_RECRUITMENT` | Sign-in only |
+| Create a posting | `POST /postings` | `MANAGE_JOB_POSTINGS` | Already enforced |
+| Edit, close or delete a posting | `PUT /postings/:id`, `POST /postings/:id/close`, `DELETE /postings/:id` | `MANAGE_JOB_POSTINGS` | Sign-in only |
+| Approve or reject a posting | `POST /postings/:id/approval`, `/rejection` | `APPROVE_JOB_POSTINGS` | Already enforced |
+| Read applicants and the pipeline | `GET /applications` and its sub-routes | `MANAGE_RECRUITMENT` | Sign-in only |
+| Add an applicant, change status, schedule, offer, hire, reject, delete | `POST`, `PUT` and `DELETE` under `/applications` | `MANAGE_RECRUITMENT` | Sign-in only |
+| Show the Recruitment menu item | `Layout.jsx` (`NAV.recruitment`) | Same as "Read postings" | HR status |
+
+- **Offer and hire:** `MANAGE_RECRUITMENT` keeps today's HR Officer flow. Requiring `APPROVE_RECRUITMENTS` instead would add a manager step; that is a workflow change for the product owner.
+- **Editing after approval:** recommended that changing an active posting returns it for approval, or that active postings cannot be edited.
+- **Check the grants first:** the local HR Manager role holds `APPROVE_RECRUITMENT`, but the code and seeds use `APPROVE_RECRUITMENTS`. The check needs an exact name, so confirm grants in every environment before relying on it.
+
+**Organizational scope (proposed):** permission decides the action; the HR organizational assignment decides whose records. Reuse `HrOrganizationalScopeService` (`require` and `covers`, in `BE:src/dashboard/hr-dashboard/`), as Loans, Training and Exits do through `hr-workflow-scope.ts`. Do not create a second assignment store or use the paused shared authorization work.
+
+- Postings and their applicants would be limited to the SBUs in the user's assignment; a group-wide assignment sees all. Apply it to lists, single records, changes, dashboard figures and the Authorization Center queue and count.
+- **Prerequisite:** a posting stores its department as text and has no SBU, so scope cannot be applied yet. It needs an SBU link (additive migration) and a rule for existing postings. Applicants take their scope from the posting.
+- Permission checks do not depend on this and should ship first.
+
+**Recommended public access (needs product approval; R8)**
+
+- Without an account, a person may only: read one or more **published** postings (status `ACTIVE`), and submit an application to one of them.
+- Use separate public endpoints; keep every existing `/recruitment` route behind sign-in. Public responses leave out reviewer comments, creator, approver and internal status. A posting in any other status reads as not found and refuses applications.
+- Applicants cannot read, change or list applications. The response does not reveal whether an email has applied before.
+- Submission needs rate limiting, spam protection, validated private résumé upload and a privacy notice. Product owner to decide whether salary is shown and how long applicant data is kept.
+
+**Recommended HR navigation for User Admins (needs product approval; F2)**
+
+- Cause: `BE:src/features/authentication/auth.controller.ts` marks every User Admin as HR (`isHR`), so the sidebar lists HR pages that the API then refuses.
+- Recommendation: give every HR menu item the permission its API needs, as Recruitment Approvals and Onboarding already do. A User Admin then sees an HR page only when their account holds that permission; Administration stays as it is. Hiding a link is not security, so the API must still refuse.
+- In the frontend, `isHR` is read only in `Layout.jsx`, where it also hides one Team management item. Keep that in mind before changing `isHR` itself.
+
+**Decisions**
+
+| Decision | Status | Owner | Recommendation |
+| --- | --- | --- | --- |
+| Only HR Managers approve postings (F3) | **Approved 26 Dec 2026**, implemented | Product owner | None |
+| Permission per recruitment route and menu item (F13, R1, R4) | Pending | Lead developer | Table above |
+| Recruitment organizational scope and SBU link | Pending | Lead developer | As above |
+| Whether the Managing Director has a role in posting approval (R5) | **Pending owner confirmation** | Product owner | None. The Recruitment page still shows the MD approval buttons, while F3 and the API permission point to HR Managers. Keep the buttons unchanged until this is confirmed. |
+| Public job links and applications (R8), including the unused `PublicApplicationForm.jsx` | Pending | Product owner | Published jobs and submission only. Decide before the B6 cleanup. |
+| User Admin access to HR pages (F2) | Pending | Product owner | Permission-based navigation |
+
+**Acceptance for every item:** existing approval steps, permissions and API payloads stay the same unless a decision above changes them; keyboard use, visible focus and accessible names work; checked in Edge at 1440, 768, 390 and 320px as each affected role, with success, empty, failed and denied states; functional fixes have automated tests; lint and build pass; product acceptance is recorded separately.
+
+**Suggested order:** owner confirmation and notification, then decisions and F13, then R2, R3, A1 and A2, then the medium items, then the low ones.
 
 ### C. Functional Verification and Integration
 
@@ -307,6 +433,7 @@ Outstanding live acceptance remains owned by each assigned feature developer, wi
 
 - [ ] Verify deployment migrations, role grants, HR scopes, onboarding permissions and environment configuration.
 - [ ] **Financial accuracy blockers:** F8 (NHF deduction) and F10 (loan interest and deductions, including historical reconciliation) must be resolved by the payroll owner before release; the loan owner confirms the F10 interest method and schedule.
+- [ ] **Recruitment security blocker:** F13 (missing permission checks on recruitment routes) must be fixed, reviewed by the lead developer and covered by API tests before Recruitment is released.
 - [ ] Resolve the Staff Movement authoritative-organization-data, statutory and confidential-document prerequisites without reopening its accepted workflow.
 
 ## Notification Center and workflow recipients
