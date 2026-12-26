@@ -21,7 +21,11 @@ export class PayrollReportRepository {
           attributes: ['id', 'firstName', 'lastName', 'email'],
         },
       ],
-      order: [['createdAt', 'DESC']],
+      // The id keeps pages stable when several rows share a creation time.
+      order: [
+        ['createdAt', 'DESC'],
+        ['id', 'DESC'],
+      ],
     });
   }
 

@@ -50,7 +50,11 @@ export class PayrollRepository {
       ],
       limit: rows,
       offset,
-      order: [[orderBy, orderDirection]],
+      // Rows of one batch share a creation time, so the id keeps pages stable.
+      order: [
+        [orderBy, orderDirection],
+        ['id', 'ASC'],
+      ],
     });
 
     const totals = (await Payroll.findOne({
