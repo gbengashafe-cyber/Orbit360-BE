@@ -90,12 +90,12 @@ The three workstreams below run in coordination. Sequence indicates current prio
 | S3 | Fixed | The shared search box, its clear button and the icon-only refresh buttons have accessible names; clearing by button returns focus to the search box (B1, 24 Dec 2026). | `debounced-search.jsx`; Employees, complaints, Notifications, loans, training review |
 | S4 | Fixed | `--muted-foreground` and `gray-500` darkened from `#6B7689` to `#636D7E`, as approved: 5.2:1 on white, 4.9:1 on gray-50, 4.6:1 on gray-100 (B1, 24 Dec 2026). | `src/index.css`, `DESIGN.md` gray-500 |
 | S5 | Partly fixed | Load and access errors on the S1 pages appear in the page, with "Try again", instead of a toast (B2, 25 Dec 2026). **Open:** Recruitment, Recruitment Approvals and administration pages, with their developers (B5). | `components/system/LoadState.jsx` |
-| S6 | Medium | Three validation styles: inline messages (correct), browser pop-ups, and one banner at the bottom of the form. Use `FormField` with inline errors. | Browser pop-ups: training, job posting. Banner: leave. Others to confirm during B3 |
-| S7 | Medium | Native date, month and file controls remain. Use `DatePicker` and `FileField`. | Leave, exit, loan, payroll upload, applicant form, Staff Movement forms |
-| S8 | Medium | Inline row buttons instead of the `⋯` menu or a clickable row; a solid red "Cancel" sits in the loan table. | Loans, leave history, training, complaints, administration pages |
+| S6 | Partly fixed | Leave, loan, training, exit and the complaint decision show each error under its field and move focus to the first one; no browser pop-ups or field-error banners (B3, 26 Dec 2026). | Remaining: job posting (B5) |
+| S7 | Partly fixed | Leave, exit and loan use `DatePicker`; leave uses the new `MultiFileField`. Staff Movement already used `DatePicker` (B3, 26 Dec 2026). | Remaining: payroll upload (B4), applicant form (B5) |
+| S8 | Partly fixed | Loans, leave history and training use the `⋯` menu and clickable rows; complaints and training review, which have one action, use clickable rows. Red buttons appear only in confirmations (B3, 26 Dec 2026). | Remaining: HR loans (B4), administration pages (B5) |
 | S9 | Medium | Tabs overflow or wrap unevenly on mobile. Define one scrolling tab pattern. | Employees, complaints, Authorization Center (nine tabs) |
 | S10 | Partly fixed | The S1 pages keep their header and show skeleton rows while loading (B2, 25 Dec 2026). **Open:** Recruitment and administration pages (B5). | `DataPanel` |
-| S11 | Low | Mixed dates (`24-Nov-2026`, `26/11/2026, 08:07`, `2026-11`) and raw values (`TECHNICAL SKILLS`, `PERSONAL`, `USER_ADMIN`). Use the shared formatters and status map. | Complaints, Notifications, Dashboard payslip card, training, loans, User Management |
+| S11 | Partly fixed | Shared dates and readable labels in complaints, notifications, the dashboard payslip card, training, training review and employee loans (B3, 26 Dec 2026). | Remaining: HR loan review dialog (B4), User Management (B5) |
 | S12 | Partly fixed | One shared `AccessDenied` layout for HR Analytics, leave audit, complaints, Exit Review and Staff Movement. A profile that fails to load is reported as such, not as denied (B2, 25 Dec 2026). **Open:** Recruitment and administration pages (B5). | `components/system/LoadState.jsx` |
 
 **Module-specific issues**
@@ -105,7 +105,7 @@ The three workstreams below run in coordination. Sequence indicates current prio
 | M1 | High | Administration (Companies, Departments, Job Roles, User Management) | Pre-design-system look: gradient icon tiles, 30px bold titles, shadows. The Companies and Departments primary buttons are partly off screen at 390px, and the Job Roles dialog scrolls sideways. Coordinate with the User Management developer. |
 | M2 | High | Recruitment, Recruitment Approvals | A server failure is titled "Access Denied". HR Officers see the Recruitment Approvals link, then a denied toast above "No pending approvals". Coloured statistic icons, a gradient button and a browser confirm box also remain. Coordinate with the Recruitment developer. |
 | M3 | Medium | Payroll | Coloured statistic icons, shadows, a purple button, icons in text buttons and two "generate" actions on an empty page. |
-| M4 | Medium | Exit Management | Long form with coloured section icons, a native date field and no step structure; move to the shared `Stepper` or sheet pattern. |
+| M4 | Fixed | Exit Management | Four-step form in a side sheet with the shared `Stepper`; each step is validated and earlier steps can be revisited. The submitted data is unchanged (B3, 26 Dec 2026). |
 | M5 | Fixed | Notification Preferences | All three columns fit at 390px and 320px; the page uses `BackButton` and `PageHeader` (B1, 24 Dec 2026). |
 | M6 | Fixed | Payslips | The HR employee picker showed "Name -" because it read a field the API does not send. It now shows the staff ID (24 Dec 2026, checked in `payslips.live.mjs`). |
 | M7 | Low | Authorization Center | Refresh sits on its own row, tab counts read as titles, and dialog errors use local colours. |
@@ -132,6 +132,13 @@ The three workstreams below run in coordination. Sequence indicates current prio
 - [x] **F7 — Payslip paging (fixed 24 Dec 2026):** HR and employee payslips use the shared `TablePagination` with API paging, 10 per page, newest period first.
 - [ ] **F8 — PRODUCTION RELEASE BLOCKER, payroll owner to resolve:** payroll must not go live until this is decided and verified. `calculateNHF` ignores the employee's `nhfApplicable` setting, so NHF is deducted from employees marked as not applicable (seen for `test-employee@gmail.com` and `test-supervisor@gmail.com`, ₦416.67 each). Payslips now show this deduction. The calculation was not changed.
 - [ ] **F9 — High, payroll owner to decide (found by code review 24 Dec 2026, not exercised; not changed):** approved payroll is not protected as the documented workflow implies. (a) `generateBatch` with `overwrite=true` deletes and replaces an `APPROVED` period without checking for `OVERRIDE_APPROVED`, and does not refuse `PENDING_OVERRIDE_APPROVAL`; it needs only `MANAGE_PAYROLLS`. The replacement still needs normal approval, but the approved payslips are gone meanwhile. (b) `PUT /payrolls/:id` changes `basicSalary` on any row, including approved ones, using a value the validator does not check. Resolve before F5a.
+- [ ] **F10 — PRODUCTION RELEASE BLOCKER (financial accuracy), assigned to the payroll owner (26 Dec 2026):** loans and payroll loan deductions must not go live until this is decided, corrected and verified. No calculation was changed.
+  - **Responsibilities:** the payroll owner resolves F10. The loan owner confirms the interest method and the repayment schedule.
+  - [ ] **Owner notification pending:** neither owner has been told yet.
+  - **Interest method:** payroll and the loan's monthly deduction use flat interest (`payroll.utils.ts`); the downloadable repayment schedule (`cooperative-loan.jsx`, HR `Cooperative.jsx`) splits the same payment on a reducing balance. Example, ₦120,000 at 12% over 3 months: ₦3,600 interest is charged, but the schedule shows ₦2,396, and its principal payments add up to ₦121,204.
+  - **One deduction too many:** payroll deducts in every month from the start month to the end month inclusive, and the end date is the start date plus the tenure. Running `calculatePayroll` on the same loan (15 Jan to 15 Apr 2026) deducts ₦41,200 in January, February, March and April: ₦164,800 against ₦123,600 owed. This applies while the loan stays `active`; nothing in the payroll calculation checks what has already been paid.
+  - **To decide:** the interest method, the first deduction month, and how a loan closes when fully repaid. Then correct payroll, the loan screens and both schedules together, and add tests that total deductions equal total repayment.
+  - [ ] **Historical reconciliation (required before release):** compare recorded loan deductions with the agreed repayment for every loan that may be affected, including closed ones, and agree how any over-deduction is corrected. Whether any real loan was over-deducted has not been checked.
 - [ ] **F6 — Existing:** several sign-ins received no response within 12–40 seconds during parallel sessions, then recovered. This resembles the recorded local connection stall; the cause remains unknown.
 
 **Recommended batches**
@@ -144,7 +151,32 @@ The three workstreams below run in coordination. Sequence indicates current prio
     - [ ] **Lead developer to decide:** whether supervisors may see or clear their direct reports' exits (no approved rule or permission exists, so they have no access); whether employees may edit a submitted request; whether one person holding both exit permissions may both review and approve.
     - [ ] `tests/integration/authorization-decision-routes.test.cjs` already failed before this change, at its employee-rejection step, and is not part of `npm test`; its exit mocks also need updating to the review order and scope.
   - [ ] **Medium, to B4:** HR loans requests 10 loans and has no paging, so later loans are not shown.
-- [ ] **B3 — Employee forms and tables:** S6, S7, S8, S11, M4, for leave, loans, training, complaints and exits.
+- [x] **B3 — Employee and supervisor forms and tables (26 Dec 2026):** S6, S7, S8, S11 and M4 for leave, loans, training, complaints and exits. API payload fields, permissions and approval steps are unchanged. Product acceptance is outstanding.
+  - Shared additions: `FormSheet`, `MultiFileField`, `DetailList`, `PriorityBadge`, `fieldAria`, `rowOpenProps`. Dialogs and sheets now return focus to what opened them, and pressing Enter on a row no longer opens and immediately closes its dialog (also applied to Leave Approvals and Employees).
+  - Also corrected: the employee's repayment schedule download failed on every active loan; loans that the API refuses to edit no longer offer editing; training now checks delivery method, cost and team size before sending, as the API requires them; an unused training approval dialog that reported success without calling the API was removed.
+  - Verified in Edge against the local backend by `orbit360-FE/tests/employee-forms.live.mjs` at 1440, 768 and 390px, as Employee and Supervisor, including keyboard use. Leave, training and loan requests were saved to MySQL and removed. Exit submission, update and deletion used intercepted responses, because the backend emails approvers; the complaint form was checked up to its field errors. `page-states.live.mjs` (employee, manager and officer groups) and `employees-pagination.live.mjs` pass; lint has no errors and the build passes.
+  - [ ] **Not run:** `leave-security`, `loan-reviewer-scope`, `notification-workflows` and `staff-movement` live tests. Their steps were updated for the new screens, but the `sm.fixture` accounts they need are missing from the local database. Screen readers were not tested.
+  - **Functional defects found (not changed unless stated):**
+    - [ ] **Medium, to B4:** the HR loans "Schedule" download uses the same code that failed for employees (`loan.loanType` is an object, not text). `employee-form-loans-section.jsx` has the same mistake. Source review only.
+    - [ ] **Release blocker, owner notification pending:** loan interest and deduction figures disagree. See F10.
+    - [ ] **Policy approval needed: leave notice periods.** Today the API applies one rule to every type: leave cannot start today or earlier, so same-day sick leave cannot be requested. The table is a proposal for HR to confirm or change; nothing is implemented and backend validation is unchanged.
+
+      | Leave type | Proposed minimum notice | Same-day start |
+      | --- | --- | --- |
+      | Sick | None | Yes |
+      | Emergency (not a leave type today) | None | Yes |
+      | Compassionate | None | Yes |
+      | Annual | 14 calendar days | No |
+      | Study | 14 calendar days | No |
+      | Unpaid | 14 calendar days | No |
+      | Maternity | 28 calendar days | No |
+      | Paternity | 14 calendar days | No |
+
+      HR to decide: the figures above; whether emergency becomes its own type (with its own balance) or is covered by compassionate; whether sick leave may be backdated, by how long and with what evidence; whether a supervisor may accept shorter notice; whether days are calendar or working days; and the rule for `vacation` and `personal`, which the API accepts but the form does not offer. Once approved, change `validateLeaveDates` and the form's date limit together, with tests per type.
+    - [x] **Leave approving supervisor (fixed 26 Dec 2026):** the form let employees pick a supervisor, but approval always went to the recorded one. It now shows the recorded supervisor as read-only, or says none is assigned and to ask HR. The request still sends `selected_supervisor_id`, now always the recorded supervisor; the API and approval routing are unchanged. Verified in Edge at 1440, 768 and 390px, with the saved ID checked in MySQL; the unassigned case used an altered response.
+    - [ ] **Low:** the leave form asks for files up to 5 MB, but the API accepts 50 MB and nothing checks the smaller limit.
+    - [ ] **Low:** an exit request accepts a last working day in the past and records a positive notice period for it.
+    - [ ] **Low:** Exit Management still shows clearance controls to `admin` and `admin_officer` users on their own request; the API now refuses these updates.
 - [ ] **B4 — HR operations:** S9, M3, M6, M7. Payroll needs its outstanding live acceptance alongside.
 - [ ] **B5 — Developer-owned pages:** M1, M2 and F2–F4, after coordination with their owners.
 - [ ] **B6 — Cleanup:** M9, plus 42 component files not reachable from the app entry point. Confirm ownership before deleting; some are Performance files owned by Gbenga.
@@ -259,6 +291,7 @@ Outstanding live acceptance remains owned by each assigned feature developer, wi
 ### Production readiness
 
 - [ ] Verify deployment migrations, role grants, HR scopes, onboarding permissions and environment configuration.
+- [ ] **Financial accuracy blockers:** F8 (NHF deduction) and F10 (loan interest and deductions, including historical reconciliation) must be resolved by the payroll owner before release; the loan owner confirms the F10 interest method and schedule.
 - [ ] Resolve the Staff Movement authoritative-organization-data, statutory and confidential-document prerequisites without reopening its accepted workflow.
 
 ## Notification Center and workflow recipients
