@@ -129,6 +129,7 @@ export class AuthorizationRepository {
     userEmployeeId: number,
     trainingScope: TrainingAuthorizationScope = { includeHrApprovals: false },
     loanScope?: { employeeWhere: WhereOptions; userId: number; userEmployeeId?: number },
+    exitEmployeeWhere?: WhereOptions,
   ) => {
     const tasks: Promise<{ key: string; count: number }>[] = [];
 
@@ -197,7 +198,10 @@ export class AuthorizationRepository {
     }
     if (modules.includes('EXITS')) {
       tasks.push(
-        Exit.count({ where: AuthorizationRepository.pendingExitScope(userEmployeeId) }).then((c) => ({
+        Exit.count({
+          where: AuthorizationRepository.pendingExitScope(userEmployeeId),
+          include: [{ model: Employee, as: 'employee', attributes: [], required: true, where: exitEmployeeWhere ?? {} }],
+        }).then((c) => ({
           key: 'exits',
           count: c,
         })),
@@ -375,6 +379,8 @@ export class AuthorizationRepository {
               model: Employee,
               as: 'employee',
               attributes: ['id', 'firstName', 'lastName', 'staffId', 'hireDate'],
+              required: true,
+              where: employeeWhere ?? {},
               include: [
                 { model: Department, as: 'department', attributes: ['id', 'name', 'description'] },
                 { model: JobRole, as: 'jobRole', attributes: ['id', 'title', 'description'] },

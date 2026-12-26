@@ -85,18 +85,18 @@ The three workstreams below run in coordination. Sequence indicates current prio
 
 | ID | Priority | Finding | Where |
 | --- | --- | --- | --- |
-| S1 | High | A failed load looks like an empty list ("No loans found", "No payslips found", "No pending approvals", ₦0 totals), sometimes with no message at all. Use `DataPanel` with its error and "Try again" state. | Employee and HR loans, training requests and review, Exit Management, Exit Review, Payroll, Employees, Authorization Center. Payslips fixed with F1 |
+| S1 | Fixed | A failed load no longer looks like an empty list or a zero total. Pages keep loading, success, empty, failed and denied apart through `useLoad`, `DataPanel` and `LoadError`; unknown totals show "–" (B2, 25 Dec 2026). | Employee and HR loans, training requests and review, Exit Management, Exit Review, Payroll (display only), Employees, Authorization Center, complaints, leave audit |
 | S2 | Fixed | The shared pagination now wraps, so "Next" stays on screen at 390px and 320px, and its two selects have separate ids and names (B1, 24 Dec 2026). | `components/shared/pagination.jsx` |
 | S3 | Fixed | The shared search box, its clear button and the icon-only refresh buttons have accessible names; clearing by button returns focus to the search box (B1, 24 Dec 2026). | `debounced-search.jsx`; Employees, complaints, Notifications, loans, training review |
 | S4 | Fixed | `--muted-foreground` and `gray-500` darkened from `#6B7689` to `#636D7E`, as approved: 5.2:1 on white, 4.9:1 on gray-50, 4.6:1 on gray-100 (B1, 24 Dec 2026). | `src/index.css`, `DESIGN.md` gray-500 |
-| S5 | Medium | Error toasts stay until dismissed, follow the user to later pages, stack up and cover the title and bell on mobile. Page-load and access errors belong in the page, not a toast. | Recruitment Approvals and most S1 pages |
+| S5 | Partly fixed | Load and access errors on the S1 pages appear in the page, with "Try again", instead of a toast (B2, 25 Dec 2026). **Open:** Recruitment, Recruitment Approvals and administration pages, with their developers (B5). | `components/system/LoadState.jsx` |
 | S6 | Medium | Three validation styles: inline messages (correct), browser pop-ups, and one banner at the bottom of the form. Use `FormField` with inline errors. | Browser pop-ups: training, job posting. Banner: leave. Others to confirm during B3 |
 | S7 | Medium | Native date, month and file controls remain. Use `DatePicker` and `FileField`. | Leave, exit, loan, payroll upload, applicant form, Staff Movement forms |
 | S8 | Medium | Inline row buttons instead of the `⋯` menu or a clickable row; a solid red "Cancel" sits in the loan table. | Loans, leave history, training, complaints, administration pages |
 | S9 | Medium | Tabs overflow or wrap unevenly on mobile. Define one scrolling tab pattern. | Employees, complaints, Authorization Center (nine tabs) |
-| S10 | Medium | Loading varies: blank page with a spinner, plain text or skeletons. Keep the header visible and use skeleton rows. | Exit Management, Exit Review, loans, training, Recruitment, Payroll, administration pages |
+| S10 | Partly fixed | The S1 pages keep their header and show skeleton rows while loading (B2, 25 Dec 2026). **Open:** Recruitment and administration pages (B5). | `DataPanel` |
 | S11 | Low | Mixed dates (`24-Nov-2026`, `26/11/2026, 08:07`, `2026-11`) and raw values (`TECHNICAL SKILLS`, `PERSONAL`, `USER_ADMIN`). Use the shared formatters and status map. | Complaints, Notifications, Dashboard payslip card, training, loans, User Management |
-| S12 | Low | Four access-denied layouts. Create one shared state. | HR Analytics, administration, audit, Exit Review |
+| S12 | Partly fixed | One shared `AccessDenied` layout for HR Analytics, leave audit, complaints, Exit Review and Staff Movement. A profile that fails to load is reported as such, not as denied (B2, 25 Dec 2026). **Open:** Recruitment and administration pages (B5). | `components/system/LoadState.jsx` |
 
 **Module-specific issues**
 
@@ -137,7 +137,13 @@ The three workstreams below run in coordination. Sequence indicates current prio
 **Recommended batches**
 
 - [x] **B1 — Shared accessibility and mobile fixes (24 Dec 2026):** S2, S3, S4, M5, M8. Lint and build pass; checked in Edge against the local backend at 1440, 768, 390 and 320px, including keyboard use. M10, found during B1, was fixed on 25 Dec 2026. Product acceptance is outstanding.
-- [ ] **B2 — Honest page states:** S1, S5, S10, S12. Start with loans, exits and training; payslips were completed with F1.
+- [x] **B2 — Honest page states (25 Dec 2026):** S1, plus S5, S10 and S12 for the pages in scope; the Recruitment and administration parts move to B5. Verified by `orbit360-FE/tests/page-states.live.mjs` in Edge (slow, success, empty, failed, offline and denied; success states use the real backend, the rest are intercepted responses; leave audit uses intercepted responses only, because no test account holds its permission). `hr-analytics.live.mjs` was not run: its `sm.fixture` accounts are missing from the local database. Product acceptance is outstanding.
+  - Also corrected: Exit Management used the user ID as an employee ID when the employee lookup failed; Exit Review said "Access Denied" when the profile failed to load and read only the first page of exits; Payroll kept its page number when the period or SBU changed and did not refresh uploaded reports after an upload or deletion. Payroll calculations and workflow were not changed.
+  - [x] **Exit Request API authorization (25 Dec 2026; not yet reviewed by the lead developer):** any signed-in user could read, change or delete anyone's exit request and submit one for someone else; HR Managers could approve without HR review, HR staff could review their own exit, and lists and queues ignored the SBU assignment. Now: only the employee submits or deletes (deletes only before a decision); reads need ownership, or `MANAGE_EXITS`/`APPROVE_EXITS` plus an HR organizational assignment covering the employee; clearance updates and review need `MANAGE_EXITS`, final approval needs `APPROVE_EXITS`, both in scope and never on your own exit; the order is review, approval, completion, and each decision is made once. It uses the existing `hr-workflow-scope` helpers (as Loans and Training do), not the paused shared authorization work. The Authorization Center exits queue and count follow the same scope.
+    - Tests: `src/features/exit/__tests__`, and `tests/integration/exit-access-mysql.test.cjs` (real app and local MySQL, own fixtures, opt-in with `ORBIT_EXIT_ACCESS_MYSQL=1`).
+    - [ ] **Lead developer to decide:** whether supervisors may see or clear their direct reports' exits (no approved rule or permission exists, so they have no access); whether employees may edit a submitted request; whether one person holding both exit permissions may both review and approve.
+    - [ ] `tests/integration/authorization-decision-routes.test.cjs` already failed before this change, at its employee-rejection step, and is not part of `npm test`; its exit mocks also need updating to the review order and scope.
+  - [ ] **Medium, to B4:** HR loans requests 10 loans and has no paging, so later loans are not shown.
 - [ ] **B3 — Employee forms and tables:** S6, S7, S8, S11, M4, for leave, loans, training, complaints and exits.
 - [ ] **B4 — HR operations:** S9, M3, M6, M7. Payroll needs its outstanding live acceptance alongside.
 - [ ] **B5 — Developer-owned pages:** M1, M2 and F2–F4, after coordination with their owners.

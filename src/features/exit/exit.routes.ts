@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { validateAuthToken } from '../authentication/auth.middleware';
 import { ExitController } from './exit.controller';
 import { validateCreateExit, validateEmployeeIdParam, validateExitIdParam } from './exit.validators';
-import { hasRequiredPermission } from '../../utils/check-permission';
+import { hasAnyRequiredPermission, hasRequiredPermission } from '../../utils/check-permission';
 
 const router = Router();
 
@@ -10,13 +10,13 @@ router.use(validateAuthToken);
 
 router.post('/', validateCreateExit, ExitController.create);
 
-router.get('/', ExitController.getAll);
+router.get('/', hasAnyRequiredPermission(['MANAGE_EXITS', 'APPROVE_EXITS']), ExitController.getAll);
 
 router.get('/employee/:employeeId', validateEmployeeIdParam, ExitController.getByEmployee);
 
 router.get('/:id', validateExitIdParam, ExitController.getById);
 
-router.put('/:id', validateExitIdParam, ExitController.update);
+router.put('/:id', hasRequiredPermission('MANAGE_EXITS'), validateExitIdParam, ExitController.update);
 
 router.delete('/:id', validateExitIdParam, ExitController.delete);
 

@@ -1,4 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
+import { hrEmployeeWhere } from '../../dashboard/hr-dashboard/hr-workflow-scope';
 import { ApiError } from '../../utils/api-error';
 import { ApprovalUtil } from '../../utils/approval.util';
 import { ApiResponse } from '../../utils/api-response';
@@ -9,6 +10,7 @@ import { NotificationService } from '../notifications/notification.service';
 import { User } from '../users/user.model';
 import { Exit } from './exit.model';
 import { exitIdParamSchema } from './exit.validators';
+import { exitAccessService } from './exit-access.provider';
 import { exitDecisionService } from './exit-decision.provider';
 
 export class ExitController {
@@ -41,10 +43,8 @@ export class ExitController {
 
   static async create(req: Request, res: Response, next: NextFunction) {
     try {
-      const exitData = {
-        ...req.body,
-        status: req.body.status || 'submitted',
-      };
+      exitAccessService.assertCanCreate(req.user, req.body);
+      const exitData = { ...req.body, status: 'submitted' };
 
       const exit = await Exit.create(exitData);
 
@@ -103,6 +103,9 @@ export class ExitController {
       const offset = (page - 1) * rows;
 
       const { count, rows: exits } = await Exit.findAndCountAll({
+        include: [
+          { model: Employee, as: 'employee', attributes: [], required: true, where: await hrEmployeeWhere(req.user!.id) },
+        ],
         limit: rows,
         offset,
         order: [['createdAt', 'DESC']],
@@ -127,7 +130,7 @@ export class ExitController {
 
   static async getByEmployee(req: Request, res: Response, next: NextFunction) {
     try {
-      const { employeeId } = req.params;
+      const employeeId = await exitAccessService.assertCanRead(req.user, req.params.employeeId);
       const { page = 1, rows = 10 } = req.query;
       const pageNum = parseInt(String(page), 10) || 1;
       const rowNum = parseInt(String(rows), 10) || 10;
@@ -166,6 +169,8 @@ export class ExitController {
         throw ApiError.notFound('Exit request not found');
       }
 
+      await exitAccessService.assertCanRead(req.user, exit.employeeId);
+
       res.json(ApiResponse({ data: exit }));
     } catch (error) {
       logger.error(`Error fetching exit: ${error}`);
@@ -182,20 +187,8 @@ export class ExitController {
         throw ApiError.notFound('Exit request not found');
       }
 
-      const protectedFields = [
-        'reviewerComment',
-        'reviewerComments',
-        'reviewerId',
-        'reviewerDate',
-        'finalComments',
-        'finalApprovalStatus',
-        'finalApprovalDate',
-        'finalApprovalBy',
-      ];
-      const changesDecision = ['approved', 'rejected'].includes(String(req.body.status || '').toLowerCase());
-      const changesReviewFields = protectedFields.some((field) => Object.prototype.hasOwnProperty.call(req.body, field));
-      if (changesDecision || changesReviewFields)
-        throw ApiError.badRequest('Use the review or approval endpoints to record a decision');
+      await exitAccessService.assertCanProcess(req.user, exit.employeeId);
+      exitAccessService.assertValidUpdate(exit, req.body);
       const previousStatus = exit.status;
       const previousFinalApprovalStatus = exit.finalApprovalStatus;
       await exit.update(req.body);
@@ -223,7 +216,9 @@ export class ExitController {
         throw ApiError.notFound('Exit request not found');
       }
 
-      await exit.destroy();
+      exitAccessService.assertOwnsForDelete(req.user, exit.employeeId);
+      const deleted = await Exit.destroy({ where: { id, status: exitAccessService.openStatuses } });
+      if (!deleted) throw ApiError.conflict('This exit request has already been decided');
 
       res.json(
         ApiResponse({
@@ -253,6 +248,7 @@ export class ExitController {
   ) {
     const { id } = req.params;
     const previous = await Exit.findByPk(id);
+    if (previous) await exitAccessService.assertCanProcess(req.user, previous.employeeId);
     const previousStatus = previous?.status;
     const previousFinalApprovalStatus = previous?.finalApprovalStatus;
     const updatedExit = await exitDecisionService.decide({
@@ -290,6 +286,7 @@ export class ExitController {
   ) {
     const { id } = exitIdParamSchema.parse(req.params);
     const previous = await Exit.findByPk(id);
+    if (previous) await exitAccessService.assertCanProcess(req.user, previous.employeeId);
     const previousStatus = previous?.status;
     const previousFinalApprovalStatus = previous?.finalApprovalStatus;
     const updatedExit = await exitDecisionService.review({ id, action, comment, checkerId: req.user?.id });

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
+import { HrOrganizationalScopeService } from '../../../dashboard/hr-dashboard/hr-organizational-scope.service';
 import { emailService } from '../../../utils/email.service';
+import { Employee } from '../../employee/employee.model';
 import { User } from '../../users/user.model';
 import { NotificationService } from '../../notifications/notification.service';
 import { Exit } from '../exit.model';
@@ -40,7 +42,14 @@ const response = () => {
   } as any;
 };
 
+// The acting HR user is assigned to the exiting employee's SBU.
+const allowHrScope = () => {
+  mock.method(HrOrganizationalScopeService, 'require', async () => ({ groupWide: false, companyIds: [3] }));
+  mock.method(Employee, 'findByPk', async () => ({ id: 17, companyId: 3 }) as any);
+};
+
 beforeEach(() => {
+  allowHrScope();
   mock.method(emailService, 'sendExitSubmissionEmail', async () => undefined as any);
   mock.method(emailService, 'sendExitApprovalEmail', async () => undefined as any);
 });
@@ -55,7 +64,7 @@ describe('Exit Management notification integration', () => {
     const res = response();
 
     await ExitController.create(
-      { body: { employeeId: 17, lastWorkingDate: LAST_WORKING_DATE }, user: { id: 9 } } as any,
+      { body: { employeeId: 17, lastWorkingDate: LAST_WORKING_DATE }, user: { id: 9, employeeRecord: { id: 17 } } } as any,
       res,
       () => undefined,
     );
@@ -76,7 +85,8 @@ describe('Exit Management notification integration', () => {
       ['rejected', 'EXIT_REJECTED'],
     ] as const) {
       mock.restoreAll();
-      const row = exitRow();
+      allowHrScope();
+      const row = exitRow({ finalApprovalStatus: 'cleared' });
       const notify = mock.method(NotificationService, 'notify', async () => ({ status: 'delivered' }) as any);
       mock.method(Exit, 'findByPk', async () => row);
       const res = response();
@@ -117,6 +127,7 @@ describe('Exit Management notification integration', () => {
     assert.equal(notify.mock.calls[0].arguments[0], 'EXIT_REJECTED');
 
     mock.restoreAll();
+    allowHrScope();
     const cleared = exitRow();
     const noNotify = mock.method(NotificationService, 'notify', async () => ({ status: 'delivered' }) as any);
     mock.method(Exit, 'findByPk', async () => cleared);
@@ -132,6 +143,7 @@ describe('Exit Management notification integration', () => {
 
   it('does not notify when the exit record write fails', async () => {
     const row = exitRow({
+      finalApprovalStatus: 'cleared',
       update: async () => {
         throw new Error('write failed');
       },
@@ -151,13 +163,17 @@ describe('Exit Management notification integration', () => {
     });
     const next = mock.fn();
 
-    await ExitController.create({ body: { employeeId: 17 }, user: { id: 9 } } as any, response(), next as any);
+    await ExitController.create(
+      { body: { employeeId: 17 }, user: { id: 9, employeeRecord: { id: 17 } } } as any,
+      response(),
+      next as any,
+    );
     assert.equal(notify.mock.calls.length, 0);
     assert.equal(next.mock.calls.length, 1);
   });
 
   it('notifies completion through the existing status update endpoint, not for intermediate status edits', async () => {
-    const row = exitRow({ status: 'clearance_pending' });
+    const row = exitRow({ status: 'approved', finalApprovalStatus: 'approved' });
     const notify = mock.method(NotificationService, 'notify', async () => ({ status: 'delivered' }) as any);
     mock.method(Exit, 'findByPk', async () => row);
 
@@ -170,6 +186,7 @@ describe('Exit Management notification integration', () => {
     assert.equal(notify.mock.calls[0].arguments[0], 'EXIT_COMPLETED');
 
     mock.restoreAll();
+    allowHrScope();
     const intermediate = exitRow({ status: 'submitted' });
     const noNotify = mock.method(NotificationService, 'notify', async () => ({ status: 'delivered' }) as any);
     mock.method(Exit, 'findByPk', async () => intermediate);

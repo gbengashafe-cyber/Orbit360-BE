@@ -93,6 +93,11 @@ export class AuthorizationService {
       authorizedModules = authorizedModules.filter((module) => module !== 'LOANS');
     }
 
+    const exitEmployeeWhere = authorizedModules.includes('EXITS') ? await optionalHrEmployeeWhere(userId) : null;
+    if (authorizedModules.includes('EXITS') && !exitEmployeeWhere) {
+      authorizedModules = authorizedModules.filter((module) => module !== 'EXITS');
+    }
+
     // If the user is a supervisor, add leaves module
     const supervisorSearch = userEmployeeId
       ? await EmployeeRepository.readWithNoCompany({
@@ -122,6 +127,7 @@ export class AuthorizationService {
       userEmployeeId,
       trainingScope,
       loanEmployeeWhere ? { employeeWhere: loanEmployeeWhere, userId, userEmployeeId } : undefined,
+      exitEmployeeWhere ?? undefined,
     );
 
     const breakdown: Record<string, number> = {};
@@ -201,7 +207,7 @@ export class AuthorizationService {
       throw ApiError.forbidden(`You do not have permission to approve ${moduleName}.`);
     }
 
-    const employeeWhere = moduleName === 'LOANS' ? await hrEmployeeWhere(userId) : undefined;
+    const employeeWhere = ['LOANS', 'EXITS'].includes(moduleName) ? await hrEmployeeWhere(userId) : undefined;
     const result = await AuthorizationRepository.getPendingByModule({
       moduleName,
       page,

@@ -13,6 +13,8 @@ type ExitDecision = {
   checkerEmployeeId?: number;
 };
 
+const OPEN_STATUSES: Exit['status'][] = ['submitted', 'under_review', 'clearance_pending'];
+
 export class ExitDecisionService {
   constructor(
     private readonly exitModel: typeof Exit,
@@ -30,6 +32,10 @@ export class ExitDecisionService {
     }
     if (checkerEmployeeId !== undefined && exit.employeeId === checkerEmployeeId) {
       throw ApiError.forbidden('You cannot approve or reject your own exit request');
+    }
+
+    if (!OPEN_STATUSES.includes(exit.status) || exit.finalApprovalStatus !== 'cleared') {
+      throw ApiError.conflict('This exit request is not awaiting final approval');
     }
 
     const [updated] = await this.exitModel.update(
@@ -74,6 +80,10 @@ export class ExitDecisionService {
     const exit = await this.exitModel.findByPk(id);
     if (!exit) {
       throw ApiError.notFound('Exit request not found');
+    }
+
+    if (!OPEN_STATUSES.includes(exit.status) || exit.finalApprovalStatus !== 'pending') {
+      throw ApiError.conflict('This exit request is not awaiting review');
     }
 
     const [updated] = await this.exitModel.update(
