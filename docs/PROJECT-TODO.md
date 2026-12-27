@@ -110,7 +110,7 @@ The three workstreams below run in coordination. Sequence indicates current prio
 | M6 | Fixed | Payslips | The HR employee picker showed "Name -" because it read a field the API does not send. It now shows the staff ID (24 Dec 2026, checked in `payslips.live.mjs`). |
 | M7 | Fixed | Authorization Center | Refresh is in the page header, tab counts are pills, and dialog errors sit by the field or above the buttons (B4, 26 Dec 2026). |
 | M8 | Fixed | Training review | Loading text says "Loading training requests…" (B1, 24 Dec 2026). |
-| M9 | Low | Tax Calculator, Leave requests audit | Fully legacy styling. The calculator has no navigation link; decide whether to keep it before restyling. |
+| M9 | Low | Tax Calculator, Leave requests audit | Fully legacy styling. The calculator has no navigation link; **Tax Calculator (26 Dec 2026):** keep unchanged pending payroll owner confirmation; no navigation link or restyling. |
 | M10 | Fixed | Employees | Pagination works with search, clear, SBU filter, tabs and page size (25 Dec 2026). The shared search now reports only when its text changes, so re-renders no longer reset the page. Also fixed on this page: the SBU filter did not return to page 1, and quick paging showed an error for the cancelled request. Complaints and Notifications were checked and did not have the defect. Covered by `employees-pagination.live.mjs`. |
 
 **Functional defects and decisions (separate from UX work)**
@@ -199,7 +199,7 @@ The three workstreams below run in coordination. Sequence indicates current prio
     - [ ] **Low:** the API stores a payroll report file before checking its name and period, so a refused upload can leave an unused file.
     - [ ] **Low:** the tax and salary sections of the employee form keep legacy colours, and Authorization Center detail labels are still in title case.
 - [ ] **B5 — Developer-owned pages:** M1, M2, F2, F4 and F13 (F3 is resolved). **Handoff document: complete (26 Dec 2026). Owner notification: pending. Implementation: not started.** This item stays open until the work below is implemented and accepted.
-- [ ] **B6 — Cleanup:** M9, plus 42 component files not reachable from the app entry point. Confirm ownership before deleting; some are Performance files owned by Gbenga.
+- [x] **B6 — Cleanup (26 Dec 2026):** audit and safe cleanup complete; four unused files removed. Remaining removals are deferred pending owner confirmation and integration. M9 stays unchanged pending payroll owner confirmation. See [B6 legacy cleanup](#b6-legacy-cleanup-26-dec-2026).
 
 #### B5 developer handoff (26 Dec 2026)
 
@@ -315,12 +315,75 @@ Uses permissions already in `BE:src/features/permissions/index.ts` and the exist
 | Permission per recruitment route and menu item (F13, R1, R4) | Pending | Lead developer | Table above |
 | Recruitment organizational scope and SBU link | Pending | Lead developer | As above |
 | Whether the Managing Director has a role in posting approval (R5) | **Pending owner confirmation** | Product owner | None. The Recruitment page still shows the MD approval buttons, while F3 and the API permission point to HR Managers. Keep the buttons unchanged until this is confirmed. |
-| Public job links and applications (R8), including the unused `PublicApplicationForm.jsx` | Pending | Product owner | Published jobs and submission only. Decide before the B6 cleanup. |
+| Public job links and applications (R8), including the unused `PublicApplicationForm.jsx` | Pending | Product owner | Published jobs and submission only. B6 kept the unused file until this is decided. |
 | User Admin access to HR pages (F2) | Pending | Product owner | Permission-based navigation |
 
 **Acceptance for every item:** existing approval steps, permissions and API payloads stay the same unless a decision above changes them; keyboard use, visible focus and accessible names work; checked in Edge at 1440, 768, 390 and 320px as each affected role, with success, empty, failed and denied states; functional fixes have automated tests; lint and build pass; product acceptance is recorded separately.
 
 **Suggested order:** owner confirmation and notification, then decisions and F13, then R2, R3, A1 and A2, then the medium items, then the low ones.
+
+#### B6 legacy cleanup (26 Dec 2026)
+
+**Method:** import tracing from `src/main.jsx` (static and dynamic imports, routes, re-exports, tests), then the same trace on `dev`, `famous-orbit360`, `oluwaseun`, `gbenga/phase-2`, `zoe`, `test`, `main` and the local recovery and review branches. Remote branch tips were confirmed current. Work that has not been pushed, including Gbenga's reported local work, could not be checked.
+
+This replaces the earlier count of 42: 68 frontend source files (67 code files and one image) were unreachable; 64 remain. Lint reports no unused imports in the frontend.
+
+**Removed (frontend; unused on every branch checked)**
+
+| File | Reason |
+| --- | --- |
+| `src/components/ui/toast.jsx`, `toaster.jsx`, `use-toast.jsx` | Second toast system, never mounted. `DESIGN.md` allows Sonner only. |
+| `src/pages/employee-portal/dashboard/metric-card.jsx` | Old Employee Dashboard card with retired shadow and hover styling. |
+
+**Needs developer confirmation (kept)**
+
+Owners are provisional, based on commit history. "Old branches" means `main` and `test`, which still use the file.
+
+| Candidates | Confirm with | Note |
+| --- | --- | --- |
+| `src/components/`: `ClientGate`, `ImageLibrary`, `Logo`, `PWAInstallContext`, `PWAInstallPrompt`; folders `dashboard` (4), `email` (3), `expenses` (2), `issues` (2), `projects` (1), `scrollboard` (4), `sprints` (1) | Oluwaseun | 22 files from the original app; most are used only on old branches |
+| `payroll/PayrollCalculator.jsx`, `payroll/PayrollGenerator.jsx`, `pages/HRDashboard.jsx`, `pages/login/Login copy.jsx`, `user-management/new-user-form.tsx`, `utils/route-guard.tsx`, `src/orbit360_logo.png` | Oluwaseun | `new-user-form.tsx` is also listed in `jsconfig.json` |
+| `authorization-center/request-details-view/shared/status-badge.jsx`; `formatDateSafe` and `formatEnum` in `shared/formatters.js` | Oluwaseun | Wrapper and helpers with no callers |
+| `pages/ApprovalQueue.jsx`, `pages/RequestTraining_NEW.jsx`, `selfservice/LeaveRequestForm.jsx`, `api/jobberman.service.js`, `templates/emailTemplates.js`; `isValidLeaveType` and `calculateRemainingDays` in `utils/leaveCalculator.js` | Zoe and Oluwaseun | Both contributed |
+| `pages/TaxCalculator.jsx` (M9) | Payroll owner | Not unused: `/TaxCalculator` still works but has no navigation link. Keep unchanged until confirmed; no navigation link or restyling |
+| `package.json`: `@radix-ui/react-toast`, `framer-motion`, `next-themes` | Lead developer | No imports here. `next-themes` is still used by `sonner.jsx` on `dev`, `main` and `test` |
+| BE: `src/archived/role` (5 files); `src/features/job-application` controllers and routes (4 files) | Oluwaseun | Not mounted. Keep the models: they are loaded by file pattern, and recruitment imports `job-application.model` |
+| BE: `payroll-reports/1769281897541-…csv` | Lead developer | Potential data exposure; see [Security remediation](#security-remediation) |
+
+**Deferred until integration (kept)**
+
+| Candidates | Reason |
+| --- | --- |
+| `src/components/performance` (8 files) | Owned by Gbenga; work not yet pushed |
+| `leave/EmployeeLeaveRequests.jsx` | Used on `famous-orbit360` and `oluwaseun` |
+| `hr-portal/dashboard/metric-card.jsx` | Ours, but the dashboard on `dev` still imports it |
+| `recruitment/PublicApplicationForm.jsx` | Waits for the R8 decision |
+| 18 unused `src/components/ui` primitives | Shared kit; `alert`, `alert-dialog`, `chart` and `progress` are used on other branches, and unpushed work may use the rest |
+| `showToast` (`utils/toast.js`), `NotificationContext` | Duplicates Sonner, but Recruitment pages still call it (B5). `setNotificationCallback` is used on `dev` |
+| BE: `zod` import in `payroll.controller.ts` | Unused here, but other branches use it; removing it now risks a broken merge |
+| BE: `utils/email.ts`, `db/purge.ts` | Used on `zoe/BE` and `zoe/Backend`. `purge.ts` drops all tables outside production |
+
+`loan-audit-log.model.ts` and the `src/types/*.d.ts` files look unused but are loaded by file pattern or by TypeScript. Keep them.
+
+**Verification**
+
+- Production builds before and after removal both pass, and the application JavaScript is identical. The CSS lost only classes that no remaining file uses.
+- Frontend lint: 0 errors, 16 warnings, unchanged. Frontend unit tests: 11 of 11 pass.
+- Edge page-state live tests (`tests/page-states.live.mjs`) pass for all four groups: directory, HR Manager, HR Officer and Employee. Sign-in and success states used the real backend and MySQL; other states were intercepted. The first runs overlapped and hit a time limit, with two browser crashes; every group then completed with no failures.
+- Not run: other live suites and backend tests (no backend code changed). Backend lint already reports 1,129 errors; they were not touched.
+
+**Git status at closeout** (branch `amelia/phase-2`, nothing staged, committed or pushed)
+
+```text
+orbit360-FE  (HEAD 27cbb0a)
+ M DESIGN.md
+ D src/components/ui/toast.jsx
+ D src/components/ui/toaster.jsx
+ D src/components/ui/use-toast.jsx
+ D src/pages/employee-portal/dashboard/metric-card.jsx
+Orbit360-BE  (HEAD e39c5a1)
+ M docs/PROJECT-TODO.md
+```
 
 ### C. Functional Verification and Integration
 
@@ -398,6 +461,7 @@ Both repositories remain on `amelia/phase-2`; this ownership reconciliation does
 
 - [x] Close Leave cancellation cross-record deletion and related Leave read IDORs without adding permissions or migrations; 12 focused tests, TypeScript, lint and isolated Edge/MySQL verification passed. See the [security record](LEAVE-MANAGEMENT-SECURITY-REMEDIATION.md).
 - [ ] Gbenga: secure Performance Management routes and enforce record-level ownership/permissions before exposure.
+- [ ] **Potential data exposure — lead developer to investigate (found 26 Dec 2026):** the payroll file `payroll-reports/1769281897541-f82b66797_Payroll_2026-01_2026-01-13.csv` has been tracked in Git since commit `d3e021e` (24 Jan 2026). It is on `amelia/phase-2`, `dev`, `famous-orbit360`, `oluwaseun`, `gbenga/phase-2`, `zoe/BE` and `zoe/Backend` on GitHub. Its contents were not opened, so whether it holds real employee data is unknown. Until the lead developer decides, do not open or remove it, or rewrite Git history. Deleting the file alone would leave it in the history. Related: the web exposure blocker for `payroll-reports/` near the top of this document.
 
 ### Functional stabilization
 
