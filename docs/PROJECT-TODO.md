@@ -348,7 +348,7 @@ Owners are provisional, based on commit history. "Old branches" means `main` and
 | `pages/TaxCalculator.jsx` (M9) | Payroll owner | Not unused: `/TaxCalculator` still works but has no navigation link. Keep unchanged until confirmed; no navigation link or restyling |
 | `package.json`: `@radix-ui/react-toast`, `framer-motion`, `next-themes` | Lead developer | No imports here. `next-themes` is still used by `sonner.jsx` on `dev`, `main` and `test` |
 | BE: `src/archived/role` (5 files); `src/features/job-application` controllers and routes (4 files) | Oluwaseun | Not mounted. Keep the models: they are loaded by file pattern, and recruitment imports `job-application.model` |
-| BE: `payroll-reports/1769281897541-…csv` | Lead developer | Potential data exposure; see [Security remediation](#security-remediation) |
+| BE: `payroll-reports/1769281897541-…csv` | Lead developer | Synthetic test data, confirmed by Amelia (27 Dec 2026); see [Security remediation](#security-remediation) |
 
 **Deferred until integration (kept)**
 
@@ -461,7 +461,8 @@ Both repositories remain on `amelia/phase-2`; this ownership reconciliation does
 
 - [x] Close Leave cancellation cross-record deletion and related Leave read IDORs without adding permissions or migrations; 12 focused tests, TypeScript, lint and isolated Edge/MySQL verification passed. See the [security record](LEAVE-MANAGEMENT-SECURITY-REMEDIATION.md).
 - [ ] Gbenga: secure Performance Management routes and enforce record-level ownership/permissions before exposure.
-- [ ] **Potential data exposure — lead developer to investigate (found 26 Dec 2026):** the payroll file `payroll-reports/1769281897541-f82b66797_Payroll_2026-01_2026-01-13.csv` has been tracked in Git since commit `d3e021e` (24 Jan 2026). It is on `amelia/phase-2`, `dev`, `famous-orbit360`, `oluwaseun`, `gbenga/phase-2`, `zoe/BE` and `zoe/Backend` on GitHub. Its contents were not opened, so whether it holds real employee data is unknown. Until the lead developer decides, do not open or remove it, or rewrite Git history. Deleting the file alone would leave it in the history. Related: the web exposure blocker for `payroll-reports/` near the top of this document.
+- [x] **Suspected payroll data exposure — closed (27 Dec 2026):** Amelia confirmed that the tracked file `payroll-reports/1769281897541-f82b66797_Payroll_2026-01_2026-01-13.csv` contains synthetic test data, not personal data. No Git history remediation is required. The web exposure blocker for `payroll-reports/` near the top of this document is separate and stays open.
+- [ ] **Recommendation (repository hygiene):** prevent generated payroll reports from being committed in future, for example by ignoring `payroll-reports/` in the backend `.gitignore`. Not implemented.
 
 ### Functional stabilization
 
